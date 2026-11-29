@@ -29,12 +29,14 @@ year.
    conditions.
 9. `cli-documentation` — first to slip into January if time runs short; the
    README works until then.
+10. `undo-delete-edit` — generic undo and redo of an operation group through
+    the audit trail; moved ahead of the rollout on 2026-11-27, before
+    `cli-command-naming`'s renames.
 
 ## Early 2027
 
 - `tui-wiring` — optional for December; the TUI over SSH on the Pi is the
   intended interactive use.
-- `undo-delete-edit`
 - `debts-and-liabilities` — planned last; needed only once debt appears.
 
 ## Basis for the estimate
