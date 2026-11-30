@@ -1039,3 +1039,7 @@ class NoCapInForce(CapError):
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
 BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | StateError | LotError
+
+
+class OperationError(Exception):
+    """A failure while reading or reverting the audit trail."""

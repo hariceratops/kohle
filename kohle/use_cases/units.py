@@ -25,6 +25,7 @@ class AddUnit(UnitOfWork[Unit, UnitError]):
             ident = identifier.strip()
             if not ident:
                 return Result.err(EmptyUnitIdentifier())
+            ctx.label = f"add-unit {ident}"
             return add_unit_service(ctx, ident, name.strip() or ident, kind)
 
         return self._run(use_case)

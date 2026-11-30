@@ -2,7 +2,7 @@ import os
 import tempfile
 import tomllib
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import assert_never
@@ -65,7 +65,7 @@ from kohle.use_cases.journal import (
 )
 from kohle.use_cases.ledger import init_ledger, validate_init_file
 from kohle.use_cases.lots import QueryRealised, realised_gain
-from kohle.use_cases.operations import ListOperations
+from kohle.use_cases.operations import Change, GroupView, ListOperations
 from kohle.use_cases.prices import (
     AlreadyStored,
     AppendPrices,
@@ -842,6 +842,36 @@ def balance_cmd(make_session, account_name: str, max_age_days: int):
         click.echo(_estimates_line(summary))
 
 
+_CHANGE_VERBS = {"create": "created", "update": "updated", "delete": "deleted", "restore": "restored"}
+
+
+def _change_text(change: Change) -> str:
+    return f"{change.entity_type} {change.entity_id} {_CHANGE_VERBS[change.action]}"
+
+
+def _undo_status(group: GroupView) -> str:
+    if not group.undoable:
+        return "not undoable"
+    return "" if group.undone_by is None else f"undone by {group.undone_by}"
+
+
+def _operation_rows(group: GroupView) -> list[dict]:
+    """One row per change, with the group's own columns on its first row only."""
+    local = group.created_at.replace(tzinfo=UTC).astimezone()
+    heading = {
+        "group": group.group_id,
+        "time": local.strftime("%Y-%m-%d %H:%M"),
+        "label": group.label or "",
+        "undo": _undo_status(group),
+    }
+    # None, not "": an empty string would turn the numeric group column into
+    # text and cost it its right alignment.
+    return [
+        {**(heading if position == 0 else dict.fromkeys(heading)), "change": _change_text(change)}
+        for position, change in enumerate(group.changes)
+    ]
+
+
 @cli.command(writes=False)
 @click.pass_obj
 def list_operations_cmd(make_session):
@@ -850,15 +880,7 @@ def list_operations_cmd(make_session):
     res = list_operations.execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    rows = [
-        {
-            "group": op.group_id,
-            "entity_type": op.entity_type,
-            "entity_id": op.entity_id,
-            "action": op.action,
-        }
-        for op in res.unwrap()
-    ]
+    rows = [row for group in res.unwrap() for row in _operation_rows(group)]
     if not rows:
         click.echo("No operations")
         return

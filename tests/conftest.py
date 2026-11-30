@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from kohle.app.cli.cli import cli
 from kohle.db.connection import base
 from kohle.domain.models import START, AccountType, SamplingRuleList, StateEntry
+from kohle.infrastructure.uow import DbTransaction
 from kohle.plugin.importer_plugin import CashRow
 from kohle.use_cases.accounts import PEOPLE_ROOT, AddAccount
 
@@ -36,6 +37,25 @@ def _no_real_user_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+
+@pytest.fixture(autouse=True)
+def _every_committed_group_is_labelled(monkeypatch: pytest.MonkeyPatch):
+    """Write guard (design undo-delete-edit §13.2): no write commits a group
+    without a label. Violations are asserted at teardown, because an assertion
+    inside `execute` becomes an `Err`, or a CLI exit code, a test may ignore."""
+    unlabelled: list[str] = []
+    execute = DbTransaction.execute
+
+    def checked(self, use_case):
+        result = execute(self, use_case)
+        if result.is_ok and self.ctx.transaction_group is not None and not self.ctx.label:
+            unlabelled.append(use_case.__qualname__)
+        return result
+
+    monkeypatch.setattr(DbTransaction, "execute", checked)
+    yield
+    assert not unlabelled, f"committed a group with no label: {unlabelled}"
 
 
 @pytest.fixture

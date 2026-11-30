@@ -67,6 +67,8 @@ def validate_init_file(raw: Mapping[str, object]) -> Result[InitFile, InitFileEr
 class PopulateLedger(UnitOfWork[None, InitError]):
     def execute(self, init: InitFile) -> Result[None, InitError]:
         def use_case(ctx: DbTransactionContext) -> Result[None, InitError]:
+            ctx.label = "init"
+            ctx.undoable = False
             put = put_state_entry_service(ctx, START, init.state)
             if put.is_err:
                 return Result.err(put.unwrap_err())

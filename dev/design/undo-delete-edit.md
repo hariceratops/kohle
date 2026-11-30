@@ -1355,6 +1355,14 @@ edit them.
    - the two `list-operations` examples in `recording-entries.md` and
      `reports.md`.
 
+   Found while building 137, and allowed on the same grounds:
+   - `test_accounts.py::test_add_account_success`: `ListOperations` returns
+     groups rather than `Operation` rows;
+   - `test_transfer_migrations.py::test_head_is_pinned`: removed, the head
+     pin lives in `test_undo_migrations.py`;
+   - `test_price_guards.py`: pins the clock, because it compares two
+     `list-operations` outputs that now carry a time.
+
    The spec's own no-regression goal, every command except
    `list-operations`, holds.
 3. **Resolved: refusal (a) excludes a live undo of a later group (§7.1).**

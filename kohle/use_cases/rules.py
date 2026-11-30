@@ -491,6 +491,9 @@ class ApplyRuleFile(UnitOfWork[RulePlan, ApplyRulesError]):
             if planned.is_err or planned.unwrap().is_empty:
                 return planned
             plan = planned.unwrap()
+            ctx.label = (
+                f"apply-rules ({len(plan.added)} added, {len(plan.retired)} retired, {len(plan.updates)} changed)"
+            )
             for rule in plan.retired:
                 retired = remove_rule_service(ctx, rule.rule_id)
                 if retired.is_err:

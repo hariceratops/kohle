@@ -23,6 +23,11 @@ class DbTransaction(Generic[T, E]):
         try:
             result = use_case(self.ctx)
             if result.is_ok:
+                group = self.ctx.transaction_group
+                if group is not None:
+                    group.label = self.ctx.label
+                    group.undoes_group_id = self.ctx.undoes_group_id
+                    group.undoable = self.ctx.undoable
                 for op in self.ctx.transaction_steps:
                     self.session.add(op)
                 self.session.commit()

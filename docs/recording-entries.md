@@ -611,9 +611,19 @@ $ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
 `entry_id` is the handle other commands use for that entry.
 
 `list-operations` is the audit trail: one group for each successful change to
-the ledger, newest first, naming what was created or changed. The first group
-is `init` recording the start Bundesland, and the first entry also creates the
-EUR unit. Reading a ledger writes nothing here:
+the ledger, newest first. Each group shows:
+
+- `group`, its number;
+- `time`, when it was written, in your local time;
+- `label`, the command and its main arguments;
+- `undo`, which says `not undoable` for a group that can never be undone;
+- `change`, one line for each row the command created, updated or deleted,
+  named by its table and id.
+
+The first group is `init` recording the start Bundesland, which is not
+undoable. The first entry also creates the EUR unit, so its group holds two
+changes. Groups recorded before kohle kept labels have an empty `label` and are
+`not undoable` too. Reading a ledger writes nothing here:
 
 ```console
 $ kohle-cli add-account Checking --type asset
@@ -623,13 +633,13 @@ Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
 $ kohle-cli list-operations
-  group  entity_type        entity_id  action
--------  ---------------  -----------  --------
-      4  units                      1  create
-      4  journal_entries            1  create
-      3  accounts                   3  create
-      2  accounts                   2  create
-      1  state_entries              1  create
+  group  time              label                             undo          change
+-------  ----------------  --------------------------------  ------------  -------------------------
+      4  2026-06-17 09:00  record 2026-03-05 Corner shop 80                units 1 created
+                                                                           journal_entries 1 created
+      3  2026-06-17 09:00  add-account Groceries                           accounts 3 created
+      2  2026-06-17 09:00  add-account Checking                            accounts 2 created
+      1  2026-06-17 09:00  init                              not undoable  state_entries 1 created
 ```
 
 A command that fails exits non-zero and writes its message to stderr, so a

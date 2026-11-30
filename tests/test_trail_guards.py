@@ -8,5 +8,5 @@ import pytest
 
 @pytest.mark.xfail(reason="scaffold: issue 138, 145", strict=True)
 def test_trail_guards_placeholder() -> None:
-    # TODO(issue 138, 145): autouse fixture checks each commit against what was saved, before-values read from the database; source scan bans bulk/raw SQL writes in services.
+    # TODO(issue 138, 145): extend conftest.py's label guard (issue 137) so the autouse fixture checks each commit against what was saved, before-values read from the database; source scan bans bulk/raw SQL writes in services.
     raise NotImplementedError

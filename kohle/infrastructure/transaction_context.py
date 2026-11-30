@@ -16,6 +16,11 @@ class DbTransactionContext:
         self.session = session
         self.transaction_group: OperationGroup | None = None
         self.transaction_steps: list[Operation] = []
+        # Copied onto the group at commit rather than when it is created: the
+        # group is created lazily, and a label may depend on the outcome.
+        self.label: str | None = None
+        self.undoes_group_id: int | None = None
+        self.undoable: bool = True
 
     def record_transaction_step(self, op: Operation):
         # The group is created here rather than in __init__ so a use case that

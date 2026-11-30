@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from kohle.db.schema import HEAD_REVISION, alembic_config
+from kohle.db.schema import alembic_config
 
 BEFORE_TRANSFER_RULES = "c7e2a9d4b185"
 TRANSFER_RULES = "e8b3c5a1d704"
@@ -50,10 +50,6 @@ def old_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, objec
     conn.commit()
     conn.close()
     return db, config
-
-
-def test_head_is_pinned() -> None:
-    assert HEAD_REVISION == ENTRY_REVERSALS
 
 
 def test_existing_rows_come_out_as_categories_and_the_columns_round_trip(old_db) -> None:

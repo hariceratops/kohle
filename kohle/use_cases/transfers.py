@@ -309,6 +309,7 @@ class JoinTransfer(UnitOfWork[JournalEntry, JoinTransferError]):
             if reason is not None:
                 return Result.err(NotTheMirror(line_entry_id, transfer_entry_id, reason))
 
+            ctx.label = f"join-transfer {line_entry_id} → {transfer_entry_id}"
             return absorb(ctx, line, transfer_entry_id, by_human=True)
 
         return self._run(use_case)
@@ -326,6 +327,7 @@ class UnjoinTransfer(UnitOfWork[JournalEntry, JoinTransferError]):
             line = line_res.unwrap()
             if line.kind != ClassificationKind.mirror:
                 return Result.err(NotAMirror(line_entry_id))
+            ctx.label = f"unjoin-transfer {line_entry_id}"
             return unabsorb(ctx, line, by_human=True)
 
         return self._run(use_case)

@@ -641,7 +641,7 @@ def _data_rows(output: str) -> list[str]:
     ]
 
 
-def test_list_operations_shows_group_entity_type_entity_id_and_action(
+def test_list_operations_shows_group_time_label_undo_status_and_change(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
@@ -651,9 +651,10 @@ def test_list_operations_shows_group_entity_type_entity_id_and_action(
 
     assert result.exit_code == 0
     header = result.output.splitlines()[0]
-    assert header.split() == ["group", "entity_type", "entity_id", "action"]
-    row = _data_rows(result.output)[0]
-    assert row.split() == ["1", "accounts", "1", "create"]
+    assert header.split() == ["group", "time", "label", "undo", "change"]
+    row = _data_rows(result.output)[0].split()
+    assert row[0] == "1"
+    assert row[3:] == ["add-account", "Checking", "accounts", "1", "created"]
 
 
 def test_list_operations_orders_most_recent_transaction_first_steps_in_order(
@@ -679,7 +680,8 @@ def test_list_operations_orders_most_recent_transaction_first_steps_in_order(
     result = runner.invoke(cli, ["list-operations"], obj=session_factory)
 
     assert result.exit_code == 0
-    entity_types = [row.split()[1] for row in _data_rows(result.output)]
+    # The change is the last column: "<table> <id> <verb>".
+    entity_types = [row.split()[-3] for row in _data_rows(result.output)]
 
     assert entity_types[0] == "journal_entries"  # second, most recent record
     assert entity_types[1] == "units"  # first record's group: unit created first

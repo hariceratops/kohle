@@ -138,6 +138,9 @@ class CompleteRemittance(UnitOfWork[CompletedRemittance, RemittanceError]):
             if completed_res.is_err:
                 return Result.err(completed_res.unwrap_err())
             assert classification.remittance_unit is not None
+            ctx.label = (
+                f"complete-remittance {entry_id} ({quantity.normalize():f} {classification.remittance_unit.identifier})"
+            )
             return Result.ok(
                 CompletedRemittance(
                     completion_entry_id=completed_res.unwrap().id,
@@ -190,6 +193,7 @@ class UncompleteRemittance(UnitOfWork[JournalEntry, RemittanceError]):
             classification_res = classification_by_entry_service(ctx, entry_id)
             if classification_res.is_err:
                 return Result.err(classification_res.unwrap_err())
+            ctx.label = f"uncomplete-remittance {entry_id}"
             return uncomplete_remittance(ctx, classification_res.unwrap())
 
         return self._run(use_case)

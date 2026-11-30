@@ -12,6 +12,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -46,6 +47,18 @@ class OperationGroup(base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    # What the use case did, for people. NULL only on groups recorded before
+    # labels existed. Never parsed: the operations are the data.
+    label: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The group this one reverted. Not unique: undo, redo, undo again gives two
+    # undos of the same group.
+    undoes_group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("operation_groups.id", name="fk_operation_group_undoes"), nullable=True
+    )
+    # False for init's group and, through the server default the migration
+    # applies, for every group recorded before before-values were kept. Separate
+    # from `label` because init is labelled and still cannot be undone.
+    undoable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=false())
 
 
 class Operation(base):
@@ -58,6 +71,7 @@ class Operation(base):
     action: Mapped[str] = mapped_column(String, nullable=False)
     field: Mapped[str | None] = mapped_column(String, nullable=True)
     state: Mapped[str | None] = mapped_column(String, nullable=True)
+    after_state: Mapped[str | None] = mapped_column(String, nullable=True)
 
     def __eq__(self, other) -> bool:
         return self.group_id == other.group_id and \
@@ -65,7 +79,8 @@ class Operation(base):
                self.entity_id == other.entity_id and \
                self.action == other.action and \
                self.field == other.field and \
-               self.state == other.state
+               self.state == other.state and \
+               self.after_state == other.after_state
 
 
 class AccountType(Enum):
