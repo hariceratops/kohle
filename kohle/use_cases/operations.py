@@ -6,6 +6,9 @@ from datetime import datetime
 
 from kohle.core.result import Result
 from kohle.domain.domain_errors import OperationError
+from kohle.domain.models import Operation
+from kohle.infrastructure.crud import column_of
+from kohle.infrastructure.model_serde import decode_value
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
 from kohle.services.operation_services import (
@@ -18,7 +21,12 @@ from kohle.services.operation_services import (
 class Change:
     entity_type: str
     entity_id: int
-    action: str
+    action: str  # create | update | delete | restore
+    # Set only for an update that kept its values: the changed column, and
+    # what it held before and after, decoded to the column's type.
+    field: str | None
+    before: object | None
+    after: object | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +54,21 @@ def undone_by(links: Mapping[int, int | None]) -> dict[int, int]:
     return undoers
 
 
+def _change(op: Operation) -> Change:
+    # An update recorded before values were kept names no field.
+    if op.field is None:
+        return Change(op.entity_type, op.entity_id, op.action, None, None, None)
+    column = column_of(op.entity_type, op.field)
+    return Change(
+        op.entity_type,
+        op.entity_id,
+        op.action,
+        op.field,
+        decode_value(column, op.state),
+        decode_value(column, op.after_state),
+    )
+
+
 class ListOperations(UnitOfWork[list[GroupView], OperationError]):
     def execute(self) -> Result[list[GroupView], OperationError]:
         """Every group, newest first, each with its changes in the order they
@@ -61,7 +84,7 @@ class ListOperations(UnitOfWork[list[GroupView], OperationError]):
 
             changes: dict[int, list[Change]] = {}
             for op in operations_res.unwrap():
-                changes.setdefault(op.group_id, []).append(Change(op.entity_type, op.entity_id, op.action))
+                changes.setdefault(op.group_id, []).append(_change(op))
             groups = groups_res.unwrap()
             undoers = undone_by({g.id: g.undoes_group_id for g in groups})
             return Result.ok(

@@ -3,8 +3,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Type, Any, Dict, Generic, Optional, Set, TypeVar, Union, Iterator, Tuple, List
 from sqlalchemy.inspection import inspect
-from datetime import datetime
-from decimal import Decimal
+from datetime import date, datetime
 import enum
 from kohle.core.result import Result
 from typing import Type, TypeVar, Generic, Dict
@@ -188,6 +187,37 @@ class PolicyTraversal:
             PolicyTraversal.walk(relationship.mapper.class_, sub_policy, visit_column, visit_relation, relation_prefix)
 
 
+def encode_value(value: object) -> str | None:
+    if value is None:
+        return None
+
+    if isinstance(value, datetime):
+        return value.isoformat()
+
+    if isinstance(value, enum.Enum):
+        return value.name
+
+    return str(value)
+
+
+def decode_value(column, text: str | None) -> object:
+    """The inverse of `encode_value`, typed by the column the text came from."""
+    if text is None:
+        return None
+
+    target_type = column.type.python_type
+    if target_type is bool:
+        return text.lower() in ("true", "1", "yes")
+    if target_type is datetime:
+        return datetime.fromisoformat(text)
+    if target_type is date:
+        return date.fromisoformat(text)
+    if issubclass(target_type, enum.Enum):
+        return target_type[text]
+
+    return target_type(text)
+
+
 class Serializer(Generic[T]):
     @staticmethod
     def serialize(instance: T, policy: SerdePolicy[T]) -> Optional[Record]:
@@ -205,7 +235,7 @@ class Serializer(Generic[T]):
 
         def visit_column(path, column):
             value = getattr(instance, column.key)
-            fields[path] = Serializer._convert_to_string(value)
+            fields[path] = encode_value(value)
 
         def visit_relation(prefix, relationship, sub_policy):
             key = relationship.key
@@ -234,19 +264,6 @@ class Serializer(Generic[T]):
         PolicyTraversal.walk(instance.__class__, policy, visit_column, visit_relation)
 
         return Record(id=record_id, fields=fields if fields else None)
-
-    @staticmethod
-    def _convert_to_string(value: Any) -> Optional[str]:
-        if value is None:
-            return None
-
-        if isinstance(value, datetime):
-            return value.isoformat()
-
-        if isinstance(value, enum.Enum):
-            return value.name
-
-        return str(value)
 
 
 
@@ -307,9 +324,7 @@ class FlattenedDeserializer(Generic[T]):
             if path not in flat:
                 return
 
-            value = flat[path]
-            target_type = column.type.python_type
-            converted = FlattenedDeserializer._convert_from_string(target_type, value)
+            converted = decode_value(column, flat[path])
 
             # root column
             if "." not in path:
@@ -343,28 +358,6 @@ class FlattenedDeserializer(Generic[T]):
         return instance
 
 
-    @staticmethod
-    def _convert_from_string(target_type: Type, value: str) -> Any:
-        if value == "":
-            return None
-        if value == None:
-            return None
-        if target_type is bool:
-            return value.lower() in ("true", "1", "yes")
-        if target_type is int:
-            return int(value)
-        if target_type is float:
-            return float(value)
-        if target_type is Decimal:
-            return Decimal(value)
-        if target_type is datetime:
-            return datetime.fromisoformat(value)
-        if issubclass(target_type, enum.Enum):
-            return target_type[value]
-
-        return target_type(value)
-
-
 class PlainDeserializer:
     @staticmethod
     def deserialize(model: Type[T], record: Record, policy: SerdePolicy[T]) -> Record:
@@ -380,13 +373,7 @@ class PlainDeserializer:
             if path not in flat:
                 return
 
-            value = flat[path]
-            target_type = column.type.python_type
-
-            converted[path] = PlainDeserializer._convert_from_string(
-                target_type,
-                value
-            )
+            converted[path] = decode_value(column, flat[path])
 
         def visit_relation(prefix: str, relationship, sub_policy):
             relation_name = prefix[:-1]
@@ -399,12 +386,7 @@ class PlainDeserializer:
             related_mapper = inspect(related_model)
             related_pk = related_mapper.primary_key[0]
 
-            target_type = related_pk.type.python_type
-
-            converted[id_key] = PlainDeserializer._convert_from_string(
-                target_type,
-                flat[id_key]
-            )
+            converted[id_key] = decode_value(related_pk, flat[id_key])
 
         PolicyTraversal.walk(model, policy, visit_column, visit_relation)
 
@@ -412,34 +394,6 @@ class PlainDeserializer:
             id=record.id,
             fields=converted
         )
-
-    @staticmethod
-    def _convert_from_string(target_type: Type, value: str) -> Any:
-        if value == "":
-            return None
-
-        if value is None:
-            return None
-
-        if target_type is bool:
-            return value.lower() in ("true", "1", "yes")
-
-        if target_type is int:
-            return int(value)
-
-        if target_type is float:
-            return float(value)
-
-        if target_type is Decimal:
-            return Decimal(value)
-
-        if target_type is datetime:
-            return datetime.fromisoformat(value)
-
-        if issubclass(target_type, enum.Enum):
-            return target_type[value]
-
-        return target_type(value)
 
 
 # from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship

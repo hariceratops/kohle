@@ -34,7 +34,8 @@ DATE` records "no cap" from a date, and `list-caps` shows every account's full
 history. The history is sorted by account name and then oldest first, and an
 `end-cap` entry shows `-` and `no cap`. An invalid account, amount, rule or date
 writes nothing, and the error names the bad part and lists the valid choices.
-Each change is one operation in `list-operations`.
+Each change is one group in `list-operations`, and replacing an entry shows the
+amount or rule before and after.
 
 A negative amount has to follow `--` so it is not read as an option, and
 `--from` must then come before the `--`:

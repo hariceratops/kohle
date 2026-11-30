@@ -554,9 +554,12 @@ date          at cost    at market  estimated    role
 2026-06-17       0.00         0.00  0 of 0       -
 $ kohle-cli move-state --from 2026-06-01 XX
 Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
+$ kohle-cli move-state --from 2026-06-01 HB
+Set state from 2026-06-01 to HB
 $ kohle-cli list-operations
   group  time              label                                 undo          change
--------  ----------------  ------------------------------------  ------------  -----------------------------
+-------  ----------------  ------------------------------------  ------------  ------------------------------
+      4  2026-06-17 09:00  move-state 2026-06-01 HB                            state_entries 2: state NI → HB
       3  2026-06-17 09:00  move-state 2026-06-01 NI                            state_entries 2 created
       2  2026-06-17 09:00  set-sampling-rules salary: workday 4                sampling_rule_lists 2 created
       1  2026-06-17 09:00  init                                  not undoable  state_entries 1 created
@@ -568,7 +571,8 @@ replaces that entry, which is how you correct a mistake, and a later entry wins
 from its own date onward. `list-states` shows the history oldest first, with
 `start` for the first entry. An invalid code writes nothing and lists the valid
 ones. Each successful change is one group in `list-operations`, labelled with
-the command, and `init`'s group is marked `not undoable`. A ledger
+the command; replacing an entry shows the state before and after, and `init`'s
+group is marked `not undoable`. A ledger
 with no `start` entry makes `net-worth-history` exit with an error that points
 to `move-state --from start <code>`.
 

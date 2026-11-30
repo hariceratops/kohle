@@ -28,7 +28,7 @@ def test_add_account_success(session: Session) -> None:
     assert operations.is_ok
     (group,) = operations.unwrap()
     assert (group.group_id, group.label, group.undoable) == (1, "add-account Alice", True)
-    assert group.changes == [Change("accounts", 1, "create")]
+    assert group.changes == [Change("accounts", 1, "create", None, None, None)]
 
 
 def test_add_expense_account_without_iban(session: Session) -> None:

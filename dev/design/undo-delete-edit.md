@@ -211,7 +211,8 @@ def _capture_changes(session, flush_context, instances) -> None:
         for attr in state.mapper.column_attrs:
             history = state.attrs[attr.key].history
             if history.has_changes():
-                ctx.note_change(row, attr.key, history.deleted[0], history.added[0])
+                before = history.deleted[0] if history.deleted else None
+                ctx.note_change(row, attr.key, before, history.added[0])
 ```
 
 - **`note_change` merges per (table, id, column).** It keeps the earliest
@@ -220,11 +221,14 @@ def _capture_changes(session, flush_context, instances) -> None:
 - **`ctx.take_changes(row) -> dict[str, tuple[before, after]]`** pops the
   row's entry and drops columns whose before equals their after: a value set
   and set back, or `Decimal("200")` over `Decimal("200.00000000")`.
-- **`history.deleted[0]` is the loaded value.** Every service loads the row
-  it updates in the same transaction, and `expire_on_commit=False`, so the
-  value is loaded. The write guard (§13.2) independently compares the
-  recorded before-value with the database row, so an unloaded attribute would
-  fail a test rather than record a wrong value silently.
+- **`history.deleted[0]` is the loaded value, when there is one.** Every
+  service loads the row it updates in the same transaction, and
+  `expire_on_commit=False`. A row inserted earlier in the same transaction
+  with a column left unset has no old value (an import that adds a
+  classification and then mirrors it does this), so the listener records
+  `None`, which is what the insert wrote. That is wrong for a column with a
+  server default updated this way; the write guard (§13.2) compares each
+  recorded before-value with the database row, on the paths the tests run.
 - **Session-global listener, routed by `session.info`.** There is nothing to
   register or remove per transaction, and a session with no context (tests
   inspecting rows, migrations) is untouched.

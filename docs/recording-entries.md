@@ -617,13 +617,15 @@ the ledger, newest first. Each group shows:
 - `time`, when it was written, in your local time;
 - `label`, the command and its main arguments;
 - `undo`, which says `not undoable` for a group that can never be undone;
-- `change`, one line for each row the command created, updated or deleted,
-  named by its table and id.
+- `change`, one line for each row the command created or deleted, named by its
+  table and id, and one line for each column it updated, with the value before
+  and after. `-` stands for no value.
 
 The first group is `init` recording the start Bundesland, which is not
 undoable. The first entry also creates the EUR unit, so its group holds two
 changes. Groups recorded before kohle kept labels have an empty `label` and are
-`not undoable` too. Reading a ledger writes nothing here:
+`not undoable` too, and their updates show only `updated`, with no values.
+Reading a ledger writes nothing here:
 
 ```console
 $ kohle-cli add-account Checking --type asset
@@ -641,6 +643,28 @@ $ kohle-cli list-operations
       2  2026-06-17 09:00  add-account Checking                            accounts 2 created
       1  2026-06-17 09:00  init                              not undoable  state_entries 1 created
 ```
+
+An update shows what it replaced. Setting a cap for a date that already has one
+changes that entry:
+
+```console
+$ kohle-cli add-account Groceries --type expense
+Added account Groceries (expense) with id 2
+$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+Set cap on Groceries from 2026-01-01: 200.00, day 1
+$ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
+Set cap on Groceries from 2026-01-01: 250.00, day 1
+$ kohle-cli list-operations
+  group  time              label                                  undo          change
+-------  ----------------  -------------------------------------  ------------  -------------------------------
+      4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
+      3  2026-06-17 09:00  set-cap Groceries 200 from 2026-01-01                cap_entries 1 created
+      2  2026-06-17 09:00  add-account Groceries                                accounts 2 created
+      1  2026-06-17 09:00  init                                   not undoable  state_entries 1 created
+```
+
+A column the command left as it was, here the rule, has no line, and a command
+that changes nothing adds no group.
 
 A command that fails exits non-zero and writes its message to stderr, so a
 script can test for failure with `kohle-cli ... || handle-failure`, and a

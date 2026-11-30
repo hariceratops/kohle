@@ -4,14 +4,25 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner, Result as CliResult
-from sqlalchemy import create_engine, event, insert
+from click.testing import CliRunner
+from click.testing import Result as CliResult
+from sqlalchemy import create_engine, event, insert, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from kohle.app.cli.cli import cli
 from kohle.db.connection import base
-from kohle.domain.models import START, AccountType, SamplingRuleList, StateEntry
+from kohle.domain.models import (
+    START,
+    AccountType,
+    JournalLine,
+    Operation,
+    OperationGroup,
+    SamplingRuleList,
+    StateEntry,
+)
+from kohle.infrastructure.model_serde import encode_value
+from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
 from kohle.plugin.importer_plugin import CashRow
 from kohle.use_cases.accounts import PEOPLE_ROOT, AddAccount
@@ -39,23 +50,117 @@ def _no_real_user_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
 
 
+class _FlushLog:
+    """What one transaction's flushes wrote, observed independently of the
+    production capture: before-values are read from the database rows."""
+
+    def __init__(self, ctx: DbTransactionContext) -> None:
+        self.ctx = ctx
+        self.new: list[tuple[tuple[str, int], tuple[str, int] | None]] = []
+        self.owners: dict[tuple[str, int], tuple[str, int] | None] = {}
+        self.changed: dict[tuple[str, int, str], tuple[object, object]] = {}
+        self.deleted: list[tuple[str, int]] = []
+        self.recorded: list[tuple[str, int, str, str | None, str | None, str | None]] = []
+
+    @staticmethod
+    def _written(rows) -> list:
+        return [row for row in rows if not isinstance(row, (Operation, OperationGroup))]
+
+    @staticmethod
+    def _owner(row) -> tuple[str, int] | None:
+        return ("journal_entries", row.entry_id) if isinstance(row, JournalLine) else None
+
+    def before_flush(self, session: Session, flush_context, instances) -> None:
+        for row in self._written(session.dirty):
+            table = type(row).__table__
+            state = inspect(row)
+            for attr in state.mapper.column_attrs:
+                history = state.attrs[attr.key].history
+                if not history.has_changes():
+                    continue
+                stored = session.connection().execute(
+                    select(attr.columns[0]).where(table.c.id == row.id)
+                ).scalar_one()
+                key = (table.name, row.id, attr.key)
+                first = self.changed[key][0] if key in self.changed else stored
+                self.changed[key] = (first, history.added[0])
+                self.owners[(table.name, row.id)] = self._owner(row)
+        self.deleted += [(row.__tablename__, row.id) for row in self._written(session.deleted)]
+
+    def after_flush(self, session: Session, flush_context) -> None:
+        # New rows have their ids only once flushed.
+        self.new += [((row.__tablename__, row.id), self._owner(row)) for row in self._written(session.new)]
+
+    def before_commit(self, session: Session) -> None:
+        # Copied here: commit may expire the operations.
+        self.recorded = [
+            (op.entity_type, op.entity_id, op.action, op.field, op.state, op.after_state)
+            for op in self.ctx.transaction_steps
+        ]
+
+    def violations(self) -> list[str]:
+        rows_by_action: dict[str, set[tuple[str, int]]] = {}
+        updates: dict[tuple[str, int, str | None], list[tuple[str | None, str | None]]] = {}
+        for table, row_id, action, field, state, after_state in self.recorded:
+            rows_by_action.setdefault(action, set()).add((table, row_id))
+            if action == "update":
+                updates.setdefault((table, row_id, field), []).append((state, after_state))
+        created = rows_by_action.get("create", set())
+        removed = rows_by_action.get("delete", set()) | rows_by_action.get("restore", set())
+
+        found = [f"physical delete of {row}" for row in self.deleted]
+        found += [
+            f"no create recorded for {row}"
+            for row, owner in self.new
+            if row not in created and owner not in created
+        ]
+        for (table, row_id, column), (before, after) in self.changed.items():
+            row = (table, row_id)
+            if column == "deleted_at":
+                if row not in removed and self.owners[row] not in removed:
+                    found.append(f"no delete or restore recorded for {row}")
+                continue
+            ops = updates.get((table, row_id, column))
+            if ops is None:
+                if before != after:
+                    found.append(f"no update recorded for {row} {column}: {before!r} -> {after!r}")
+            elif (ops[0][0], ops[-1][1]) != (encode_value(before), encode_value(after)):
+                found.append(
+                    f"wrong values recorded for {row} {column}: {(ops[0][0], ops[-1][1])}, "
+                    f"wrote {(encode_value(before), encode_value(after))}"
+                )
+        return found
+
+
 @pytest.fixture(autouse=True)
-def _every_committed_group_is_labelled(monkeypatch: pytest.MonkeyPatch):
-    """Write guard (design undo-delete-edit §13.2): no write commits a group
-    without a label. Violations are asserted at teardown, because an assertion
-    inside `execute` becomes an `Err`, or a CLI exit code, a test may ignore."""
-    unlabelled: list[str] = []
+def write_guard(monkeypatch: pytest.MonkeyPatch):
+    """Write guard (design undo-delete-edit §13.2): every row a transaction
+    commits is recorded with its before-values, under a labelled group.
+    Violations are asserted at teardown, because an assertion inside `execute`
+    becomes an `Err`, or a CLI exit code, a test may ignore."""
+    violations: list[str] = []
     execute = DbTransaction.execute
 
     def checked(self, use_case):
-        result = execute(self, use_case)
-        if result.is_ok and self.ctx.transaction_group is not None and not self.ctx.label:
-            unlabelled.append(use_case.__qualname__)
+        log = _FlushLog(self.ctx)
+        hooks = [("before_flush", log.before_flush), ("after_flush", log.after_flush),
+                 ("before_commit", log.before_commit)]
+        for name, hook in hooks:
+            event.listen(self.session, name, hook)
+        try:
+            result = execute(self, use_case)
+        finally:
+            for name, hook in hooks:
+                event.remove(self.session, name, hook)
+        if result.is_ok:
+            violations.extend(f"{use_case.__qualname__}: {v}" for v in log.violations())
+            if self.ctx.transaction_group is not None and not self.ctx.label:
+                violations.append(f"{use_case.__qualname__}: committed a group with no label")
         return result
 
     monkeypatch.setattr(DbTransaction, "execute", checked)
-    yield
-    assert not unlabelled, f"committed a group with no label: {unlabelled}"
+    yield violations
+    assert not violations, "\n".join(violations)
 
 
 @pytest.fixture

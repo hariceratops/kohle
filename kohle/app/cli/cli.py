@@ -4,6 +4,7 @@ import tomllib
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
+from enum import Enum
 from pathlib import Path
 from typing import assert_never
 
@@ -845,7 +846,22 @@ def balance_cmd(make_session, account_name: str, max_age_days: int):
 _CHANGE_VERBS = {"create": "created", "update": "updated", "delete": "deleted", "restore": "restored"}
 
 
+def _value_text(value: object) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, Decimal):
+        return f"{value.normalize():f}"
+    if isinstance(value, Enum):
+        return value.value
+    return str(value)
+
+
 def _change_text(change: Change) -> str:
+    if change.field is not None:
+        return (
+            f"{change.entity_type} {change.entity_id}: {change.field} "
+            f"{_value_text(change.before)} → {_value_text(change.after)}"
+        )
     return f"{change.entity_type} {change.entity_id} {_CHANGE_VERBS[change.action]}"
 
 

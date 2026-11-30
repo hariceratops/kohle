@@ -66,7 +66,8 @@ def test_set_cap_on_an_existing_date_replaces_the_entry(session_factory) -> None
     _run(session_factory, "set-cap", "Groceries", "350", "day 5", "--from", "2026-01-01")
     listed = _run(session_factory, "list-caps").output.splitlines()[2:]
     assert [line.split(None, 3)[2:] for line in listed] == [["350.00", "day 5"]]
-    assert _operations(session_factory) == before + 1
+    # One operation per changed column: amount and rule.
+    assert _operations(session_factory) == before + 2
 
 
 def test_each_successful_set_cap_is_one_audit_operation(session_factory) -> None:
