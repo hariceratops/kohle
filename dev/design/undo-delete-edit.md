@@ -596,6 +596,11 @@ The target's operations are walked in **reverse id order**:
 
 ### 6.4 Revert services (`kohle/services/revert_services.py`)
 
+*Amended while building 139:* `RowRef` is defined in the domain layer
+(`kohle/domain/`), not in `revert_services.py`, because `Blocker.row` in
+`domain_errors.py` needs it and the domain does not import services. 140 moves
+it.
+
 They take a context, never a unit of work (EC §5.2's trap: a nested unit of
 work would commit half a revert).
 

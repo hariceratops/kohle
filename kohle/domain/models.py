@@ -60,6 +60,8 @@ class OperationGroup(base):
     # from `label` because init is labelled and still cannot be undone.
     undoable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=false())
 
+    operations: Mapped[list["Operation"]] = relationship("Operation", order_by="Operation.id")
+
 
 class Operation(base):
     __tablename__ = "operations"

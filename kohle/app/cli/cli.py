@@ -66,7 +66,14 @@ from kohle.use_cases.journal import (
 )
 from kohle.use_cases.ledger import init_ledger, validate_init_file
 from kohle.use_cases.lots import QueryRealised, realised_gain
-from kohle.use_cases.operations import Change, GroupView, ListOperations
+from kohle.use_cases.operations import (
+    Change,
+    GroupView,
+    ListOperations,
+    Redo,
+    Reverted,
+    Undo,
+)
 from kohle.use_cases.prices import (
     AlreadyStored,
     AppendPrices,
@@ -901,6 +908,32 @@ def list_operations_cmd(make_session):
         click.echo("No operations")
         return
     click.echo(tabulate(rows, headers="keys"))
+
+
+def _reverted_text(reverted: Reverted) -> str:
+    verb = "Redid" if reverted.redo else "Undid"
+    return f"{verb} group {reverted.base_group_id}: {reverted.label}"
+
+
+@cli.command(writes=True)
+@click.argument("group", type=click.IntRange(min=1), required=False)
+@click.pass_obj
+def undo_cmd(make_session, group: int | None):
+    """Revert GROUP, or the newest change that is still in effect."""
+    res = Undo(make_session()).execute(group)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    click.echo(_reverted_text(res.unwrap()))
+
+
+@cli.command(writes=True)
+@click.pass_obj
+def redo_cmd(make_session):
+    """Revert the newest undo."""
+    res = Redo(make_session()).execute()
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    click.echo(_reverted_text(res.unwrap()))
 
 
 @cli.command(writes=False)

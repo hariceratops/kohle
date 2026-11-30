@@ -1,10 +1,13 @@
-from sqlalchemy.orm import Session
+from collections.abc import Collection
+
+from sqlalchemy.orm import Session, selectinload
 
 from kohle.core.result import Result
-from kohle.domain.domain_errors import OperationError
+from kohle.domain.domain_errors import GroupNotFound, OperationError
 from kohle.domain.models import Operation, OperationGroup
 from kohle.infrastructure.crud import crud_retrieve
 from kohle.infrastructure.uow import DbTransactionContext
+from kohle.services.revert_services import RowRef
 
 
 @crud_retrieve
@@ -30,3 +33,50 @@ def list_operation_groups_service(ctx: DbTransactionContext) -> Result[list[Oper
         .map_err(lambda err: OperationError(str(err)))
     )
 
+
+
+@crud_retrieve
+def group_links_service(ctx: DbTransactionContext) -> Result[dict[int, int | None], OperationError]:
+    """Every group id mapped to the group it reverted, if any."""
+
+    def op(session: Session) -> dict[int, int | None]:
+        rows = session.query(OperationGroup.id, OperationGroup.undoes_group_id).all()
+        return {group_id: undoes for group_id, undoes in rows}
+
+    return ctx.run(op).map_err(lambda err: OperationError(str(err)))
+
+
+@crud_retrieve
+def group_service(ctx: DbTransactionContext, group_id: int) -> Result[OperationGroup, OperationError]:
+    """One group with its operations in the order they happened."""
+
+    def op(session: Session) -> OperationGroup | None:
+        return session.get(OperationGroup, group_id, options=[selectinload(OperationGroup.operations)])
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: OperationError(str(err)))
+        .and_then(lambda group: Result.ok(group) if group is not None else Result.err(GroupNotFound(group_id)))
+    )
+
+
+@crud_retrieve
+def later_touches_service(
+    ctx: DbTransactionContext, after_group_id: int, rows: Collection[RowRef]
+) -> Result[dict[int, set[RowRef]], OperationError]:
+    """Which of `rows` each group after `after_group_id` wrote."""
+
+    def op(session: Session) -> dict[int, set[RowRef]]:
+        later = (
+            session.query(Operation.group_id, Operation.entity_type, Operation.entity_id)
+            .filter(Operation.group_id > after_group_id)
+            .all()
+        )
+        touched: dict[int, set[RowRef]] = {}
+        for group_id, table, row_id in later:
+            row = RowRef(table, row_id)
+            if row in rows:
+                touched.setdefault(group_id, set()).add(row)
+        return touched
+
+    return ctx.run(op).map_err(lambda err: OperationError(str(err)))

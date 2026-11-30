@@ -616,7 +616,9 @@ the ledger, newest first. Each group shows:
 - `group`, its number;
 - `time`, when it was written, in your local time;
 - `label`, the command and its main arguments;
-- `undo`, which says `not undoable` for a group that can never be undone;
+- `undo`, which says `not undoable` for a group that can never be undone, and
+  `undone by N` for one that group N reverted (see
+  [Undo and redo](undo.md));
 - `change`, one line for each row the command created or deleted, named by its
   table and id, and one line for each column it updated, with the value before
   and after. `-` stands for no value.

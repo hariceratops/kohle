@@ -1,6 +1,8 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 
 
@@ -1043,3 +1045,93 @@ BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | State
 
 class OperationError(Exception):
     """A failure while reading or reverting the audit trail."""
+
+
+class GroupNotFound(OperationError):
+    def __init__(self, group_id: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+
+    def __str__(self) -> str:
+        return f"No group {self.group_id}"
+
+
+class NothingToUndo(OperationError):
+    def __str__(self) -> str:
+        return "Nothing to undo"
+
+
+class NothingToRedo(OperationError):
+    def __str__(self) -> str:
+        return "Nothing to redo"
+
+
+class GroupNotUndoable(OperationError):
+    def __init__(self, group_id: int, label: str | None) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.label = label
+
+    def __str__(self) -> str:
+        # Only a group recorded before undo existed has no label.
+        if self.label is None:
+            return f"Group {self.group_id} was recorded before undo existed and cannot be undone"
+        return f"Group {self.group_id} ({self.label}) cannot be undone"
+
+
+class GroupAlreadyUndone(OperationError):
+    def __init__(self, group_id: int, undone_by: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.undone_by = undone_by
+
+    def __str__(self) -> str:
+        return f"Group {self.group_id} is already undone by group {self.undone_by}; redo, or undo {self.undone_by}"
+
+
+class NotUndoableYet(OperationError):
+    def __init__(self, group_id: int, table: str) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.table = table
+
+    def __str__(self) -> str:
+        return f"Group {self.group_id} writes {self.table}, which undo does not cover yet"
+
+
+class BlockReason(Enum):
+    later_change = "later_change"
+
+
+@dataclass(frozen=True, slots=True)
+class Blocker:
+    group_id: int
+    label: str | None
+
+
+class UndoBlocked(OperationError):
+    """An undo or redo refused because of other groups, newest first.
+    `group_id` and `label` name the write whose effect was to go or come back."""
+
+    def __init__(
+        self, group_id: int, label: str, redo: bool, reason: BlockReason, blockers: tuple[Blocker, ...]
+    ) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.label = label
+        self.redo = redo
+        self.reason = reason
+        self.blockers = blockers
+
+    def __str__(self) -> str:
+        verb = "redo" if self.redo else "undo"
+        named = ", ".join(f"{b.group_id} ({b.label})" for b in self.blockers)
+        noun = "group" if len(self.blockers) == 1 else "groups"
+        first = ", then ".join(str(b.group_id) for b in self.blockers)
+        return (
+            f"Cannot {verb} group {self.group_id} ({self.label}): {noun} {named} "
+            f"changed the same rows later. Undo {first} first."
+        )
+
+
+UndoError = OperationError
