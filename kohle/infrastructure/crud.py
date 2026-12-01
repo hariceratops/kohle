@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import Column, inspect
 
 from kohle.core.result import Result
@@ -9,6 +11,13 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 
 def column_of(table: str, field: str) -> Column:
     return base.metadata.tables[table].c[field]
+
+
+def soft_delete_stamp() -> datetime:
+    # Naive UTC, matching what Archivable.created_at defaults to: an aware
+    # datetime in a naive column would compare and sort against every existing
+    # timestamp inconsistently.
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def owned_rows(entity) -> list:
@@ -36,8 +45,8 @@ def _operations(ctx: DbTransactionContext, entity, action: str) -> list[Operatio
             )
             for column, (before, after) in changes.items()
         ]
-    # A create or delete carries no values, since the row stays in its table;
-    # what was captured is dropped so that no later update reports it.
+    # A create, delete or restore carries no values, since the row stays in its
+    # table; what was captured is dropped so that no later update reports it.
     for row in owned_rows(entity):
         ctx.take_changes(row)
     return [Operation(entity_type=entity.__tablename__, entity_id=entity.id, action=action)]
@@ -66,6 +75,9 @@ crud_create = _record_write("create")
 crud_delete = _record_write("delete")
 
 crud_update = _record_write("update")
+
+# The inverse of a soft delete, which only undo and redo perform.
+crud_restore = _record_write("restore")
 
 
 def crud_retrieve(fn):

@@ -200,7 +200,9 @@ GLOBEX  file:GLOBEX  already stored  2026-06-02  -        -
 ```
 
 `fetch-prices` only ever stores the latest close; it does not backfill earlier
-dates. A close that is already stored cannot be corrected in this version.
+dates. A stored close is not overwritten: to replace a wrong one, undo the run
+that stored it and fetch again, as shown under
+[A wrong close](reports.md#a-wrong-close).
 
 Every close is checked before it is written: the price must be finite and above
 zero, the date not in the future, and the currency the one its unit's binding

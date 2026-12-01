@@ -3,10 +3,10 @@ from typing import TypeVar
 
 from sqlalchemy import event, inspect
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, UOWTransaction
+from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction, with_loader_criteria
 
 from kohle.core.result import Result
-from kohle.domain.models import Operation, OperationGroup
+from kohle.domain.models import Operation, OperationGroup, SoftDeletable
 from kohle.db.connection import is_busy
 from kohle.infrastructure.infra_errors import InfrastructureError, LedgerBusy, UniqueViolation
 
@@ -14,6 +14,8 @@ T = TypeVar("T")
 
 # The session.info key the flush listener finds the transaction's context by.
 _CTX = "kohle.transaction_context"
+# Set in session.info while a service runs, which is when reads see live rows only.
+_IN_RUN = "kohle.in_run"
 
 class DbTransactionContext:
     def __init__(self, session: Session):
@@ -53,6 +55,7 @@ class DbTransactionContext:
         self.transaction_steps.append(op)
 
     def run(self, op: Callable[[Session], T]) -> Result[T, InfrastructureError | LedgerBusy]:
+        self.session.info[_IN_RUN] = True
         try:
             value = op(self.session)
             self.session.flush()
@@ -64,6 +67,28 @@ class DbTransactionContext:
 
         except Exception as e:
             return Result.err(LedgerBusy() if is_busy(e) else InfrastructureError(str(e)))
+
+        finally:
+            del self.session.info[_IN_RUN]
+
+
+# Every ORM select a service makes leaves soft-deleted rows out, unless it asks
+# for them with the include_deleted execution option. Scoped to services so that
+# a raw session still sees every row. A bare `exists()` is not reached by the
+# criteria and has to filter for itself. Relationship loads are skipped here
+# because they inherit the criteria, or their absence, from the parent's query.
+@event.listens_for(Session, "do_orm_execute")
+def _live_rows_only(state: ORMExecuteState) -> None:
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.is_relationship_load
+        and state.session.info.get(_IN_RUN)
+        and not state.execution_options.get("include_deleted", False)
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(SoftDeletable, lambda cls: cls.deleted_at.is_(None), include_aliases=True)
+        )
 
 
 # A flush resets attribute history, and any query may autoflush, so the

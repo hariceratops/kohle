@@ -1554,3 +1554,24 @@ For each of a, b and c:
   two live ones;
 - the duplicate error messages are unchanged;
 - `HEAD_REVISION` is pinned.
+
+---
+
+## 18. Found while building
+
+Recorded as the slices land, so they are not rediscovered.
+
+### 18.1 Slice 140
+
+- **Undoing a creation can leave a dependent row behind.** Undoing `set-cap`
+  while a later `end-cap` exists leaves a lone "no cap" entry, which
+  `end-cap` itself refuses to create. Reports do not break. Neither (a) nor
+  (b) sees it: no row or foreign key is shared. §16.13's "no other
+  dependency found" is wrong here. Accepted for now.
+- **`redo` after a newer `set-sampling-rules` succeeds and changes nothing**:
+  the newest live row wins, so the redone older list stays hidden. Neither
+  (a) nor (d) fires.
+- **After a refused redo and undoing the blocker, a bare `redo` brings back
+  the blocker.** Inherent in §6.2; the docs say to name the group.
+- `writers_of_service` landed in 140 (creates only); 141 adds `fields`.
+- `RowRef` lives in `kohle/domain/row_ref.py`.

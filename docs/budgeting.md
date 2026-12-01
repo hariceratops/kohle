@@ -86,8 +86,10 @@ Error: invalid cap amount -5; expected a number of 0 or more
 Caps are an effective-dated history per account. `--from` is required, takes a
 date only (there is no `start` here, unlike `move-state`) and may be in the
 future. An account has one entry in force at a time. Repeating a date replaces
-that entry, which is how you correct a mistake. `end-cap` is refused when the
-account has no cap in force on that date, as the `end-cap` error above
+that entry, which is how you correct a wrong amount or rule. A `set-cap` or
+`end-cap` run with the wrong date is removed with `undo` (see
+[Undo and redo](undo.md)) and run again with the right one. `end-cap` is refused
+when the account has no cap in force on that date, as the `end-cap` error above
 shows.
 
 ## Periods
@@ -111,10 +113,11 @@ period is 1 to 14 January, short, and every later one runs from the 15th.
 
 An entry that falls on an occurrence of the running rule is not a cut, and an
 entry identical to the one before it (the same amount and rule, or two
-`end-cap`s) is listed but cuts nothing. Repeating the earlier cap at a
-mistaken date therefore repairs the history without doubling the cap. Here the
-raise was meant to start on 1 March, so a new entry at that date makes the
-10 March entry a repeat, and March becomes one period:
+`end-cap`s) is listed but cuts nothing.
+
+Here the raise was meant to start on 1 March, not on 10 March. `undo 5` names
+the group that set it, whose number `list-operations` shows, and once the cap is
+set at the right date March is one period:
 
 ```console
 $ kohle-cli add-account Groceries --type expense
@@ -137,6 +140,8 @@ Groceries             2026-03-10  2026-03-31  400.00   289.90       -110.10  sho
 Groceries             2026-04-01  2026-04-30  400.00     0.00       -400.00  -
 Unclassified Expense  2026-03-01  2026-04-30    -        0.00          -     -
 (uncapped)            2026-03-01  2026-04-30    -        0.00          -     -
+$ kohle-cli undo 5
+Undid group 5: set-cap Groceries 400 from 2026-03-10
 $ kohle-cli set-cap Groceries 400 "day 1" --from 2026-03-01
 Set cap on Groceries from 2026-03-01: 400.00, day 1
 $ kohle-cli list-caps
@@ -144,7 +149,6 @@ account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  300.00  day 1
 Groceries  2026-03-01  400.00  day 1
-Groceries  2026-03-10  400.00  day 1
 $ kohle-cli budget --from 2026-03-01 --to 2026-04-30
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  ------

@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session, selectinload
 from kohle.core.result import Result
 from kohle.domain.domain_errors import GroupNotFound, OperationError
 from kohle.domain.models import Operation, OperationGroup
+from kohle.domain.row_ref import RowRef
 from kohle.infrastructure.crud import crud_retrieve
 from kohle.infrastructure.uow import DbTransactionContext
-from kohle.services.revert_services import RowRef
 
 
 @crud_retrieve
@@ -78,5 +78,28 @@ def later_touches_service(
             if row in rows:
                 touched.setdefault(group_id, set()).add(row)
         return touched
+
+    return ctx.run(op).map_err(lambda err: OperationError(str(err)))
+
+
+@crud_retrieve
+def writers_of_service(
+    ctx: DbTransactionContext, rows: Collection[RowRef]
+) -> Result[dict[RowRef, list[int]], OperationError]:
+    """The groups that created each of `rows`. A row no group recorded is absent."""
+
+    def op(session: Session) -> dict[RowRef, list[int]]:
+        creates = (
+            session.query(Operation.group_id, Operation.entity_type, Operation.entity_id)
+            .filter(Operation.action == "create")
+            .order_by(Operation.id)
+            .all()
+        )
+        writers: dict[RowRef, list[int]] = {}
+        for group_id, table, row_id in creates:
+            row = RowRef(table, row_id)
+            if row in rows:
+                writers.setdefault(row, []).append(group_id)
+        return writers
 
     return ctx.run(op).map_err(lambda err: OperationError(str(err)))

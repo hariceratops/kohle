@@ -5,6 +5,8 @@ from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
+from kohle.domain.row_ref import RowRef
+
 
 class AccountError(Exception):
     pass
@@ -1101,12 +1103,14 @@ class NotUndoableYet(OperationError):
 
 class BlockReason(Enum):
     later_change = "later_change"
+    same_key = "same_key"
 
 
 @dataclass(frozen=True, slots=True)
 class Blocker:
-    group_id: int
+    group_id: int | None
     label: str | None
+    row: RowRef | None = None  # set only when no group recorded the row
 
 
 class UndoBlocked(OperationError):
@@ -1125,13 +1129,18 @@ class UndoBlocked(OperationError):
 
     def __str__(self) -> str:
         verb = "redo" if self.redo else "undo"
-        named = ", ".join(f"{b.group_id} ({b.label})" for b in self.blockers)
-        noun = "group" if len(self.blockers) == 1 else "groups"
-        first = ", then ".join(str(b.group_id) for b in self.blockers)
-        return (
-            f"Cannot {verb} group {self.group_id} ({self.label}): {noun} {named} "
-            f"changed the same rows later. Undo {first} first."
-        )
+        groups = [b for b in self.blockers if b.group_id is not None]
+        noun = "group" if len(groups) == 1 else "groups"
+        named = f"{noun} {', '.join(f'{b.group_id} ({b.label})' for b in groups)}"
+        advice = f" Undo {', then '.join(str(b.group_id) for b in groups)} first." if groups else ""
+        if self.reason is BlockReason.later_change:
+            problem = f"{named} changed the same rows later"
+        else:
+            holders = [f"{'a row' if len(groups) == 1 else 'rows'} from {named}"] if groups else []
+            holders += [f"{b.row.table} {b.row.row_id}" for b in self.blockers if b.row is not None]
+            holder = "holds the same unique key" if len(self.blockers) == 1 else "hold the same unique keys"
+            problem = f"{' and '.join(holders)} {holder}"
+        return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}.{advice}"
 
 
 UndoError = OperationError

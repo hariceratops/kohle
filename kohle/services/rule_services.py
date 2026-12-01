@@ -1,11 +1,15 @@
-from datetime import UTC, datetime
-
 from sqlalchemy.orm import Session, joinedload
 
 from kohle.core.result import Result
 from kohle.domain.domain_errors import RuleError, RuleNotFoundError
 from kohle.domain.models import Rule, RuleKind
-from kohle.infrastructure.crud import crud_create, crud_delete, crud_retrieve, crud_update
+from kohle.infrastructure.crud import (
+    crud_create,
+    crud_delete,
+    crud_retrieve,
+    crud_update,
+    soft_delete_stamp,
+)
 from kohle.infrastructure.transaction_context import DbTransactionContext
 
 
@@ -92,10 +96,7 @@ def remove_rule_service(ctx: DbTransactionContext, rule_id: int) -> Result[Rule,
             .one_or_none()
         )
         if rule is not None:
-            # Naive UTC, matching what Archivable.created_at defaults to: an
-            # aware datetime in a naive column would compare and sort against
-            # every existing timestamp inconsistently.
-            rule.deleted_at = datetime.now(UTC).replace(tzinfo=None)
+            rule.deleted_at = soft_delete_stamp()
         return rule
 
     return (

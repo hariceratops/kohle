@@ -1,6 +1,6 @@
 """Reading the audit trail, and undoing and redoing its groups."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
@@ -20,6 +20,7 @@ from kohle.domain.domain_errors import (
     UndoError,
 )
 from kohle.domain.models import Operation
+from kohle.domain.row_ref import RowRef
 from kohle.infrastructure.crud import column_of
 from kohle.infrastructure.model_serde import decode_value
 from kohle.infrastructure.transaction_context import DbTransactionContext
@@ -30,13 +31,21 @@ from kohle.services.operation_services import (
     later_touches_service,
     list_operation_groups_service,
     list_operations_service,
+    writers_of_service,
 )
-from kohle.services.revert_services import RowRef, set_columns_service
+from kohle.services.revert_services import (
+    restore_row_service,
+    set_columns_service,
+    soft_delete_row_service,
+    unique_conflicts_service,
+)
 
 # The tables whose creations and deletions can be reverted. Temporary: it grows
 # with each slice that adds the read filter and checks a table needs, and goes
 # once all are covered. Updates need neither, so they are always revertible.
-_REVERTIBLE_TABLES: frozenset[str] = frozenset()
+_REVERTIBLE_TABLES: frozenset[str] = frozenset(
+    {"prices", "price_bindings", "settings", "sampling_rule_lists", "state_entries", "cap_entries"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +191,48 @@ class ListOperations(UnitOfWork[list[GroupView], OperationError]):
         return self._run(use_case)
 
 
+def _blockers(ctx: DbTransactionContext, group_ids: Collection[int]) -> Result[list[Blocker], OperationError]:
+    """The groups as blockers, newest first."""
+    blockers = []
+    for group_id in sorted(group_ids, reverse=True):
+        group_res = group_service(ctx, group_id)
+        if group_res.is_err:
+            return Result.err(group_res.unwrap_err())
+        blockers.append(Blocker(group_id, group_res.unwrap().label))
+    return Result.ok(blockers)
+
+
+def _revert_row(
+    ctx: DbTransactionContext, row: RowRef, ops: Sequence[Operation]
+) -> Result[list[RowRef], OperationError]:
+    """Revert what one run of `ops`, newest first and all of one action, did to
+    `row`. Returns the live rows whose unique keys stand in the way; when there
+    are any, nothing is written."""
+    action = ops[0].action
+    # Newest first, so the earliest before-value of a column wins.
+    values: dict[str, object] = {}
+    if action == "update":
+        for op in ops:
+            assert op.field is not None
+            values[op.field] = decode_value(column_of(row.table, op.field), op.state)
+    # Checked before writing: after a failed flush the session can only be
+    # rolled back, and no blocker could be looked up.
+    if action in ("update", "delete"):
+        conflicts_res = unique_conflicts_service(ctx, row.table, row.row_id, values)
+        if conflicts_res.is_err or conflicts_res.unwrap():
+            return conflicts_res
+
+    if action == "update":
+        written = set_columns_service(ctx, row.table, row.row_id, values)
+    elif action == "delete":
+        written = restore_row_service(ctx, row.table, row.row_id)
+    else:  # create or restore
+        written = soft_delete_row_service(ctx, row.table, row.row_id)
+    if written.is_err:
+        return Result.err(written.unwrap_err())
+    return Result.ok([])
+
+
 def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoError]:
     """Revert one group, recording the revert as this transaction's group."""
     links_res = group_links_service(ctx)
@@ -215,25 +266,36 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
         return Result.err(touched_res.unwrap_err())
     blocker_ids = later_blockers(target_id, touched_res.unwrap().keys(), links)
     if blocker_ids:
-        blockers = []
-        for blocker_id in blocker_ids:
-            blocker_res = group_service(ctx, blocker_id)
-            if blocker_res.is_err:
-                return Result.err(blocker_res.unwrap_err())
-            blockers.append(Blocker(blocker_id, blocker_res.unwrap().label))
-        return Result.err(UndoBlocked(base_id, label, redo, BlockReason.later_change, tuple(blockers)))
+        blockers_res = _blockers(ctx, blocker_ids)
+        if blockers_res.is_err:
+            return Result.err(blockers_res.unwrap_err())
+        return Result.err(
+            UndoBlocked(base_id, label, redo, BlockReason.later_change, tuple(blockers_res.unwrap()))
+        )
 
     ctx.label = f"{'redo' if redo else 'undo'} {base_id}: {label}"
     ctx.undoes_group_id = target_id
-    for (table, row_id), ops in groupby(reversed(target.operations), key=lambda o: (o.entity_type, o.entity_id)):
-        values: dict[str, object] = {}
-        # Newest first, so the earliest before-value of a column wins.
-        for op in ops:
-            assert op.field is not None
-            values[op.field] = decode_value(column_of(table, op.field), op.state)
-        set_res = set_columns_service(ctx, table, row_id, values)
-        if set_res.is_err:
-            return Result.err(set_res.unwrap_err())
+    # Every step is tried, so that a refusal names all the rows in the way.
+    conflicts: set[RowRef] = set()
+    for (table, row_id, _), ops in groupby(
+        reversed(target.operations), key=lambda o: (o.entity_type, o.entity_id, o.action)
+    ):
+        step_res = _revert_row(ctx, RowRef(table, row_id), list(ops))
+        if step_res.is_err:
+            return Result.err(step_res.unwrap_err())
+        conflicts.update(step_res.unwrap())
+    if conflicts:
+        writers_res = writers_of_service(ctx, conflicts)
+        if writers_res.is_err:
+            return Result.err(writers_res.unwrap_err())
+        writers = writers_res.unwrap()
+        blockers_res = _blockers(ctx, {group_id for ids in writers.values() for group_id in ids})
+        if blockers_res.is_err:
+            return Result.err(blockers_res.unwrap_err())
+        unrecorded = [Blocker(None, None, row) for row in sorted(conflicts - writers.keys())]
+        return Result.err(
+            UndoBlocked(base_id, label, redo, BlockReason.same_key, (*blockers_res.unwrap(), *unrecorded))
+        )
 
     assert ctx.transaction_group is not None
     return Result.ok(Reverted(ctx.transaction_group.id, target_id, base_id, label, redo))
