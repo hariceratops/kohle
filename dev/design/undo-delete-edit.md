@@ -1575,3 +1575,21 @@ Recorded as the slices land, so they are not rediscovered.
   the blocker.** Inherent in §6.2; the docs say to name the group.
 - `writers_of_service` landed in 140 (creates only); 141 adds `fields`.
 - `RowRef` lives in `kohle/domain/row_ref.py`.
+
+### 18.2 Slice 141
+
+- **Direction 1 of (b) runs only on an undo, not a redo.** A redo of a rule
+  retirement also soft-deletes the rule, and retiring a rule is allowed while
+  classifications name it, so applying (b) there would refuse a valid redo. A
+  soft delete at odd level is an undone creation; at even level it is a
+  retirement redone.
+- **Service shapes differ from §6.4.** `undone_targets_service` returns
+  `dict[RowRef, int]` (the int is the undoing group, needed to name it as a
+  blocker); `live_referrers_service` returns `list[Referrer]` (row and
+  column, because `writers_of_service(fields)` needs the column);
+  `referenced_rows_service` is new, for direction 2.
+- A row with two foreign keys pointing at removed rows is named through one
+  column only. Owned rows (lines) are not checked as referenced rows, since
+  nothing points at them.
+- `rules` is excluded from the "guard notices an unfiltered read" test: every
+  rule read filters retired rules itself. The twin test covers it.

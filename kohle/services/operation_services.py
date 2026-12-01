@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from sqlalchemy.orm import Session, selectinload
 
@@ -84,21 +84,26 @@ def later_touches_service(
 
 @crud_retrieve
 def writers_of_service(
-    ctx: DbTransactionContext, rows: Collection[RowRef]
+    ctx: DbTransactionContext, rows: Collection[RowRef], fields: Mapping[RowRef, str] | None = None
 ) -> Result[dict[RowRef, list[int]], OperationError]:
-    """The groups that created each of `rows`. A row no group recorded is absent."""
+    """The groups that wrote each of `rows`, oldest first: those that created it
+    and, for a row with an entry in `fields`, those that updated that column. A
+    row no group recorded is absent."""
 
     def op(session: Session) -> dict[RowRef, list[int]]:
-        creates = (
-            session.query(Operation.group_id, Operation.entity_type, Operation.entity_id)
-            .filter(Operation.action == "create")
+        writes = (
+            session.query(
+                Operation.group_id, Operation.entity_type, Operation.entity_id, Operation.action, Operation.field
+            )
+            .filter(Operation.action.in_(("create", "update")))
             .order_by(Operation.id)
             .all()
         )
         writers: dict[RowRef, list[int]] = {}
-        for group_id, table, row_id in creates:
+        for group_id, table, row_id, action, field in writes:
             row = RowRef(table, row_id)
-            if row in rows:
+            wanted = row in rows and (action == "create" or (fields and fields.get(row) == field))
+            if wanted and group_id not in writers.get(row, []):
                 writers.setdefault(row, []).append(group_id)
         return writers
 

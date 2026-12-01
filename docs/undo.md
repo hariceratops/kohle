@@ -9,16 +9,18 @@ So far these can be undone:
 
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`, `set-setting`,
   `set-price-source` and `fetch-prices`;
-- any other group that did nothing but replace values, such as changing only a
-  rule's priority or note.
+- `add-account`, `add-unit` and `add-group`;
+- `apply-rules` and `edit-rules`, whether they added, retired or reordered
+  rules;
+- any other group that did nothing but replace values.
 
-A group that added an account, a unit, a split group or a rule, or that
-recorded, imported or corrected entries, is refused with a message saying that
-undo does not cover it yet.
+A group that recorded, imported or corrected entries is refused with a message
+saying that undo does not cover it yet.
 
 Nothing is erased from the ledger file. A row that a reverted command had added
 is marked deleted: no report reads it, and the same close, state date, cap date,
-setting or price source can be entered again.
+setting, price source, account name, unit or split group name can be entered
+again.
 
 Closes already fetched through a price source stay when its `set-price-source`
 is undone. Undo the `fetch-prices` runs as well to remove them.
@@ -74,7 +76,7 @@ first, newest first. Nothing is undone for you.
 
 A bare `undo` never skips a change it cannot revert in order to reach an older
 one: it says why it stopped. Below, the second to last `undo` reaches the group
-that added the account:
+that added the account, which nothing uses any longer:
 
 ```console
 $ kohle-cli add-account Groceries --type expense
@@ -100,13 +102,43 @@ Error: Group 4 is already undone by group 7; redo, or undo 7
 $ kohle-cli undo
 Undid group 3: set-cap Groceries 200 from 2026-01-01
 $ kohle-cli undo
-Error: Group 2 writes accounts, which undo does not cover yet
+Undid group 2: add-account Groceries
+$ kohle-cli undo
+Error: Group 1 (init) cannot be undone
 $ kohle-cli redo
-Redid group 3: set-cap Groceries 200 from 2026-01-01
+Redid group 2: add-account Groceries
 ```
 
 `redo` is refused in the same way when a later change touched the rows it would
 write. Undoing an undo, by its group number, is the same as redoing it.
+
+## When something still uses it
+
+Undoing a command that added an account, a unit, a split group or a rule is
+refused while a change still in effect uses it, such as a cap on the account.
+The message names the group, which you undo first:
+
+```console
+$ kohle-cli add-account Groceries --type expense
+Added account Groceries (expense) with id 2
+$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+Set cap on Groceries from 2026-01-01: 200.00, day 1
+$ kohle-cli undo 2
+Error: Cannot undo group 2 (add-account Groceries): what it created is still used by group 3 (set-cap Groceries 200 from 2026-01-01). Undo 3 first.
+$ kohle-cli undo 3
+Undid group 3: set-cap Groceries 200 from 2026-01-01
+$ kohle-cli undo 2
+Undid group 2: add-account Groceries
+```
+
+The same holds the other way round. A change cannot be put back while it would
+use something whose creation was undone, because the account or unit it names
+is gone. Name the undo of the account to bring it back first; the message says
+which group that is.
+
+A rule that a command retired is different. Classified lines keep pointing at
+the rule they matched, so undoing the retirement, or redoing it, is not blocked
+by them.
 
 ## When something has taken its place
 
@@ -135,6 +167,21 @@ account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
 ```
+
+## Rows created on first use
+
+Some rows are not added by a command of their own but by the first command that
+needs them. The first `record` creates the unit `EUR`, the first import creates
+the two unclassified accounts, and the first remittance creates `Pending
+Remittances`. That group created them, so undoing it would remove them, and
+that is refused while a later change still uses them: even an import into
+another account posts to the same unclassified accounts. Once that group is
+undone, a later one that used them cannot be redone, because they are gone;
+running its command again creates them afresh.
+
+Undo does not cover recording and importing yet, so today this only shows as
+that message. It is why, when it does, undoing the first of these has to wait
+for the others.
 
 ## What cannot be undone
 

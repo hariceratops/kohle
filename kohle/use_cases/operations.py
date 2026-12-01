@@ -34,9 +34,13 @@ from kohle.services.operation_services import (
     writers_of_service,
 )
 from kohle.services.revert_services import (
+    Referrer,
+    live_referrers_service,
+    referenced_rows_service,
     restore_row_service,
     set_columns_service,
     soft_delete_row_service,
+    undone_targets_service,
     unique_conflicts_service,
 )
 
@@ -44,7 +48,18 @@ from kohle.services.revert_services import (
 # with each slice that adds the read filter and checks a table needs, and goes
 # once all are covered. Updates need neither, so they are always revertible.
 _REVERTIBLE_TABLES: frozenset[str] = frozenset(
-    {"prices", "price_bindings", "settings", "sampling_rule_lists", "state_entries", "cap_entries"}
+    {
+        "prices",
+        "price_bindings",
+        "settings",
+        "sampling_rule_lists",
+        "state_entries",
+        "cap_entries",
+        "accounts",
+        "units",
+        "split_groups",
+        "rules",
+    }
 )
 
 
@@ -202,6 +217,31 @@ def _blockers(ctx: DbTransactionContext, group_ids: Collection[int]) -> Result[l
     return Result.ok(blockers)
 
 
+def _writer_blockers(
+    ctx: DbTransactionContext, referrers: Sequence[Referrer], live: frozenset[int]
+) -> Result[list[Blocker], OperationError]:
+    """For each referrer, the newest live group that wrote it: the one that
+    created the row, or last set the column that points. A row no live group
+    wrote is named by table and id."""
+    rows = {r.row for r in referrers}
+    writers_res = writers_of_service(ctx, rows, {r.row: r.column for r in referrers if r.column})
+    if writers_res.is_err:
+        return Result.err(writers_res.unwrap_err())
+    writers = writers_res.unwrap()
+    groups: set[int] = set()
+    unrecorded = []
+    for row in sorted(rows):
+        newest = [group_id for group_id in writers.get(row, []) if group_id in live]
+        if newest:
+            groups.add(max(newest))
+        else:
+            unrecorded.append(Blocker(None, None, row))
+    blockers_res = _blockers(ctx, groups)
+    if blockers_res.is_err:
+        return Result.err(blockers_res.unwrap_err())
+    return Result.ok([*blockers_res.unwrap(), *unrecorded])
+
+
 def _revert_row(
     ctx: DbTransactionContext, row: RowRef, ops: Sequence[Operation]
 ) -> Result[list[RowRef], OperationError]:
@@ -277,13 +317,23 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
     ctx.undoes_group_id = target_id
     # Every step is tried, so that a refusal names all the rows in the way.
     conflicts: set[RowRef] = set()
-    for (table, row_id, _), ops in groupby(
+    removed: dict[str, list[int]] = {}
+    restored: list[RowRef] = []
+    repointed: dict[RowRef, set[str]] = {}
+    for (table, row_id, action), run in groupby(
         reversed(target.operations), key=lambda o: (o.entity_type, o.entity_id, o.action)
     ):
-        step_res = _revert_row(ctx, RowRef(table, row_id), list(ops))
+        ops = list(run)
+        step_res = _revert_row(ctx, RowRef(table, row_id), ops)
         if step_res.is_err:
             return Result.err(step_res.unwrap_err())
         conflicts.update(step_res.unwrap())
+        if action == "update":
+            repointed.setdefault(RowRef(table, row_id), set()).update(str(op.field) for op in ops)
+        elif action == "delete":
+            restored.append(RowRef(table, row_id))
+        else:
+            removed.setdefault(table, []).append(row_id)
     if conflicts:
         writers_res = writers_of_service(ctx, conflicts)
         if writers_res.is_err:
@@ -295,6 +345,41 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
         unrecorded = [Blocker(None, None, row) for row in sorted(conflicts - writers.keys())]
         return Result.err(
             UndoBlocked(base_id, label, redo, BlockReason.same_key, (*blockers_res.unwrap(), *unrecorded))
+        )
+
+    live = trail_state(links).live
+    # Only an undo removes what a group created. Reverting an undo retires rows
+    # again, as the command did, and that leaves the rows that name them alone.
+    if not redo:
+        referrers: list[Referrer] = []
+        for table, row_ids in removed.items():
+            referrers_res = live_referrers_service(ctx, table, row_ids)
+            if referrers_res.is_err:
+                return Result.err(referrers_res.unwrap_err())
+            referrers.extend(referrers_res.unwrap())
+        if referrers:
+            blockers_res = _writer_blockers(ctx, referrers, live)
+            if blockers_res.is_err:
+                return Result.err(blockers_res.unwrap_err())
+            return Result.err(
+                UndoBlocked(base_id, label, redo, BlockReason.referenced, tuple(blockers_res.unwrap()))
+            )
+
+    # A row brought back, or pointed elsewhere, must not use a row whose
+    # creation has been undone: a retired row is still fine to name.
+    columns = {row: names for row, names in repointed.items() if row not in restored}
+    targets_res = referenced_rows_service(ctx, [*restored, *columns], columns)
+    if targets_res.is_err:
+        return Result.err(targets_res.unwrap_err())
+    undone_res = undone_targets_service(ctx, targets_res.unwrap())
+    if undone_res.is_err:
+        return Result.err(undone_res.unwrap_err())
+    if undone_res.unwrap():
+        blockers_res = _blockers(ctx, set(undone_res.unwrap().values()))
+        if blockers_res.is_err:
+            return Result.err(blockers_res.unwrap_err())
+        return Result.err(
+            UndoBlocked(base_id, label, redo, BlockReason.uses_undone, tuple(blockers_res.unwrap()))
         )
 
     assert ctx.transaction_group is not None

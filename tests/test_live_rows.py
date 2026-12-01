@@ -3,7 +3,7 @@
 Issue 140-144. Design `dev/design/undo-delete-edit.md` §5.2, §13.1, §17.3.
 The guard gives every live row of the tables in `_GHOSTS` soft-deleted twins and
 requires every read command to print what it printed before. Its scope is the
-tables of issue 140; later issues extend it.
+tables of issues 140 and 141; later issues extend it.
 """
 
 from collections.abc import Iterator, Mapping
@@ -51,6 +51,10 @@ _GHOSTS: dict[str, dict[str, object]] = {
     "sampling_rule_lists": {"rules": "mid-month: day 3; salary: day 4"},
     "state_entries": {"effective_from": date(2026, 2, 1), "state": "HB"},
     "cap_entries": {"effective_from": date(2026, 6, 10), "amount": Decimal(1), "rule": "day 1"},
+    "accounts": {"name": "Ghost Account", "iban": None},
+    "units": {"identifier": "GHOST", "name": "Ghost unit"},
+    "split_groups": {"name": "Ghost Trip"},
+    "rules": {"priority": 0, "note": "ghost"},
 }
 
 _READ_ARGV: list[list[str]] = [
@@ -135,7 +139,9 @@ def _without_the_filter() -> Iterator[None]:
         event.listen(Session, "do_orm_execute", listener)
 
 
-@pytest.mark.parametrize("table", sorted(_GHOSTS))
+# Every rule read filters retired rules for itself, so removing the listener
+# changes no output and there is nothing for this check to notice.
+@pytest.mark.parametrize("table", sorted(set(_GHOSTS) - {"rules"}))
 def test_the_guard_notices_an_unfiltered_read_of_each_table(built: sessionmaker, table: str) -> None:
     before = _reads(built)
     _add_ghosts(built, table)
@@ -218,7 +224,7 @@ def test_rerun_candidates_ignores_soft_deleted_rows_in_its_exists_clauses(
     assert len(candidates) == found
 
 
-@pytest.mark.xfail(reason="scaffold: issue 141-144", strict=True)
+@pytest.mark.xfail(reason="scaffold: issue 142-144", strict=True)
 def test_live_rows_placeholder() -> None:
-    # TODO(issue 141-144): add to _GHOSTS accounts, units, split groups and rules (141), entries with their lines (142), classifications (143), splits (144).
+    # TODO(issue 142-144): add to _GHOSTS entries with their lines (142), classifications (143), splits (144).
     raise NotImplementedError

@@ -1103,6 +1103,8 @@ class NotUndoableYet(OperationError):
 
 class BlockReason(Enum):
     later_change = "later_change"
+    referenced = "referenced"
+    uses_undone = "uses_undone"
     same_key = "same_key"
 
 
@@ -1133,13 +1135,18 @@ class UndoBlocked(OperationError):
         noun = "group" if len(groups) == 1 else "groups"
         named = f"{noun} {', '.join(f'{b.group_id} ({b.label})' for b in groups)}"
         advice = f" Undo {', then '.join(str(b.group_id) for b in groups)} first." if groups else ""
+        rows = [f"{b.row.table} {b.row.row_id}" for b in self.blockers if b.row is not None]
         if self.reason is BlockReason.later_change:
             problem = f"{named} changed the same rows later"
+        elif self.reason is BlockReason.referenced:
+            users = " and ".join(([named] if groups else []) + rows)
+            problem = f"what it created is still used by {users}"
+        elif self.reason is BlockReason.uses_undone:
+            problem = f"it would use what {named} undid"
         else:
             holders = [f"{'a row' if len(groups) == 1 else 'rows'} from {named}"] if groups else []
-            holders += [f"{b.row.table} {b.row.row_id}" for b in self.blockers if b.row is not None]
             holder = "holds the same unique key" if len(self.blockers) == 1 else "hold the same unique keys"
-            problem = f"{' and '.join(holders)} {holder}"
+            problem = f"{' and '.join(holders + rows)} {holder}"
         return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}.{advice}"
 
 
