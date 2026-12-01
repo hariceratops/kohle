@@ -12,6 +12,7 @@ from kohle.domain.domain_errors import (
     GroupAlreadyUndone,
     GroupNotFound,
     GroupNotUndoable,
+    LotError,
     NothingToRedo,
     NothingToUndo,
     NotUndoableYet,
@@ -43,6 +44,7 @@ from kohle.services.revert_services import (
     undone_targets_service,
     unique_conflicts_service,
 )
+from kohle.use_cases.lots import replay_ledger
 
 # The tables whose creations and deletions can be reverted. Temporary: it grows
 # with each slice that adds the read filter and checks a table needs, and goes
@@ -59,6 +61,7 @@ _REVERTIBLE_TABLES: frozenset[str] = frozenset(
         "units",
         "split_groups",
         "rules",
+        "journal_entries",
     }
 )
 
@@ -242,6 +245,29 @@ def _writer_blockers(
     return Result.ok([*blockers_res.unwrap(), *unrecorded])
 
 
+def _lots_blocked(
+    ctx: DbTransactionContext, base_id: int, label: str, redo: bool, live: frozenset[int], restored: Collection[RowRef]
+) -> Result[None, UndoError]:
+    """Refuse when the lots no longer replay. The ledger is read as the revert
+    leaves it, so the replay is the one every report would run."""
+    replayed = replay_ledger(ctx)
+    if replayed.is_ok:
+        return Result.ok(None)
+    err = replayed.unwrap_err()
+    if not isinstance(err, LotError):
+        return Result.err(OperationError(str(err)))
+    failing = RowRef("journal_entries", err.entry_id)
+    # A redo that brings back the entry which fails has nobody else to blame.
+    if failing in restored:
+        return Result.err(UndoBlocked(base_id, label, redo, BlockReason.lots, (), str(err)))
+    blockers_res = _writer_blockers(ctx, [Referrer(failing, None)], live)
+    if blockers_res.is_err:
+        return Result.err(blockers_res.unwrap_err())
+    return Result.err(
+        UndoBlocked(base_id, label, redo, BlockReason.lots, tuple(blockers_res.unwrap()), str(err))
+    )
+
+
 def _revert_row(
     ctx: DbTransactionContext, row: RowRef, ops: Sequence[Operation]
 ) -> Result[list[RowRef], OperationError]:
@@ -381,6 +407,11 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
         return Result.err(
             UndoBlocked(base_id, label, redo, BlockReason.uses_undone, tuple(blockers_res.unwrap()))
         )
+
+    if removed.get("journal_entries") or any(row.table == "journal_entries" for row in restored):
+        lots_res = _lots_blocked(ctx, base_id, label, redo, live, restored)
+        if lots_res.is_err:
+            return Result.err(lots_res.unwrap_err())
 
     assert ctx.transaction_group is not None
     return Result.ok(Reverted(ctx.transaction_group.id, target_id, base_id, label, redo))

@@ -3,7 +3,7 @@
 Issue 140-144. Design `dev/design/undo-delete-edit.md` §5.2, §13.1, §17.3.
 The guard gives every live row of the tables in `_GHOSTS` soft-deleted twins and
 requires every read command to print what it printed before. Its scope is the
-tables of issues 140 and 141; later issues extend it.
+tables of issues 140 to 142; later issues extend it.
 """
 
 from collections.abc import Iterator, Mapping
@@ -55,6 +55,10 @@ _GHOSTS: dict[str, dict[str, object]] = {
     "units": {"identifier": "GHOST", "name": "Ghost unit"},
     "split_groups": {"name": "Ghost Trip"},
     "rules": {"priority": 0, "note": "ghost"},
+    # An entry is twinned with its lines; a line also gets a ghost of its own on
+    # a live entry.
+    "journal_entries": {"entry_date": date(2026, 1, 15), "description": "ghost entry"},
+    "journal_lines": {"quantity": Decimal(999)},
 }
 
 _READ_ARGV: list[list[str]] = [
@@ -109,13 +113,19 @@ def _reads(session_factory: sessionmaker) -> list[tuple[str, int, str]]:
 
 def _add_ghosts(session_factory: sessionmaker, table_name: str) -> None:
     table = base.metadata.tables[table_name]
+    lines = base.metadata.tables["journal_lines"]
     with session_factory() as session:
         live = session.execute(select(table).where(table.c.deleted_at.is_(None))).mappings().all()
         assert live, f"the ledger has no {table_name} row to twin"
         for row in live:
             twin = {name: value for name, value in row.items() if name != "id"} | {"deleted_at": _DELETED}
-            session.execute(insert(table).values(twin))
-            session.execute(insert(table).values(twin | _GHOSTS[table_name]))
+            for changed in (twin, twin | _GHOSTS[table_name]):
+                copy_id = session.execute(insert(table).values(changed)).inserted_primary_key[0]
+                if table_name == "journal_entries":
+                    owned = session.execute(select(lines).where(lines.c.entry_id == row["id"])).mappings().all()
+                    for line in owned:
+                        ghost = {name: value for name, value in line.items() if name != "id"}
+                        session.execute(insert(lines).values(ghost | {"entry_id": copy_id, "deleted_at": _DELETED}))
         session.commit()
 
 
@@ -224,7 +234,7 @@ def test_rerun_candidates_ignores_soft_deleted_rows_in_its_exists_clauses(
     assert len(candidates) == found
 
 
-@pytest.mark.xfail(reason="scaffold: issue 142-144", strict=True)
+@pytest.mark.xfail(reason="scaffold: issue 143-144", strict=True)
 def test_live_rows_placeholder() -> None:
-    # TODO(issue 142-144): add to _GHOSTS entries with their lines (142), classifications (143), splits (144).
+    # TODO(issue 143-144): add to _GHOSTS classifications (143), splits (144).
     raise NotImplementedError

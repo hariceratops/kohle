@@ -246,9 +246,12 @@ def test_redoing_an_older_write_is_blocked_by_the_undo_of_a_still_older_one(capp
 def test_a_bare_undo_never_skips_to_an_older_group(capped: sessionmaker) -> None:
     _ok(capped, "add-account", "Rent")
     _ok(capped, "record", "2026-03-05", "shop", "10", "--from", "Rent", "--to", "Groceries")
+    with capped() as session:
+        session.execute(update(OperationGroup).where(OperationGroup.id == 5).values(undoable=False))
+        session.commit()
 
-    # The older cap changes could be undone, but the newest write cannot yet.
-    assert _refused(capped, "undo") == "Error: Group 5 writes journal_entries, which undo does not cover yet\n"
+    # The older cap changes could be undone, but the newest write cannot.
+    assert _refused(capped, "undo") == "Error: Group 5 (record 2026-03-05 shop 10) cannot be undone\n"
 
 
 def test_an_undone_group_cannot_be_undone_again(capped: sessionmaker) -> None:
@@ -816,7 +819,291 @@ def test_redoing_a_retirement_is_not_refused_for_what_still_names_the_rule(
     assert _ok(session_factory, "redo").startswith("Redid group 3: apply-rules")
 
 
-@pytest.mark.xfail(reason="scaffold: issue 142-144", strict=True)
+# --- Undoing hand-recorded entries (issue 142) ------------------------------
+
+_SPLIT = ["record-split", "2026-03-08", "Shared dinner", "--line", "Checking:120:EUR:1:credit",
+          "--line", "Alice:60:EUR:1:debit", "--line", "Groceries:60:EUR:1:debit"]
+
+
+def _entries_ledger(session_factory: sessionmaker) -> sessionmaker:
+    """Checking, Groceries and Alice, with one earlier entry so that EUR exists."""
+    _add_people(session_factory)
+    with session_factory() as session:
+        session.add(StateEntry(effective_from=START, state="BY"))
+        session.commit()
+    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
+    _ok(session_factory, "add-account", "Alice", "--type", "asset")
+    _ok(session_factory, "record", "2026-03-01", "Salary", "1000", "--from", "Alice", "--to", "Checking")
+    return session_factory
+
+
+def _entry_reports(session_factory: sessionmaker) -> list[str]:
+    return [
+        _ok(session_factory, *argv)
+        for argv in (
+            ["balance", "Checking"],
+            ["balance", "Groceries"],
+            ["net-worth"],
+            ["net-worth-history", "--from", "2026-01-01"],
+            ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
+            ["entries-in-period", "Groceries", "2026-01-01", "2026-12-31"],
+        )
+    ]
+
+
+@pytest.fixture
+def entries(session_factory: sessionmaker, pin_today: Callable[[date], None]) -> sessionmaker:
+    pin_today(TODAY)
+    return _entries_ledger(session_factory)
+
+
+def test_an_undone_entry_is_in_no_report(entries: sessionmaker) -> None:
+    before = _entry_reports(entries)
+
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+    assert _entry_reports(entries) != before
+
+    assert _ok(entries, "undo") == "Undid group 5: record 2026-03-05 Corner shop 50\n"
+
+    after = _entry_reports(entries)
+    assert after == before
+    assert "Corner shop" not in after[4] + after[5]
+
+
+def test_a_redone_entry_comes_back_with_its_lines(entries: sessionmaker) -> None:
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+    recorded = _entry_reports(entries)
+    _ok(entries, "undo")
+
+    assert _ok(entries, "redo") == "Redid group 5: record 2026-03-05 Corner shop 50\n"
+
+    assert _entry_reports(entries) == recorded
+
+
+def test_an_undone_entry_is_soft_deleted_with_its_lines(entries: sessionmaker) -> None:
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+    _ok(entries, "undo")
+
+    with entries() as session:
+        entry = session.scalars(select(JournalEntry).where(JournalEntry.description == "Corner shop")).one()
+        lines = session.scalars(select(JournalLine).where(JournalLine.entry_id == entry.id)).all()
+
+    assert entry.deleted_at is not None
+    assert len(lines) == 2
+    assert all(line.deleted_at is not None for line in lines)
+
+
+def test_a_split_entry_is_undone_and_redone_like_any_entry(entries: sessionmaker) -> None:
+    before = _entry_reports(entries)
+    _ok(entries, *_SPLIT)
+    recorded = _entry_reports(entries)
+    assert recorded != before
+
+    assert _ok(entries, "undo") == "Undid group 5: record-split 2026-03-08 Shared dinner (3 lines)\n"
+    assert _entry_reports(entries) == before
+    assert "Alice" in _ok(entries, "list-accounts")
+
+    _ok(entries, "redo")
+    assert _entry_reports(entries) == recorded
+
+
+def test_the_same_entry_can_be_recorded_again_after_an_undo(entries: sessionmaker) -> None:
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+    recorded = _entry_reports(entries)
+    _ok(entries, "undo")
+
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+
+    # The entry is a new row, so its id differs from the first one's.
+    again = _entry_reports(entries)
+    assert again[:4] == recorded[:4]
+    assert "Corner shop" in again[4]
+
+
+def test_the_undo_of_an_entry_lists_what_it_removed(entries: sessionmaker) -> None:
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
+    _ok(entries, "undo")
+
+    changes = [line.split()[-3:] for line in _ok(entries, "list-operations").splitlines()[2:3]]
+
+    assert changes == [["journal_entries", "2", "deleted"]]
+
+
+def _broker(session_factory: sessionmaker) -> sessionmaker:
+    """Groups 1-5: accounts, a unit and an opening deposit, so that the buy is
+    not the group that created EUR."""
+    _add_people(session_factory)
+    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "add-account", "Depot", "--type", "asset")
+    _ok(session_factory, "add-account", "Salary", "--type", "income")
+    _ok(session_factory, "add-unit", "X1", "Fictional fund", "--kind", "security")
+    _ok(session_factory, "record", "2026-01-01", "Opening", "5000", "--from", "Salary", "--to", "Checking")
+    return session_factory
+
+
+def _buy(session_factory: sessionmaker, day: str = "2026-01-10", quantity: str = "10", price: str = "100") -> None:
+    _ok(session_factory, "record", day, "buy X1", quantity, "--from", "Checking", "--to", "Depot",
+        "--to-unit", "X1", "--to-price", price)
+
+
+def _sell(session_factory: sessionmaker, quantity: str = "10") -> None:
+    _ok(session_factory, "record", "2026-04-01", "sell X1", quantity, "--from", "Depot", "--to", "Checking",
+        "--from-unit", "X1", "--from-price", "110")
+
+
+def test_a_buy_cannot_be_undone_while_a_sale_depends_on_its_lots(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)  # 6
+    _sell(session_factory)  # 7
+
+    message = _refused(session_factory, "undo", "6")
+
+    assert message.startswith(
+        "Error: Cannot undo group 6 (record 2026-01-10 buy X1 10): without it, "
+        "group 7 (record 2026-04-01 sell X1 10) would fail: X1 in 'Depot' on 2026-04-01: "
+        "disposes of 10 more than the account holds"
+    )
+    assert message.endswith("? Undo 7 first.\n")
+
+
+def test_a_refused_buy_undo_names_the_sale_as_the_blocker(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)
+    _sell(session_factory)
+
+    error = Undo(session_factory()).execute(6).unwrap_err()
+
+    assert isinstance(error, UndoBlocked)
+    assert error.reason == BlockReason.lots
+    assert error.blockers == (Blocker(7, "record 2026-04-01 sell X1 10"),)
+
+
+def test_the_buy_is_undone_once_the_sale_is(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)
+    _sell(session_factory)
+
+    _ok(session_factory, "undo", "7")
+
+    assert _ok(session_factory, "undo", "6") == "Undid group 6: record 2026-01-10 buy X1 10\n"
+    assert "No positions" in _ok(session_factory, "positions")
+
+
+def test_a_buy_with_a_sale_of_part_of_it_cannot_be_undone(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)
+    _sell(session_factory, "4")
+
+    assert "group 7" in _refused(session_factory, "undo", "6")
+
+
+def test_a_second_buy_covers_the_sale_so_the_first_can_be_undone(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)
+    _sell(session_factory)
+    _buy(session_factory, "2026-02-10", price="90")
+
+    assert _ok(session_factory, "undo", "6").startswith("Undid group 6")
+
+
+def test_a_redo_that_would_oversell_names_no_other_group(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)  # 6
+    _sell(session_factory)  # 7
+    _ok(session_factory, "undo", "7")  # 8
+    _ok(session_factory, "undo", "6")  # 9, the buy and then its lots are gone
+
+    message = _refused(session_factory, "undo", "8")  # puts the sale back
+
+    assert message.startswith(
+        "Error: Cannot redo group 7 (record 2026-04-01 sell X1 10): with it, the replay of the lots would fail: "
+        "X1 in 'Depot' on 2026-04-01: disposes of 10 more than the account holds"
+    )
+    assert "first" not in message
+
+
+def test_a_revert_that_the_replay_refuses_leaves_the_ledger_as_it_was(session_factory: sessionmaker) -> None:
+    _broker(session_factory)
+    _buy(session_factory)
+    _sell(session_factory)
+    before = _snapshot(session_factory)
+
+    assert Undo(session_factory()).execute(6).is_err
+
+    assert _snapshot(session_factory) == before
+
+
+def test_a_revert_that_touches_no_entry_is_not_checked_against_the_lots(session_factory: sessionmaker) -> None:
+    _add_people(session_factory)
+    _ok(session_factory, "add-account", "Depot", "--type", "asset")
+    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "add-unit", "X1", "Fictional fund", "--kind", "security")
+    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
+    with session_factory() as session:
+        # A sale of units nobody bought: the replay already fails.
+        entry = JournalEntry(entry_date=TODAY, reference="sale")
+        entry.lines = [
+            JournalLine(account_id=3, unit_id=1, quantity=Decimal(1), unit_price=Decimal(1), is_debit=False),
+        ]
+        session.add(entry)
+        session.commit()
+
+    assert _ok(session_factory, "undo").startswith("Undid group 5: set-cap Rent")
+
+
+def test_a_redo_is_refused_when_the_entry_uses_an_undone_account(session_factory: sessionmaker) -> None:
+    _add_people(session_factory)
+    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
+    _ok(session_factory, "record", "2026-03-05", "Corner shop", "50", "--from", "Checking", "--to", "Groceries")
+    _ok(session_factory, "undo")  # 4 undoes the entry
+    _ok(session_factory, "undo")  # 5 undoes Groceries
+
+    message = _refused(session_factory, "undo", "4")
+
+    assert message == (
+        "Error: Cannot redo group 3 (record 2026-03-05 Corner shop 50): "
+        "it would use what group 5 (undo 2: add-account Groceries) undid. Undo 5 first.\n"
+    )
+
+
+def test_an_account_cannot_be_undone_while_an_entry_posts_to_it(session_factory: sessionmaker) -> None:
+    _add_people(session_factory)
+    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
+    _ok(session_factory, "record", "2026-03-05", "Corner shop", "50", "--from", "Checking", "--to", "Groceries")
+
+    assert "still used by group 3 (record 2026-03-05 Corner shop 50)" in _refused(session_factory, "undo", "2")
+
+    _ok(session_factory, "undo", "3")
+    assert _ok(session_factory, "undo", "2") == "Undid group 2: add-account Groceries\n"
+
+
+def test_the_first_entry_cannot_be_undone_while_a_later_one_uses_euro(entries: sessionmaker) -> None:
+    # Group 4 created the EUR unit that the later entry's lines name.
+    _ok(entries, "record", "2026-03-05", "Corner shop", "50", "--from", "Checking", "--to", "Groceries")
+
+    assert _refused(entries, "undo", "4") == (
+        "Error: Cannot undo group 4 (record 2026-03-01 Salary 1000): "
+        "what it created is still used by group 5 (record 2026-03-05 Corner shop 50). Undo 5 first.\n"
+    )
+
+
+def test_a_group_with_classifications_is_still_refused_as_not_covered(session_factory: sessionmaker) -> None:
+    _ok(session_factory, "add-account", "Groceries")
+    with session_factory() as session:
+        session.add(OperationGroup(id=2, label="import-statement x (1 entries)"))
+        session.add(Operation(group_id=2, entity_type="classifications", entity_id=1, action="create"))
+        session.commit()
+
+    assert _refused(session_factory, "undo", "2") == (
+        "Error: Group 2 writes classifications, which undo does not cover yet\n"
+    )
+
+
+@pytest.mark.xfail(reason="scaffold: issue 143-144", strict=True)
 def test_undo_placeholder() -> None:
-    # TODO(issue 142-144): record 50.00, wrong-account import, buy/sell; one test per command of 143, 144; redoing from scratch; refusal (c).
+    # TODO(issue 143-144): wrong-account import, undo and re-import; one test per command of 143, 144; redoing from scratch.
     raise NotImplementedError

@@ -12,10 +12,12 @@ So far these can be undone:
 - `add-account`, `add-unit` and `add-group`;
 - `apply-rules` and `edit-rules`, whether they added, retired or reordered
   rules;
+- `record` and `record-split`, with their lines (see
+  [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
 - any other group that did nothing but replace values.
 
-A group that recorded, imported or corrected entries is refused with a message
-saying that undo does not cover it yet.
+A group that imported or corrected entries is refused with a message saying that
+undo does not cover it yet.
 
 Nothing is erased from the ledger file. A row that a reverted command had added
 is marked deleted: no report reads it, and the same close, state date, cap date,
@@ -179,9 +181,19 @@ another account posts to the same unclassified accounts. Once that group is
 undone, a later one that used them cannot be redone, because they are gone;
 running its command again creates them afresh.
 
-Undo does not cover recording and importing yet, so today this only shows as
-that message. It is why, when it does, undoing the first of these has to wait
-for the others.
+For recording this is what makes the first `record` wait for the entries after it:
+undo those first, newest first. Undo does not cover importing yet.
+
+## When later entries depend on it
+
+Undoing an entry that buys units is refused while a later entry sells them, and
+undoing a sale is allowed. After the change kohle replays the lots of every
+holding, which is what the reports do, and it refuses when that replay would
+fail. The message names the later group, which you undo first. The same check
+refuses a redo that would bring back a sale the lots no longer cover; that
+message names no other group, because there is nothing else to undo. See
+[Recording entries](recording-entries.md#undoing-a-mistaken-entry) for an
+example.
 
 ## What cannot be undone
 

@@ -146,7 +146,7 @@ def _move(
         queue = queues.setdefault((line.account_id, line.unit.identifier), [])
         taken, shortfall = _take(queue, line.quantity)
         if shortfall > 0:
-            return LotShortfall(line.unit.identifier, own[line.account_id], line.entry.entry_date, shortfall)
+            return LotShortfall(line.entry.id, line.unit.identifier, own[line.account_id], line.entry.entry_date, shortfall)
         if costs is not None:
             costs[line.id] = sum((lot.cost for lot in taken), Fraction(0))
         pool.extend(taken)
@@ -217,7 +217,7 @@ def _process_unit(book: _Book, unit_lines: list[JournalLine], paid: dict[int, tu
         queue = book.queues.setdefault((line.account_id, identifier), [])
         taken, shortfall = _take(queue, line.quantity)
         if shortfall > 0:
-            return LotShortfall(identifier, book.own[line.account_id], line.entry.entry_date, shortfall)
+            return LotShortfall(line.entry.id, identifier, book.own[line.account_id], line.entry.entry_date, shortfall)
         if currency:
             consumed = sum((lot.cost for lot in taken), Fraction(0))
             book.costs[line.id] = consumed

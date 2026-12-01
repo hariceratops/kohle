@@ -583,8 +583,11 @@ ApplyRulesError = RuleError | AccountError | UnitError
 ClassifyRulesError = AccountError | JournalError | ClassificationError | RuleError
 
 class LotShortfall(Exception):
-    def __init__(self, unit_identifier: str, account_name: str, entry_date: date, shortfall: Decimal) -> None:
+    def __init__(
+        self, entry_id: int, unit_identifier: str, account_name: str, entry_date: date, shortfall: Decimal
+    ) -> None:
         super().__init__()
+        self.entry_id = entry_id
         self.unit_identifier = unit_identifier
         self.account_name = account_name
         self.entry_date = entry_date
@@ -1106,6 +1109,7 @@ class BlockReason(Enum):
     referenced = "referenced"
     uses_undone = "uses_undone"
     same_key = "same_key"
+    lots = "lots"
 
 
 @dataclass(frozen=True, slots=True)
@@ -1120,9 +1124,16 @@ class UndoBlocked(OperationError):
     `group_id` and `label` name the write whose effect was to go or come back."""
 
     def __init__(
-        self, group_id: int, label: str, redo: bool, reason: BlockReason, blockers: tuple[Blocker, ...]
+        self,
+        group_id: int,
+        label: str,
+        redo: bool,
+        reason: BlockReason,
+        blockers: tuple[Blocker, ...],
+        detail: str | None = None,
     ) -> None:
         super().__init__()
+        self.detail = detail
         self.group_id = group_id
         self.label = label
         self.redo = redo
@@ -1143,11 +1154,17 @@ class UndoBlocked(OperationError):
             problem = f"what it created is still used by {users}"
         elif self.reason is BlockReason.uses_undone:
             problem = f"it would use what {named} undid"
+        elif self.reason is BlockReason.lots:
+            with_it = "with it" if self.redo else "without it"
+            users = " and ".join(([named] if groups else []) + rows)
+            who = f", {users} would fail" if users else ", the replay of the lots would fail"
+            problem = f"{with_it}{who}: {self.detail}"
         else:
             holders = [f"{'a row' if len(groups) == 1 else 'rows'} from {named}"] if groups else []
             holder = "holds the same unique key" if len(self.blockers) == 1 else "hold the same unique keys"
             problem = f"{' and '.join(holders + rows)} {holder}"
-        return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}.{advice}"
+        stop = "" if problem.endswith("?") else "."
+        return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}{stop}{advice}"
 
 
 UndoError = OperationError

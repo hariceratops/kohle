@@ -118,11 +118,11 @@ Now create it and look at the settings:
 <!-- docs: first-run uses ~/.config/kohle/init.toml -->
 ```console
 $ kohle-cli init
-Initialized ledger at ~/.local/share/kohle/kohle.db, revision d9b3f6a1c824
+Initialized ledger at ~/.local/share/kohle/kohle.db, revision e6c1b8d4a357
 $ kohle-cli list-settings
 
 ledger:   ~/.local/share/kohle/kohle.db  (default)
-revision: d9b3f6a1c824
+revision: e6c1b8d4a357
 $ kohle-cli list-config
 ledger.path = ~/.local/share/kohle/kohle.db  (default)
 ledger.mode = writer  (default)
@@ -194,7 +194,7 @@ behind. On a ledger that is already current it only says so:
 
 ```console
 $ kohle-cli migrate
-ledger at ~/.local/share/kohle/kohle.db is already at revision d9b3f6a1c824
+ledger at ~/.local/share/kohle/kohle.db is already at revision e6c1b8d4a357
 ```
 
 The other outcomes cannot be shown from a fresh ledger:

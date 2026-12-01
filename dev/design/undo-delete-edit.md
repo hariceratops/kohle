@@ -1593,3 +1593,16 @@ Recorded as the slices land, so they are not rediscovered.
   nothing points at them.
 - `rules` is excluded from the "guard notices an unfiltered read" test: every
   rule read filters retired rules itself. The twin test covers it.
+
+### 18.3 Slice 142
+
+- Migration c covers the unique keys of `journal_entries`, `journal_lines`,
+  `classifications` and `splits`, per §11, not only `journal_entries.reference`.
+- (b) runs before (c). The first entry creates EUR lazily, so undoing it hits
+  (b) first and names the same sale group with reason "still used" rather
+  than "lots" (§16.6). The docs examples open with a deposit for this reason.
+- (c) replays only when the revert soft-deleted or restored a
+  `journal_entries` row; `replay_ledger` needs the People root, which every
+  migrated ledger has.
+- `LotShortfall` gained `entry_id`; `UndoBlocked` gained an optional
+  `detail`; `BlockReason.lots` is new.

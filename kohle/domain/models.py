@@ -12,7 +12,6 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
-    UniqueConstraint,
     false,
     text,
 )
@@ -180,8 +179,8 @@ class JournalEntry(base, Archivable):
     )
 
     __table_args__ = (
-        UniqueConstraint("reference", name="uq_journal_entry_reference"),
-        UniqueConstraint("reverses_entry_id", name="uq_journal_entry_reverses"),
+        _live_unique("uq_journal_entry_reference", "reference"),
+        _live_unique("uq_journal_entry_reverses", "reverses_entry_id"),
     )
 
     def __eq__(self, other) -> bool:
@@ -221,7 +220,7 @@ class JournalLine(base, Archivable):
     price_unit: Mapped["Unit | None"] = relationship("Unit", foreign_keys=[price_unit_id])
 
     __table_args__ = (
-        UniqueConstraint("entry_id", "account_id", "unit_id", "is_debit", name="uq_journal_line_entry_account_unit_side"),
+        _live_unique("uq_journal_line_entry_account_unit_side", "entry_id", "account_id", "unit_id", "is_debit"),
     )
 
     @property
@@ -360,12 +359,12 @@ class Classification(base, Archivable):
     # single referent: correcting one is an update rather than an append, and a
     # read needs no max-per-entry subquery.
     __table_args__ = (
-        UniqueConstraint("journal_entry_id", name="uq_classification_journal_entry"),
+        _live_unique("uq_classification_journal_entry", "journal_entry_id"),
         # COALESCE(matched_rule_id, rerun_rule_id) is "the rule responsible",
         # which is only well defined if at most one is set.
         CheckConstraint("matched_rule_id IS NULL OR rerun_rule_id IS NULL", name="ck_classification_one_rule"),
         # A transfer has at most one mirror, and a mirror always names it.
-        UniqueConstraint("mirror_of_entry_id", name="uq_classification_mirror_of"),
+        _live_unique("uq_classification_mirror_of", "mirror_of_entry_id"),
         CheckConstraint("(kind = 'mirror') = (mirror_of_entry_id IS NOT NULL)", name="ck_classification_mirror"),
         # A remittance always has its counterpart and unit, and nothing else carries them.
         CheckConstraint(
@@ -373,7 +372,7 @@ class Classification(base, Archivable):
             "AND (remittance_account_id IS NULL) = (remittance_unit_id IS NULL)",
             name="ck_classification_remittance",
         ),
-        UniqueConstraint("completion_entry_id", name="uq_classification_completion"),
+        _live_unique("uq_classification_completion", "completion_entry_id"),
         CheckConstraint("completion_entry_id IS NULL OR kind = 'remittance'", name="ck_classification_completion"),
     )
 
@@ -439,7 +438,7 @@ class Split(base, Archivable):
     group: Mapped["SplitGroup | None"] = relationship("SplitGroup")
 
     __table_args__ = (
-        UniqueConstraint("journal_entry_id", name="uq_split_journal_entry"),
+        _live_unique("uq_split_journal_entry", "journal_entry_id"),
     )
 
     def __repr__(self) -> str:
