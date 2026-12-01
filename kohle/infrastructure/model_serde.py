@@ -1,77 +1,64 @@
 from __future__ import annotations
-from dataclasses import dataclass
-from enum import Enum
-from typing import Type, Any, Dict, Generic, Optional, Set, TypeVar, Union, Iterator, Tuple, List
-from sqlalchemy.inspection import inspect
-from datetime import date, datetime
+
 import enum
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, Generic, TypeVar
+
+from sqlalchemy.inspection import inspect
+
 from kohle.core.result import Result
-from typing import Type, TypeVar, Generic, Dict
 
 T = TypeVar("T")
 
-# todo tests
-# todo bound generic to kohlebase
-# todo refactor as much as possible with no loops and monadic operations
-# todo engage string conversion utilities
-# todo strong typing over enums
-# todo rename wherever possible
-# todo handle error if keys not present?
-# todo make policy strong type
-# todo cache inspect results
-# todo improve visitor
-# todo fix all type errors and warnings
+
+class Drop:
+    pass
 
 
-T = TypeVar("T")
+class PassId:
+    pass
 
-class Drop: pass
 
-class PassId: pass
+class PassAll:
+    pass
 
-class PassAll: pass
 
 @dataclass(slots=True)
 class PassOnly:
-    fields: Set[str]
+    fields: set[str]
 
 
-RootFilter = Union[Drop, PassId, PassAll, PassOnly]
+RootFilter = Drop | PassId | PassAll | PassOnly
 
 
 @dataclass(slots=True)
 class Record:
     id: str
-    fields: Optional[Dict[str, Union[str, "Record"]]] = None
+    fields: dict[str, Any] | None = None
 
     def __len__(self):
         return len(self.fields) if self.fields else 0
 
-    # todo handle gracefully
+    # A record without fields raises TypeError here; callers must create it with fields={}.
     def __getitem__(self, key):
         return self.fields[key]
 
-    # todo handle gracefully
     def __setitem__(self, key, value):
         self.fields[key] = value
 
 
-@dataclass(slots=True)
-class SingleRecord:
-    id: str
-    fields: Tuple[str, str]
-
-
 class SerdePolicy(Generic[T]):
-    def __init__(self, root_policy, root_foreign_policy: Dict[str, "SerdePolicy"]) -> None:
+    def __init__(self, root_policy, root_foreign_policy: dict[str, SerdePolicy]) -> None:
         self.root_policy = root_policy
         self.root_foreign_policy = root_foreign_policy
 
-    def __iter__(self) -> Iterator[Tuple[str, "SerdePolicy"]]:
+    def __iter__(self) -> Iterator[tuple[str, SerdePolicy]]:
         return iter(self.root_foreign_policy.items())
 
     @classmethod
-    def create(cls, model: Type[T], root_policy, foreign: Dict[str, "SerdePolicy"] | None = None):
+    def create(cls, model: type[T], root_policy, foreign: dict[str, SerdePolicy] | None = None):
         mapper = inspect(model)
         columns = {c.key for c in mapper.columns}
         relations = {r.key: r.mapper.class_ for r in mapper.relationships}
@@ -83,7 +70,7 @@ class SerdePolicy(Generic[T]):
                     return Result.err(f"{field} not part of model {model.__name__}")
 
         foreign = foreign or {}
-        validated_foreign: Dict[str, SerdePolicy] = {}
+        validated_foreign: dict[str, SerdePolicy] = {}
 
         for key, sub_policy in foreign.items():
             if key not in relations:
@@ -99,16 +86,16 @@ class SerdePolicy(Generic[T]):
         return Result.ok(cls(root_policy, validated_foreign))
 
     @staticmethod
-    def for_model(model: Type[T]) -> PolicyBuilder[T]:
+    def for_model(model: type[T]) -> PolicyBuilder[T]:
         return PolicyBuilder(model)
 
 
 class PolicyBuilder(Generic[T]):
-    def __init__(self, model: Type[T]) -> None:
-        self.model: Type[T] = model
-        self._root: Optional[RootFilter] = None
-        self._relations: Dict[str, SerdePolicy] = {}
-        self._error: Optional[str] = None
+    def __init__(self, model: type[T]) -> None:
+        self.model: type[T] = model
+        self._root: RootFilter | None = None
+        self._relations: dict[str, SerdePolicy] = {}
+        self._error: str | None = None
 
     def _set_root(self, root: RootFilter) -> PolicyBuilder[T]:
         if self._root is not None:
@@ -149,7 +136,7 @@ class PolicyTraversal:
     Traverses a validated Policy tree and emits flattened paths. This traversal is reused by serializer and column generator.
     """
     @staticmethod
-    def walk(model: Type, policy: SerdePolicy, visit_column, visit_relation, prefix: str = "") -> None:
+    def walk(model: type, policy: SerdePolicy, visit_column, visit_relation, prefix: str = "") -> None:
         mapper = inspect(model)
         pk_column = mapper.primary_key[0]
         root_filter = policy.root_policy
@@ -157,7 +144,7 @@ class PolicyTraversal:
         if isinstance(root_filter, Drop):
             return
 
-        allowed_fields: Optional[Set[str]] = None
+        allowed_fields: set[str] | None = None
         if isinstance(root_filter, PassOnly):
             allowed_fields = root_filter.fields
 
@@ -220,7 +207,7 @@ def decode_value(column, text: str | None) -> object:
 
 class Serializer(Generic[T]):
     @staticmethod
-    def serialize(instance: T, policy: SerdePolicy[T]) -> Optional[Record]:
+    def serialize(instance: T, policy: SerdePolicy[T]) -> Record | None:
         mapper = inspect(instance.__class__)
         pk_column = mapper.primary_key[0]
         record_id = str(getattr(instance, pk_column.key))
@@ -231,7 +218,7 @@ class Serializer(Generic[T]):
         if isinstance(policy.root_policy, PassId):
             return Record(id=record_id)
 
-        fields: Dict[str, Union[str, Record]] = {}
+        fields: dict[str, str | Record] = {}
 
         def visit_column(path, column):
             value = getattr(instance, column.key)
@@ -266,9 +253,8 @@ class Serializer(Generic[T]):
         return Record(id=record_id, fields=fields if fields else None)
 
 
-
-def flattened_columns(model: Type, policy: SerdePolicy) -> List[str]:
-    columns: List[str] = []
+def flattened_columns(model: type, policy: SerdePolicy) -> list[str]:
+    columns: list[str] = []
 
     def visit_column(path, column):
         columns.append(path)
@@ -284,7 +270,7 @@ def flattened_columns(model: Type, policy: SerdePolicy) -> List[str]:
 class RecordFlattener:
     @staticmethod
     def flatten(record: Record) -> Record:
-        flat: Dict[str, str] = {}
+        flat: dict[str, str] = {}
 
         def walk(prefix: str, rec: Record):
             if rec.fields is None:
@@ -303,9 +289,9 @@ class RecordFlattener:
         return Record(id=record.id, fields=flat)
 
 
-class FlattenedDeserializer(Generic[T]):
+class ModelDeserializer(Generic[T]):
     @staticmethod
-    def deserialize(model: Type[T], record: Record, policy: SerdePolicy[T]) -> T:
+    def deserialize(model: type[T], record: Record, policy: SerdePolicy[T]) -> T:
         """
         Reconstructs a SQLAlchemy model instance from a flattened Record
         using the validated Policy tree.
@@ -318,7 +304,7 @@ class FlattenedDeserializer(Generic[T]):
         setattr(instance, pk_column.key, record.id)
         flat = record.fields or {}
         # cache created relation instances
-        relation_instances: Dict[str, Any] = {}
+        relation_instances: dict[str, Any] = {}
 
         def visit_column(path: str, column):
             if path not in flat:
@@ -358,16 +344,16 @@ class FlattenedDeserializer(Generic[T]):
         return instance
 
 
-class PlainDeserializer:
+class FlatRecordDecoder:
     @staticmethod
-    def deserialize(model: Type[T], record: Record, policy: SerdePolicy[T]) -> Record:
+    def deserialize(model: type[T], record: Record, policy: SerdePolicy[T]) -> Record:
         """
         Converts flattened Record[str] → Record[typed] using SQLAlchemy
         column types discovered through the policy traversal.
         """
 
         flat = record.fields or {}
-        converted: Dict[str, Any] = {}
+        converted: dict[str, Any] = {}
 
         def visit_column(path: str, column):
             if path not in flat:
@@ -394,101 +380,3 @@ class PlainDeserializer:
             id=record.id,
             fields=converted
         )
-
-
-# from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-# from sqlalchemy import ForeignKey, Integer, String
-#
-# class Base(DeclarativeBase):
-#     pass
-#
-#
-# class Company(Base):
-#     __tablename__ = "companies"
-#
-#     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-#     name: Mapped[str] = mapped_column(String)
-#
-#     user: Mapped[Optional["User"]] = relationship(
-#         back_populates="company",
-#         uselist=False
-#     )
-#
-#     def __str__(self) -> str:
-#         return f"{self.id} {self.name}"
-#
-#
-# class User(Base):
-#     __tablename__ = "users"
-#
-#     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-#     name: Mapped[str] = mapped_column(String)
-#     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
-#
-#     company: Mapped[Optional[Company]] = relationship(
-#         back_populates="user",
-#         uselist=False
-#     )
-#     profile: Mapped[Optional["Profile"]] = relationship(
-#         back_populates="user",
-#         uselist=False
-#     )
-#
-#     def __str__(self) -> str:
-#         return f"{self.id} {self.name} {self.company}"
-#
-#
-# class Profile(Base):
-#     __tablename__ = "profiles"
-#
-#     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-#     bio: Mapped[str] = mapped_column(String)
-#     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-#
-#     user: Mapped[User] = relationship(
-#         back_populates="profile",
-#         uselist=False
-#     )
-#
-#
-# company = Company(id=1, name="Acme")
-# user = User(id=10, name="Alice", company=company)
-# profile = Profile(id=100, bio="Engineer", user=user)
-# company.user = user
-# user.profile = profile
-# # this is not intuitive
-# user_policy = SerdePolicy(
-#     PassOnly({"name", "company"}),
-#     {
-#         "company": SerdePolicy(PassOnly({"name"}), {}),
-#         "profile": SerdePolicy(Drop(), {})
-#     }
-# )
-# res = SerdePolicy.create(User, user_policy.root_policy, user_policy.root_foreign_policy)
-#
-# for p in res.unwrap():
-#     print(p)
-# p = res.unwrap()
-#
-# structured = Serializer.serialize(user, p)
-# flattened = RecordFlattener.flatten(structured) if structured else None
-# reconstructed_f = FlattenedDeserializer.deserialize(User, flattened, p) if flattened else None
-# reconstructed = PlainDeserializer.deserialize(User, flattened, p) if flattened else None
-# flat_columns = flattened_columns(User, p)
-# print(f"Structured: {structured}")
-# print(f"Flattened: {flattened}")
-# print(f"Reconstructed: {reconstructed}")
-# print(f"Reconstructed_f: {reconstructed_f}")
-# print(f"Flat columns: {flat_columns}")
-# user_policy = (
-#     SerdePolicy
-#     .for_model(User)
-#     .only("name", "company")
-#     .relation("company", SerdePolicy(PassOnly({"name"}), {}))
-#     .build()
-#     .unwrap()
-# )
-#
-# flat_columns = flattened_columns(User, user_policy)
-# print(f"With builder, flattened_columns: {flat_columns}")
-# #
