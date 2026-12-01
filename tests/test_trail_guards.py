@@ -6,17 +6,23 @@ The recording check itself is the autouse `write_guard` fixture in
 """
 
 import ast
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 import pytest
-from sqlalchemy.orm import Session
+from click.testing import CliRunner
+from sqlalchemy.orm import Session, sessionmaker
 
+from kohle.app.cli.cli import cli
 from kohle.core.result import Result
 from kohle.domain.models import Operation, StateEntry
 from kohle.infrastructure.infra_errors import InfrastructureError, LedgerBusy
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
+from kohle.use_cases import settings
+from tests.test_reader import _WRITE_ARGV
+from tests.undo_baseline import run_script
 
 SERVICES = Path(__file__).parent.parent / "kohle" / "services"
 
@@ -172,7 +178,39 @@ def test_the_scan_allows_reads_and_dict_updates() -> None:
     assert _unrecordable_dml(source) == []
 
 
-@pytest.mark.xfail(reason="scaffold: issue 145", strict=True)
-def test_the_write_guard_runs_on_every_write_command_placeholder() -> None:
-    # TODO(issue 145): assert the write guard ran on every command in test_reader.py's _WRITE_ARGV.
-    raise NotImplementedError
+def test_the_write_guard_ran_on_every_write_command(
+    session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, write_init_toml: Callable[[str], Path]
+) -> None:
+    """The guard wraps `DbTransaction.execute`, so a command is guarded when it
+    opens a transaction. Count them from outside the guard while the oracle
+    script, which drives most write commands, and then the others run."""
+    guard = DbTransaction.execute
+    assert guard.__name__ == "checked"
+    started: list[str] = []
+
+    def counting(self: DbTransaction, use_case: Callable) -> Result:
+        started.append(use_case.__qualname__)
+        return guard(self, use_case)
+
+    monkeypatch.setattr(DbTransaction, "execute", counting)
+    guarded: set[str] = set()
+    seen = 0
+
+    def note(name: str) -> None:
+        nonlocal seen
+        if len(started) > seen:
+            guarded.add(name)
+        seen = len(started)
+
+    write_init_toml('state = "BW"\n')
+    CliRunner().invoke(cli, ["init"])
+    note("init")
+    # The registry is empty, and the script's `set-setting` stops short of a transaction without a key.
+    monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
+    run_script(session_factory, lambda args, _exit_code: note(args[0]))
+    for name in ("undo", "redo"):
+        CliRunner().invoke(cli, [name], obj=session_factory)
+        note(name)
+
+    # `migrate` runs Alembic, which writes no runtime row.
+    assert set(_WRITE_ARGV) - {"migrate"} - guarded == set()

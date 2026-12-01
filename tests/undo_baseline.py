@@ -11,6 +11,7 @@ import os
 import shlex
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -125,9 +126,10 @@ _EDITOR = (
 )
 
 
-def run_script(session_factory: sessionmaker) -> str:
+def run_script(session_factory: sessionmaker, after: Callable[[list[str], int], None] | None = None) -> str:
     """Run `SCRIPT` and return one block per command: the command line, the
-    exit code, and the output."""
+    exit code, and the output. `after` is called with each command's arguments
+    and exit code, inside the script's environment, once its block is written."""
     blocks: list[str] = []
     with pytest.MonkeyPatch.context() as mp, tempfile.TemporaryDirectory() as tmp:
         written = {
@@ -170,4 +172,6 @@ def run_script(session_factory: sessionmaker) -> str:
             result = runner.invoke(cli, args, obj=session_factory, input="y\n")
             shown = " ".join(a if not a.startswith("/") else Path(a).name for a in args)
             blocks.append(f"$ {shown}\n[exit {result.exit_code}]\n{result.output}")
+            if after is not None:
+                after(args, result.exit_code)
     return "\n".join(blocks)

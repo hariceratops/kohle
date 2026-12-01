@@ -92,7 +92,5 @@ Planned, in no particular order:
 - Expected payments, and a warning when a recurring one has not appeared.
 - A second price source with good European coverage, for portfolios the first
   source's daily quota cannot refresh.
-- A general stance on undoing, deleting and editing recorded entries, as
-  corrections that keep the history.
 - Keeping reader devices in sync by sending recorded changes instead of whole
   copies, and agreeing between devices on which one writes.
