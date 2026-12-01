@@ -17,7 +17,6 @@ from kohle.domain.domain_errors import (
     NothingToUndo,
     OperationError,
     UndoBlocked,
-    UndoError,
 )
 from kohle.domain.models import Operation
 from kohle.domain.row_ref import RowRef
@@ -50,7 +49,7 @@ from kohle.use_cases.lots import replay_ledger
 class Change:
     entity_type: str
     entity_id: int
-    action: str  # create | update | delete | restore
+    action: str
     # Set only for an update that kept its values: the changed column, and
     # what it held before and after, decoded to the column's type.
     field: str | None
@@ -102,7 +101,7 @@ def trail_state(links: Mapping[int, int | None]) -> TrailState:
     return TrailState(frozenset(links.keys() - undone_by.keys()), undone_by, level)
 
 
-def undo_target(links: Mapping[int, int | None], group_id: int | None) -> Result[int, UndoError]:
+def undo_target(links: Mapping[int, int | None], group_id: int | None) -> Result[int, OperationError]:
     """The named group, or for a bare undo the newest write still in effect."""
     state = trail_state(links)
     if group_id is None:
@@ -115,7 +114,7 @@ def undo_target(links: Mapping[int, int | None], group_id: int | None) -> Result
     return Result.ok(group_id)
 
 
-def redo_target(links: Mapping[int, int | None]) -> Result[int, UndoError]:
+def redo_target(links: Mapping[int, int | None]) -> Result[int, OperationError]:
     """The newest undo still in effect."""
     state = trail_state(links)
     undos = [g for g in state.live if state.level[g] % 2 == 1]
@@ -227,7 +226,7 @@ def _writer_blockers(
 
 def _lots_blocked(
     ctx: DbTransactionContext, base_id: int, label: str, redo: bool, live: frozenset[int], restored: Collection[RowRef]
-) -> Result[None, UndoError]:
+) -> Result[None, OperationError]:
     """Refuse when the lots no longer replay. The ledger is read as the revert
     leaves it, so the replay is the one every report would run."""
     replayed = replay_ledger(ctx)
@@ -272,14 +271,14 @@ def _revert_row(
         written = set_columns_service(ctx, row.table, row.row_id, values)
     elif action == "delete":
         written = restore_row_service(ctx, row.table, row.row_id)
-    else:  # create or restore
+    else:
         written = soft_delete_row_service(ctx, row.table, row.row_id)
     if written.is_err:
         return Result.err(written.unwrap_err())
     return Result.ok([])
 
 
-def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoError]:
+def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, OperationError]:
     """Revert one group, recording the revert as this transaction's group."""
     links_res = group_links_service(ctx)
     if links_res.is_err:
@@ -302,7 +301,6 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
         return Result.err(base_res.unwrap_err())
     # Every undoable group is labelled.
     label = str(base_res.unwrap().label)
-    # Reverting an undo puts the write's effect back.
     redo = trail_state(links).level[target_id] % 2 == 1
 
     rows = {RowRef(op.entity_type, op.entity_id) for op in target.operations}
@@ -399,12 +397,12 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
     return Result.ok(Reverted(group.id, target_id, base_id, label, redo))
 
 
-class Undo(UnitOfWork[Reverted, UndoError]):
-    def execute(self, group_id: int | None = None) -> Result[Reverted, UndoError]:
+class Undo(UnitOfWork[Reverted, OperationError]):
+    def execute(self, group_id: int | None = None) -> Result[Reverted, OperationError]:
         """Revert `group_id`, or the newest write still in effect. A refused
         target is reported, never skipped for an older one."""
 
-        def use_case(ctx: DbTransactionContext) -> Result[Reverted, UndoError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Reverted, OperationError]:
             links_res = group_links_service(ctx)
             if links_res.is_err:
                 return Result.err(links_res.unwrap_err())
@@ -416,11 +414,11 @@ class Undo(UnitOfWork[Reverted, UndoError]):
         return self._run(use_case)
 
 
-class Redo(UnitOfWork[Reverted, UndoError]):
-    def execute(self) -> Result[Reverted, UndoError]:
+class Redo(UnitOfWork[Reverted, OperationError]):
+    def execute(self) -> Result[Reverted, OperationError]:
         """Revert the newest undo still in effect."""
 
-        def use_case(ctx: DbTransactionContext) -> Result[Reverted, UndoError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Reverted, OperationError]:
             links_res = group_links_service(ctx)
             if links_res.is_err:
                 return Result.err(links_res.unwrap_err())

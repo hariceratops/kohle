@@ -34,7 +34,6 @@ def list_operation_groups_service(ctx: DbTransactionContext) -> Result[list[Oper
     )
 
 
-
 @crud_retrieve
 def group_links_service(ctx: DbTransactionContext) -> Result[dict[int, int | None], OperationError]:
     """Every group id mapped to the group it reverted, if any."""

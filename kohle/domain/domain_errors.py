@@ -1157,4 +1157,3 @@ class UndoBlocked(OperationError):
         return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}{stop}{advice}"
 
 
-UndoError = OperationError

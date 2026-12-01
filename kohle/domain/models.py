@@ -39,8 +39,7 @@ class RegisteredBase(DeclarativeBase):
 
 
 class SoftDeletable:
-    # NULL while the row is live. Set by rule retirement and by undo; no row is
-    # ever physically deleted.
+    # No row is ever physically deleted: undo needs the old row to restore it.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
