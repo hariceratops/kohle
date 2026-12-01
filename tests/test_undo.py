@@ -1,9 +1,8 @@
 """Undo and redo through the use cases and the CLI.
 
 Issue 139-144. Design `dev/design/undo-delete-edit.md` §17.3.
-So far undo reverts updates, and the creations in settings, state, caps,
-sampling rules, prices, price bindings, accounts, units, split groups and rules
-(issues 139-141).
+Undo reverts every group the ledger records, the corrections and `classify-rules`
+included (issue 144).
 """
 
 from collections.abc import Callable
@@ -48,6 +47,7 @@ from kohle.infrastructure.uow import DbTransaction
 from kohle.services.journal_services import LineSpec, add_journal_entry_service
 from kohle.services.revert_services import (
     restore_row_service,
+    set_columns_service,
     soft_delete_row_service,
 )
 from kohle.use_cases import settings
@@ -1091,18 +1091,6 @@ def test_the_first_entry_cannot_be_undone_while_a_later_one_uses_euro(entries: s
     )
 
 
-def test_a_group_with_splits_is_still_refused_as_not_covered(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Groceries")
-    with session_factory() as session:
-        session.add(OperationGroup(id=2, label="split-line 1 (2 shares)"))
-        session.add(Operation(group_id=2, entity_type="splits", entity_id=1, action="create"))
-        session.commit()
-
-    assert _refused(session_factory, "undo", "2") == (
-        "Error: Group 2 writes splits, which undo does not cover yet\n"
-    )
-
-
 # --- Undoing an import (issue 143) -------------------------------------------
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -1322,6 +1310,9 @@ def test_an_import_is_refused_while_a_line_of_it_was_split(banked: sessionmaker)
     message = _refused(banked, "undo", "5")
 
     assert "group 6 (split-line 2 (1 shares))" in message
+    assert message.endswith("Undo 6 first.\n")
+    _ok(banked, "undo", "6")
+    assert _ok(banked, "undo", "5") == "Undid group 5: import-statement Checking (3 entries)\n"
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker, tmp_path: Path) -> None:
@@ -1352,7 +1343,331 @@ def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionma
     assert _ok(banked, "undo", "7") == "Undid group 7: import-statement Checking (1 entries)\n"
 
 
-@pytest.mark.xfail(reason="scaffold: issue 144", strict=True)
-def test_undo_placeholder() -> None:
-    # TODO(issue 144): one test per correction command; undo of classify-rules; redoing from scratch.
-    raise NotImplementedError
+# --- Undoing corrections and classify-rules runs (issue 144) -----------------
+
+_ALDI_RULE = '[[rule]]\naccount = "Groceries"\n[rule.when]\nany_field = "ALDI"\n'
+
+
+def _correction_reports(session_factory: sessionmaker) -> list[str]:
+    return [
+        *_import_reports(session_factory),
+        *(
+            _ok(session_factory, *argv)
+            for argv in (
+                ["list-pending-remittances"],
+                ["who-owes-what"],
+                ["balance", "Groceries"],
+                ["balance", "Unclassified Expense"],
+            )
+        ),
+    ]
+
+
+def test_undoing_a_classify_rules_run_returns_its_lines_to_unclassified(banked: sessionmaker, tmp_path: Path) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _apply_rules(banked, tmp_path, _ALDI_RULE)
+    before = _correction_reports(banked)
+    classifications = _classifications(banked)
+    assert "ALDI" in _ok(banked, "list-unclassified")
+    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 1 line(s)\n")
+    moved = _correction_reports(banked)
+    assert moved != before
+
+    assert _ok(banked, "undo") == "Undid group 6: classify-rules (1 lines)\n"
+
+    assert _correction_reports(banked) == before
+    assert "ALDI" in _ok(banked, "list-unclassified")
+    assert _classifications(banked) == classifications
+    assert _ok(banked, "redo") == "Redid group 6: classify-rules (1 lines)\n"
+    assert _correction_reports(banked) == moved
+
+
+def test_a_classify_rules_run_is_made_again_after_its_undo(banked: sessionmaker, tmp_path: Path) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _apply_rules(banked, tmp_path, _ALDI_RULE)
+    _ok(banked, "classify-rules", "--yes")
+    moved = _correction_reports(banked)
+    _ok(banked, "undo")
+
+    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 1 line(s)\n")
+
+    assert _correction_reports(banked) == moved
+
+
+def test_undoing_a_classify_rules_run_that_absorbed_a_mirror_leaves_the_transfer_waiting(
+    banked: sessionmaker, tmp_path: Path
+) -> None:
+    # Neither statement meets a rule on import; the run moves the transfer and
+    # absorbs the other side in one group.
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _import(banked, "Savings", _SAVINGS_APRIL)
+    _apply_rules(banked, tmp_path, _TRANSFER_RULE)
+    before = _correction_reports(banked)
+    classifications = _classifications(banked)
+    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 2 line(s)\n")
+    moved = _correction_reports(banked)
+
+    assert _ok(banked, "undo") == "Undid group 7: classify-rules (2 lines)\n"
+
+    assert _correction_reports(banked) == before
+    assert _classifications(banked) == classifications
+    _ok(banked, "redo")
+    assert _correction_reports(banked) == moved
+
+
+def test_undoing_a_reclassify_puts_the_line_back_and_clears_corrected(banked: sessionmaker) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    before = _correction_reports(banked)
+    classifications = _classifications(banked)
+    assert _ok(banked, "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
+    corrected = _correction_reports(banked)
+    assert corrected != before
+
+    assert _ok(banked, "undo") == "Undid group 5: reclassify 2 → Groceries\n"
+
+    assert _correction_reports(banked) == before
+    # `corrected` is a column of the row, so it goes back with the rest.
+    assert _classifications(banked) == classifications
+    assert _ok(banked, "redo") == "Redid group 5: reclassify 2 → Groceries\n"
+    assert _correction_reports(banked) == corrected
+    # The command itself is as before: a fresh reclassify sets `corrected` again.
+    _ok(banked, "undo")
+    assert _ok(banked, "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
+    assert _correction_reports(banked) == corrected
+    assert _corrected_flags(banked) == [False, True, False]
+
+
+def _corrected_flags(session_factory: sessionmaker) -> list[bool]:
+    with session_factory() as session:
+        return [
+            c.corrected
+            for c in session.scalars(
+                select(Classification).where(Classification.deleted_at.is_(None)).order_by(Classification.id)
+            )
+        ]
+
+
+@pytest.fixture
+def jonas(banked: sessionmaker) -> sessionmaker:
+    _ok(banked, "add-account", "Jonas", "--type", "asset", "--parent", "People")
+    _import(banked, "Checking", _CHECKING_APRIL)
+    return banked
+
+
+def test_undoing_a_split_removes_it_and_the_line_can_be_split_again(jonas: sessionmaker) -> None:
+    before = _correction_reports(jonas)
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    split = _correction_reports(jonas)
+    assert split != before
+
+    assert _ok(jonas, "undo") == "Undid group 6: split-line 2 (1 shares)\n"
+
+    assert _correction_reports(jonas) == before
+    assert _ok(jonas, "redo") == "Redid group 6: split-line 2 (1 shares)\n"
+    assert _correction_reports(jonas) == split
+    # The split row of the first split is deleted, so the line is split anew.
+    _ok(jonas, "undo")
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    assert _correction_reports(jonas) == split
+
+
+def test_undoing_an_unsplit_brings_the_split_back(jonas: sessionmaker) -> None:
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    split = _correction_reports(jonas)
+    _ok(jonas, "unsplit-line", "2")
+    unsplit = _correction_reports(jonas)
+    assert unsplit != split
+
+    assert _ok(jonas, "undo") == "Undid group 7: unsplit-line 2\n"
+
+    assert _correction_reports(jonas) == split
+    assert _ok(jonas, "redo") == "Redid group 7: unsplit-line 2\n"
+    assert _correction_reports(jonas) == unsplit
+    # Split again from the unsplit state, as the command always could.
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    assert _correction_reports(jonas) == split
+
+
+def test_a_split_is_refused_while_a_later_unsplit_used_it(jonas: sessionmaker) -> None:
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "unsplit-line", "2")
+
+    message = _refused(jonas, "undo", "6")
+
+    assert "group 7 (unsplit-line 2)" in message
+    assert message.endswith("Undo 7 first.\n")
+    _ok(jonas, "undo", "7")
+    assert _ok(jonas, "undo", "6") == "Undid group 6: split-line 2 (1 shares)\n"
+
+
+def test_undoing_a_resplit_restores_the_earlier_split(jonas: sessionmaker) -> None:
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    first = _correction_reports(jonas)
+    _ok(jonas, "split-line", "2", "--mine", "21.20", "--share", "Jonas:10")
+    assert _correction_reports(jonas) != first
+
+    _ok(jonas, "undo")
+
+    assert _correction_reports(jonas) == first
+
+
+@pytest.fixture
+def late_transfer(banked: sessionmaker, tmp_path: Path) -> sessionmaker:
+    """Groups 4-6: the transfer rule, a statement of transfers and the late
+    mirror row, which falls through."""
+    _apply_rules(banked, tmp_path, _TRANSFER_RULE)
+    _import(banked, "Checking", _TRANSFERS)
+    _import(banked, "Savings", _SAVINGS_LATE)
+    return banked
+
+
+def test_undoing_a_join_leaves_the_late_row_unjoined(late_transfer: sessionmaker) -> None:
+    before = _correction_reports(late_transfer)
+    classifications = _classifications(late_transfer)
+    assert _ok(late_transfer, "join-transfer", "3", "1") == "Joined entry 3 to transfer 1\n"
+    joined = _correction_reports(late_transfer)
+    assert joined != before
+
+    assert _ok(late_transfer, "undo") == "Undid group 7: join-transfer 3 → 1\n"
+
+    assert _correction_reports(late_transfer) == before
+    assert _classifications(late_transfer) == classifications
+    assert _ok(late_transfer, "redo") == "Redid group 7: join-transfer 3 → 1\n"
+    assert _correction_reports(late_transfer) == joined
+
+
+def test_undoing_an_unjoin_joins_the_row_again(late_transfer: sessionmaker) -> None:
+    _ok(late_transfer, "join-transfer", "3", "1")
+    joined = _correction_reports(late_transfer)
+    _ok(late_transfer, "unjoin-transfer", "3")
+    unjoined = _correction_reports(late_transfer)
+    assert unjoined != joined
+
+    assert _ok(late_transfer, "undo") == "Undid group 8: unjoin-transfer 3\n"
+
+    assert _correction_reports(late_transfer) == joined
+    _ok(late_transfer, "redo")
+    assert _correction_reports(late_transfer) == unjoined
+    # The row was marked corrected by the unjoin, so no run absorbs it again.
+    assert _corrected_flags(late_transfer)[2]
+
+
+@pytest.fixture
+def remitted(banked: sessionmaker, tmp_path: Path) -> sessionmaker:
+    _ok(banked, "add-account", "IndianBank", "--type", "asset")
+    _ok(banked, "add-unit", "INR", "Indian rupee", "--kind", "currency")
+    _apply_rules(banked, tmp_path, _REMITTANCE_RULE)
+    _import(banked, "Checking", _REMITTANCE_CSV)
+    return banked
+
+
+def test_undoing_a_completed_remittance_makes_it_pending_again(remitted: sessionmaker) -> None:
+    before = _correction_reports(remitted)
+    assert _ok(remitted, "list-pending-remittances") != "No pending remittances\n"
+    _ok(remitted, "complete-remittance", "1", "90000")
+    completed = _correction_reports(remitted)
+    assert completed != before
+
+    assert _ok(remitted, "undo") == "Undid group 8: complete-remittance 1 (90000 INR)\n"
+
+    assert _correction_reports(remitted) == before
+    assert _ok(remitted, "redo") == "Redid group 8: complete-remittance 1 (90000 INR)\n"
+    assert _correction_reports(remitted) == completed
+    # Completing again after an undo posts a new completion.
+    _ok(remitted, "undo")
+    _ok(remitted, "complete-remittance", "1", "90000")
+    assert _correction_reports(remitted) == completed
+
+
+def test_undoing_an_uncomplete_completes_the_remittance_again(remitted: sessionmaker) -> None:
+    _ok(remitted, "complete-remittance", "1", "90000")
+    completed = _correction_reports(remitted)
+    _ok(remitted, "uncomplete-remittance", "1")
+    pending = _correction_reports(remitted)
+    assert pending != completed
+
+    assert _ok(remitted, "undo") == "Undid group 9: uncomplete-remittance 1\n"
+
+    assert _correction_reports(remitted) == completed
+    # A second uncomplete after the undo of the first reverses the completion
+    # anew; its reversal carries the same `reverses` key as the undone one.
+    _ok(remitted, "uncomplete-remittance", "1")
+    assert _correction_reports(remitted) == pending
+    _ok(remitted, "undo")
+    _ok(remitted, "redo")
+    assert _correction_reports(remitted) == pending
+
+
+def test_a_remittance_completion_is_refused_while_its_uncomplete_is_in_effect(remitted: sessionmaker) -> None:
+    _ok(remitted, "complete-remittance", "1", "90000")
+    _ok(remitted, "uncomplete-remittance", "1")
+
+    message = _refused(remitted, "undo", "8")
+
+    assert "group 9 (uncomplete-remittance 1)" in message
+    assert message.endswith("Undo 9 first.\n")
+
+
+def test_every_correction_group_can_be_undone_back_to_the_first_import(late_transfer: sessionmaker) -> None:
+    # Bare undo walks back through whatever the corrections wrote, newest first.
+    before = _correction_reports(late_transfer)
+    _ok(late_transfer, "join-transfer", "3", "1")
+    _ok(late_transfer, "unjoin-transfer", "3")
+    _ok(late_transfer, "reclassify", "2", "Groceries")
+
+    for expected in ("reclassify 2 → Groceries", "unjoin-transfer 3", "join-transfer 3 → 1"):
+        assert expected in _ok(late_transfer, "undo")
+
+    assert _correction_reports(late_transfer) == before
+
+
+def test_a_group_with_splits_is_undone_by_the_generic_revert(jonas: sessionmaker) -> None:
+    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+
+    _ok(jonas, "undo")
+
+    with jonas() as session:
+        split = session.scalars(select(Split)).one()
+    assert split.deleted_at is not None
+
+
+def test_a_group_that_changed_a_column_and_changed_it_back_is_undone_as_an_empty_group(
+    capped: sessionmaker,
+) -> None:
+    def there_and_back(ctx: DbTransactionContext) -> Result[None, Exception]:
+        ctx.label = "there and back"
+        for amount in (Decimal(999), Decimal(250)):
+            written = set_columns_service(ctx, "cap_entries", 1, {"amount": amount})
+            if written.is_err:
+                return Result.err(written.unwrap_err())
+        return Result.ok(None)
+
+    with capped() as session:
+        DbTransaction[None, Exception](session).execute(there_and_back).unwrap()
+    before = _snapshot(capped)
+
+    assert _ok(capped, "undo") == "Undid group 4: there and back\n"
+
+    # Nothing was left to write, but the undo is recorded: the group is undone
+    # and a bare undo goes on to the write before it.
+    assert _snapshot(capped)["operations"] == before["operations"]
+    assert len(_snapshot(capped)["operation_groups"]) == len(before["operation_groups"]) + 1
+    assert _ok(capped, "undo") == "Undid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _cap(capped) == "200.00"
+    assert _ok(capped, "redo") == "Redid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "redo") == "Redid group 4: there and back\n"
+    assert _cap(capped) == "250.00"
+
+
+def test_a_group_written_before_before_values_were_kept_is_refused_with_a_message(
+    session_factory: sessionmaker,
+) -> None:
+    _ok(session_factory, "add-account", "Groceries")
+    with session_factory() as session:
+        session.add(OperationGroup(id=2, label="set-cap Groceries 250 from 2026-01-01"))
+        session.add(Operation(group_id=2, entity_type="cap_entries", entity_id=1, action="update"))
+        session.commit()
+
+    assert _refused(session_factory, "undo", "2") == (
+        "Error: Group 2 (set-cap Groceries 250 from 2026-01-01) cannot be undone\n"
+    )

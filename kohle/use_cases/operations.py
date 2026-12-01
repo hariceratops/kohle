@@ -15,7 +15,6 @@ from kohle.domain.domain_errors import (
     LotError,
     NothingToRedo,
     NothingToUndo,
-    NotUndoableYet,
     OperationError,
     UndoBlocked,
     UndoError,
@@ -45,26 +44,6 @@ from kohle.services.revert_services import (
     unique_conflicts_service,
 )
 from kohle.use_cases.lots import replay_ledger
-
-# The tables whose creations and deletions can be reverted. Temporary: it grows
-# with each slice that adds the read filter and checks a table needs, and goes
-# once all are covered. Updates need neither, so they are always revertible.
-_REVERTIBLE_TABLES: frozenset[str] = frozenset(
-    {
-        "prices",
-        "price_bindings",
-        "settings",
-        "sampling_rule_lists",
-        "state_entries",
-        "cap_entries",
-        "accounts",
-        "units",
-        "split_groups",
-        "rules",
-        "journal_entries",
-        "classifications",
-    }
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,11 +289,10 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
     if target_res.is_err:
         return Result.err(target_res.unwrap_err())
     target = target_res.unwrap()
-    if not target.undoable:
+    # An update recorded before before-values were kept names no column, so
+    # there is nothing to put back.
+    if not target.undoable or any(op.action == "update" and op.field is None for op in target.operations):
         return Result.err(GroupNotUndoable(target.id, target.label))
-    for op in target.operations:
-        if op.action != "update" and op.entity_type not in _REVERTIBLE_TABLES:
-            return Result.err(NotUndoableYet(target.id, op.entity_type))
 
     base_id = target_id
     while (undone := links[base_id]) is not None:
@@ -414,8 +392,11 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, UndoE
         if lots_res.is_err:
             return Result.err(lots_res.unwrap_err())
 
-    assert ctx.transaction_group is not None
-    return Result.ok(Reverted(ctx.transaction_group.id, target_id, base_id, label, redo))
+    # A group that changed a column and changed it back leaves the revert with
+    # nothing to write. The revert is recorded all the same: its link is what
+    # makes the target undone, and a bare undo must not stall on it.
+    group = ctx.ensure_group()
+    return Result.ok(Reverted(group.id, target_id, base_id, label, redo))
 
 
 class Undo(UnitOfWork[Reverted, UndoError]):

@@ -791,6 +791,46 @@ Error: Journal entry id 99 has no classification record; only imported cash line
 A shared bill such as the dinner can also be split with someone instead of
 moved whole; see [People and splitting](people-and-splitting.md).
 
+### Correct or undo
+
+A correction says that the line was classified one way, and later fixed: both
+steps stay in the ledger, the adjusting entries stay readable in
+`entries-in-period`, and the line is marked corrected. Use it when the earlier
+classification really stood for a while, for instance because a rule put the
+line there.
+
+`undo` says that the command never ran. Use it for a correction typed by
+mistake, and for a `classify-rules` run you did not want. The adjusting entries
+are marked deleted, no report reads them, and the classification record is back
+as it was, including the corrected mark. Here a line is moved by mistake, and
+the undo takes it out of Dining again:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Dining --type expense
+Added account Dining (expense) with id 3
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli reclassify 4 Dining
+Reclassified entry 4 to Dining
+$ kohle-cli balance Dining
+unit                     quantity  price    price date      market value  status      average cost
+---------------------  ----------  -------  ------------  --------------  --------  --------------
+EUR                         64.00  -        -                      64.00  -                   1.00
+Total (base currency)       64.00  -        -                      64.00  -                   -
+$ kohle-cli undo
+Undid group 5: reclassify 4 → Dining
+$ kohle-cli balance Dining
+No holdings
+```
+
+The same holds for `join-transfer`, `unjoin-transfer`, `complete-remittance`
+and `uncomplete-remittance`, and for a whole `classify-rules` run: `undo`
+returns the lines it moved to the unclassified buckets, and `redo` moves them
+again. A correction made after the line was imported has to be undone before the
+import itself (see [Undoing an import](#undoing-an-import)).
+
 ## Undoing an import
 
 A statement imported into the wrong account is taken back with `undo`, which

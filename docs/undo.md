@@ -5,7 +5,8 @@ Each command that changes the ledger is recorded as one group, which
 [Recording entries](recording-entries.md)). `undo` reverts a whole group, so
 that reports read as if the command had never run, and `redo` puts it back.
 
-So far these can be undone:
+Every command that changes the ledger can be undone, and so can the groups that
+did nothing but replace values:
 
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`, `set-setting`,
   `set-price-source` and `fetch-prices`;
@@ -16,10 +17,14 @@ So far these can be undone:
   [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
 - `import-statement`, with its entries and their classification records (see
   [Import and classification](import-and-classification.md#undoing-an-import));
-- any other group that did nothing but replace values.
+- `classify-rules` and the corrections `reclassify`, `join-transfer`,
+  `unjoin-transfer`, `complete-remittance` and `uncomplete-remittance` (see
+  [Import and classification](import-and-classification.md#correct-or-undo));
+- `split-line` and `unsplit-line` (see
+  [People and splitting](people-and-splitting.md#correct-or-undo)).
 
-A group that wrote or removed a split (`split-line` and `unsplit-line`) is
-refused with a message saying that undo does not cover it yet.
+Two kinds of group are never undone: the one `init` wrote, and any group
+recorded before undo existed.
 
 Nothing is erased from the ledger file. A row that a reverted command had added
 is marked deleted: no report reads it, and the same close, state date, cap date,

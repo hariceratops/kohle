@@ -43,15 +43,18 @@ class DbTransactionContext:
         columns = self._changes.pop((row.__tablename__, row.id), {})
         return {column: (before, after) for column, (before, after) in columns.items() if before != after}
 
-    def record_transaction_step(self, op: Operation):
-        # The group is created here rather than in __init__ so a use case that
-        # writes nothing leaves no group behind, and consecutive writes get
-        # consecutive group ids with no gaps from intervening reads.
+    def ensure_group(self) -> OperationGroup:
+        # The group is created on the first write rather than in __init__ so a
+        # use case that writes nothing leaves no group behind, and consecutive
+        # writes get consecutive group ids with no gaps from intervening reads.
         if self.transaction_group is None:
             self.transaction_group = OperationGroup()
             self.session.add(self.transaction_group)
             self.session.flush()
-        op.group_id = self.transaction_group.id
+        return self.transaction_group
+
+    def record_transaction_step(self, op: Operation):
+        op.group_id = self.ensure_group().id
         self.transaction_steps.append(op)
 
     def run(self, op: Callable[[Session], T]) -> Result[T, InfrastructureError | LedgerBusy]:

@@ -1618,3 +1618,15 @@ Recorded as the slices land, so they are not rediscovered.
   undoing them.
 - A refusal naming a `split-line` group advises "Undo N first", which is
   unactionable until 144.
+
+### 18.5 Slice 144
+
+- The slice gate (§6.5) and `NotUndoableYet` are deleted; §17.3's mention of
+  the refusal no longer applies.
+- **A revert that writes nothing records an empty group** (`ctx.ensure_group()`),
+  an extension of §2.4's "a use case that writes nothing leaves no group". A
+  refusal would stall every bare `undo` behind that group, since undo never
+  skips. No command reaches it today: every correction posts an entry beside
+  its updates.
+- A group with an update whose `field` is NULL (written between 137 and 138)
+  is refused as not undoable.

@@ -1094,16 +1094,6 @@ class GroupAlreadyUndone(OperationError):
         return f"Group {self.group_id} is already undone by group {self.undone_by}; redo, or undo {self.undone_by}"
 
 
-class NotUndoableYet(OperationError):
-    def __init__(self, group_id: int, table: str) -> None:
-        super().__init__()
-        self.group_id = group_id
-        self.table = table
-
-    def __str__(self) -> str:
-        return f"Group {self.group_id} writes {self.table}, which undo does not cover yet"
-
-
 class BlockReason(Enum):
     later_change = "later_change"
     referenced = "referenced"

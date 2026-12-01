@@ -156,6 +156,39 @@ the split. The original import, the first split and the correction all stay
 readable in `entries-in-period` and in the audit trail that `list-operations`
 prints.
 
+### Correct or undo
+
+Running `split-line` again or `unsplit-line` is a correction: the first split,
+the reversal and the new split all stay readable, and `who-owes-what` shows only
+the result. Use it when the first split was right at the time, or when you want
+the history to show the change.
+
+`undo` says that the split never happened. The adjusting entries are marked
+deleted and the line is back as imported:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli add-account Jonas --type asset --parent People
+Added account Jonas (asset) with id 5
+$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+Split entry 4: 32 own, Jonas 32
+$ kohle-cli undo
+Undid group 5: split-line 4 (1 shares)
+$ kohle-cli who-owes-what
+person    unit    balance
+--------  ------  ---------
+Jonas     -       -
+$ kohle-cli split-line 4 --mine 40 --share Jonas:24
+Split entry 4: 40 own, Jonas 24
+```
+
+`undo` of an `unsplit-line` brings the split back, and `redo` reverses it
+again. A split cannot be undone while a later `unsplit-line` or `split-line` of
+the same line is still in effect: undo that one first, as the message says.
+
 ## Trips and other groups
 
 A group is a label, such as a trip, that ties several splits together. A group
