@@ -14,10 +14,12 @@ So far these can be undone:
   rules;
 - `record` and `record-split`, with their lines (see
   [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
+- `import-statement`, with its entries and their classification records (see
+  [Import and classification](import-and-classification.md#undoing-an-import));
 - any other group that did nothing but replace values.
 
-A group that imported or corrected entries is refused with a message saying that
-undo does not cover it yet.
+A group that wrote or removed a split (`split-line` and `unsplit-line`) is
+refused with a message saying that undo does not cover it yet.
 
 Nothing is erased from the ledger file. A row that a reverted command had added
 is marked deleted: no report reads it, and the same close, state date, cap date,
@@ -182,7 +184,8 @@ undone, a later one that used them cannot be redone, because they are gone;
 running its command again creates them afresh.
 
 For recording this is what makes the first `record` wait for the entries after it:
-undo those first, newest first. Undo does not cover importing yet.
+undo those first, newest first. The same holds for the first import: it can be
+undone once no later import or entry posts to the unclassified accounts.
 
 ## When later entries depend on it
 

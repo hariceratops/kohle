@@ -3,7 +3,7 @@
 Issue 140-144. Design `dev/design/undo-delete-edit.md` §5.2, §13.1, §17.3.
 The guard gives every live row of the tables in `_GHOSTS` soft-deleted twins and
 requires every read command to print what it printed before. Its scope is the
-tables of issues 140 to 142; later issues extend it.
+tables of issues 140 to 143; later issues extend it.
 """
 
 from collections.abc import Iterator, Mapping
@@ -59,6 +59,7 @@ _GHOSTS: dict[str, dict[str, object]] = {
     # a live entry.
     "journal_entries": {"entry_date": date(2026, 1, 15), "description": "ghost entry"},
     "journal_lines": {"quantity": Decimal(999)},
+    "classifications": {"corrected": True},
 }
 
 _READ_ARGV: list[list[str]] = [
@@ -234,7 +235,7 @@ def test_rerun_candidates_ignores_soft_deleted_rows_in_its_exists_clauses(
     assert len(candidates) == found
 
 
-@pytest.mark.xfail(reason="scaffold: issue 143-144", strict=True)
+@pytest.mark.xfail(reason="scaffold: issue 144", strict=True)
 def test_live_rows_placeholder() -> None:
-    # TODO(issue 143-144): add to _GHOSTS classifications (143), splits (144).
+    # TODO(issue 144): add to _GHOSTS splits.
     raise NotImplementedError

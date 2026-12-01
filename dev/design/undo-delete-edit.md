@@ -1606,3 +1606,15 @@ Recorded as the slices land, so they are not rediscovered.
   migrated ledger has.
 - `LotShortfall` gained `entry_id`; `UndoBlocked` gained an optional
   `detail`; `BlockReason.lots` is new.
+
+### 18.4 Slice 143
+
+- No migration and one production line: `classifications` joins the gate.
+  The generic revert already handles import, undo, re-import, and the absorb
+  and cancel cases.
+- The gate (§6.5) names only `splits` after 143, so `reclassify`,
+  `join-transfer`, `complete-remittance` and `classify-rules` groups are
+  already undoable. 143 tests them only as blockers of an import; 144 owns
+  undoing them.
+- A refusal naming a `split-line` group advises "Undo N first", which is
+  unactionable until 144.

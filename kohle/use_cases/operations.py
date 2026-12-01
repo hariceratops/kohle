@@ -62,6 +62,7 @@ _REVERTIBLE_TABLES: frozenset[str] = frozenset(
         "split_groups",
         "rules",
         "journal_entries",
+        "classifications",
     }
 )
 

@@ -1091,19 +1091,268 @@ def test_the_first_entry_cannot_be_undone_while_a_later_one_uses_euro(entries: s
     )
 
 
-def test_a_group_with_classifications_is_still_refused_as_not_covered(session_factory: sessionmaker) -> None:
+def test_a_group_with_splits_is_still_refused_as_not_covered(session_factory: sessionmaker) -> None:
     _ok(session_factory, "add-account", "Groceries")
     with session_factory() as session:
-        session.add(OperationGroup(id=2, label="import-statement x (1 entries)"))
-        session.add(Operation(group_id=2, entity_type="classifications", entity_id=1, action="create"))
+        session.add(OperationGroup(id=2, label="split-line 1 (2 shares)"))
+        session.add(Operation(group_id=2, entity_type="splits", entity_id=1, action="create"))
         session.commit()
 
     assert _refused(session_factory, "undo", "2") == (
-        "Error: Group 2 writes classifications, which undo does not cover yet\n"
+        "Error: Group 2 writes splits, which undo does not cover yet\n"
     )
 
 
-@pytest.mark.xfail(reason="scaffold: issue 143-144", strict=True)
+# --- Undoing an import (issue 143) -------------------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+_CHECKING_APRIL = str(FIXTURES / "transfer_checking.csv")
+_SAVINGS_APRIL = str(FIXTURES / "transfer_savings.csv")
+_SAVINGS_IBAN = "DE44500105175407324931"
+_TRANSFER_RULE = f'[[rule]]\ntransfer = "Savings"\n[rule.when]\niban = "{_SAVINGS_IBAN}"\n'
+_REMITTANCE_RULE = '[[rule]]\nremittance = "IndianBank"\nunit = "INR"\n[rule.when]\ncounterparty = "Fernweh Transfer"\n'
+_TRANSFERS = str(Path(__file__).parent.parent / "docs" / "examples" / "transfers.csv")
+_SAVINGS_LATE = str(Path(__file__).parent.parent / "docs" / "examples" / "savings-late.csv")
+_REMITTANCE_CSV = str(Path(__file__).parent.parent / "docs" / "examples" / "remittance.csv")
+
+
+def _import(session_factory: sessionmaker, account: str, path: str) -> str:
+    return _ok(session_factory, "import-statement", "kohle-deutsche-bank", account, path)
+
+
+@pytest.fixture
+def banked(session_factory: sessionmaker, pin_today: Callable[[date], None]) -> sessionmaker:
+    """Groups 1-3: Checking, Savings and Groceries. The first import creates the
+    unclassified accounts and EUR."""
+    pin_today(TODAY)
+    _add_people(session_factory)
+    for name, kind in (("Checking", "asset"), ("Savings", "asset"), ("Groceries", "expense")):
+        _ok(session_factory, "add-account", name, "--type", kind)
+    return session_factory
+
+
+def _import_reports(session_factory: sessionmaker) -> list[str]:
+    return [
+        _ok(session_factory, *argv)
+        for argv in (
+            ["list-unclassified"],
+            ["list-unmirrored-transfers"],
+            ["balance", "Checking"],
+            ["balance", "Savings"],
+            ["net-worth"],
+            ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
+            ["entries-in-period", "Savings", "2026-01-01", "2026-12-31"],
+        )
+    ]
+
+
+def _classifications(session_factory: sessionmaker) -> list[tuple]:
+    with session_factory() as session:
+        table = base.metadata.tables["classifications"]
+        return [tuple(row) for row in session.execute(select(table).order_by(table.c.id))]
+
+
+def test_an_import_into_the_wrong_account_is_in_no_report_once_undone(banked: sessionmaker) -> None:
+    before = _import_reports(banked)
+
+    assert _import(banked, "Savings", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
+    assert _import_reports(banked) != before
+
+    assert _ok(banked, "undo") == "Undid group 4: import-statement Savings (3 entries)\n"
+
+    assert _import_reports(banked) == before
+    assert _ok(banked, "list-unclassified") == "No unclassified lines\n"
+    assert "Move to savings" not in _ok(banked, "entries-in-period", "Savings", "2026-01-01", "2026-12-31")
+
+
+def test_the_same_file_is_imported_again_after_the_undo(banked: sessionmaker) -> None:
+    _import(banked, "Savings", _CHECKING_APRIL)
+    _ok(banked, "undo")
+
+    assert _import(banked, "Checking", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
+    assert "Move to savings" in _ok(banked, "entries-in-period", "Checking", "2026-01-01", "2026-12-31")
+    assert _ok(banked, "balance", "Savings") == "No holdings\n"
+
+    # Dedup reads live entries only, so the account it first went into takes it again.
+    _ok(banked, "undo")
+    assert _import(banked, "Savings", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
+    assert _ok(banked, "list-unclassified").count("Unclassified") == 3
+
+
+def test_a_file_that_is_still_in_effect_is_not_imported_twice(banked: sessionmaker) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+
+    assert _import(banked, "Checking", _CHECKING_APRIL) == "Import succeeded, 0 entries imported\n"
+
+
+def test_an_undone_import_stays_in_the_classifications_table_as_deleted_rows(banked: sessionmaker) -> None:
+    _import(banked, "Savings", _CHECKING_APRIL)
+    imported = _classifications(banked)
+    _ok(banked, "undo")
+    _import(banked, "Checking", _CHECKING_APRIL)
+
+    with banked() as session:
+        rows = session.scalars(select(Classification).order_by(Classification.id)).all()
+        entries = session.scalars(select(JournalEntry).where(JournalEntry.deleted_at.is_not(None))).all()
+
+    assert len(imported) == 3
+    assert [c.deleted_at is not None for c in rows] == [True, True, True, False, False, False]
+    assert [c.journal_entry_id for c in rows[:3]] == [e.id for e in entries]
+    # What the first import recorded is kept as it was written.
+    assert [(c.proposed_account_id, c.final_account_id, c.kind) for c in rows[:3]] == [
+        (row[2], row[5], row[7]) for row in imported
+    ]
+
+
+def test_a_redone_import_brings_back_its_entries_and_classifications(banked: sessionmaker) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    imported = _import_reports(banked)
+    classified = _classifications(banked)
+    _ok(banked, "undo")
+
+    assert _ok(banked, "redo") == "Redid group 4: import-statement Checking (3 entries)\n"
+
+    assert _import_reports(banked) == imported
+    assert _classifications(banked) == classified
+
+
+def test_the_undo_of_an_import_lists_what_it_removed(banked: sessionmaker) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _ok(banked, "undo")
+
+    listed = _ok(banked, "list-operations").splitlines()[2:12]
+
+    assert [line.split()[-3:] for line in listed if "classifications" in line] == [
+        ["classifications", "3", "deleted"],
+        ["classifications", "2", "deleted"],
+        ["classifications", "1", "deleted"],
+    ]
+
+
+def _transfer_rule(banked: sessionmaker, tmp_path: Path) -> None:
+    _apply_rules(banked, tmp_path, _TRANSFER_RULE)
+
+
+def test_undoing_the_import_that_absorbed_a_mirror_leaves_the_transfer_unmirrored(
+    banked: sessionmaker, tmp_path: Path
+) -> None:
+    _transfer_rule(banked, tmp_path)
+    _import(banked, "Checking", _CHECKING_APRIL)
+    waiting = _import_reports(banked)
+    _import(banked, "Savings", _SAVINGS_APRIL)
+    absorbed = _ok(banked, "balance", "Savings")
+
+    assert _ok(banked, "undo") == "Undid group 6: import-statement Savings (2 entries)\n"
+
+    assert _import_reports(banked) == waiting
+    # The mirror row is imported and absorbed again.
+    assert _import(banked, "Savings", _SAVINGS_APRIL) == "Import succeeded, 2 entries imported\n"
+    assert _ok(banked, "balance", "Savings") == absorbed
+
+
+def test_undoing_the_import_that_cancelled_a_fall_through_restores_the_row(
+    banked: sessionmaker, tmp_path: Path
+) -> None:
+    _transfer_rule(banked, tmp_path)
+    # Savings' own row arrives first and falls through to its bucket.
+    _import(banked, "Savings", _SAVINGS_APRIL)
+    fell_through = _import_reports(banked)
+    classifications = _classifications(banked)
+    assert "Move to savings" in fell_through[0]
+
+    _import(banked, "Checking", _CHECKING_APRIL)
+    assert "Move to savings" not in _ok(banked, "list-unclassified")
+    assert _classifications(banked)[0] != classifications[0]
+
+    assert _ok(banked, "undo") == "Undid group 6: import-statement Checking (3 entries)\n"
+
+    assert _import_reports(banked) == fell_through
+    # Every column of the row that had been cancelled is back as it was.
+    assert _classifications(banked)[:2] == classifications
+    assert _ok(banked, "redo") == "Redid group 6: import-statement Checking (3 entries)\n"
+    assert "Move to savings" not in _ok(banked, "list-unclassified")
+
+
+def test_an_import_is_refused_while_a_later_import_absorbed_its_transfer(
+    banked: sessionmaker, tmp_path: Path
+) -> None:
+    _transfer_rule(banked, tmp_path)
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _import(banked, "Savings", _SAVINGS_APRIL)
+
+    message = _refused(banked, "undo", "5")
+
+    assert message.startswith("Error: Cannot undo group 5 (import-statement Checking (3 entries)): ")
+    assert "group 6 (import-statement Savings (2 entries))" in message
+    assert "Undo 6 first." in message
+
+    _ok(banked, "undo", "6")
+    assert _ok(banked, "undo", "5") == "Undid group 5: import-statement Checking (3 entries)\n"
+
+
+def test_an_import_is_refused_while_a_later_import_cancelled_its_fall_through(
+    banked: sessionmaker, tmp_path: Path
+) -> None:
+    _transfer_rule(banked, tmp_path)
+    _import(banked, "Savings", _SAVINGS_APRIL)
+    _import(banked, "Checking", _CHECKING_APRIL)
+
+    message = _refused(banked, "undo", "5")
+
+    assert "group 6 (import-statement Checking (3 entries))" in message
+
+
+def test_an_import_is_refused_while_a_line_of_it_was_reclassified(banked: sessionmaker) -> None:
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _ok(banked, "reclassify", "2", "Groceries")
+
+    message = _refused(banked, "undo", "4")
+
+    assert "group 5 (reclassify 2 → Groceries)" in message
+    assert message.endswith("Undo 5 first.\n")
+    assert _ok(banked, "undo") == "Undid group 5: reclassify 2 → Groceries\n"
+    assert _ok(banked, "undo") == "Undid group 4: import-statement Checking (3 entries)\n"
+
+
+def test_an_import_is_refused_while_a_line_of_it_was_split(banked: sessionmaker) -> None:
+    _ok(banked, "add-account", "Jonas", "--type", "asset", "--parent", "People")
+    _import(banked, "Checking", _CHECKING_APRIL)
+    _ok(banked, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+
+    message = _refused(banked, "undo", "5")
+
+    assert "group 6 (split-line 2 (1 shares))" in message
+
+
+def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker, tmp_path: Path) -> None:
+    _transfer_rule(banked, tmp_path)
+    _import(banked, "Checking", _TRANSFERS)
+    # Savings' row arrives more than three days late, so it falls through.
+    _import(banked, "Savings", _SAVINGS_LATE)
+    _ok(banked, "join-transfer", "3", "1")
+
+    message = _refused(banked, "undo", "6")
+
+    assert "group 7 (join-transfer 3 → 1)" in message
+    _ok(banked, "undo", "7")
+    assert _ok(banked, "undo", "6") == "Undid group 6: import-statement Savings (1 entries)\n"
+
+
+def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionmaker, tmp_path: Path) -> None:
+    _ok(banked, "add-account", "IndianBank", "--type", "asset")
+    _ok(banked, "add-unit", "INR", "Indian rupee", "--kind", "currency")
+    _apply_rules(banked, tmp_path, _REMITTANCE_RULE)
+    _import(banked, "Checking", _REMITTANCE_CSV)
+    _ok(banked, "complete-remittance", "1", "90000")
+
+    message = _refused(banked, "undo", "7")
+
+    assert "group 8 (complete-remittance 1 (90000 INR))" in message
+    _ok(banked, "undo", "8")
+    assert _ok(banked, "undo", "7") == "Undid group 7: import-statement Checking (1 entries)\n"
+
+
+@pytest.mark.xfail(reason="scaffold: issue 144", strict=True)
 def test_undo_placeholder() -> None:
-    # TODO(issue 143-144): wrong-account import, undo and re-import; one test per command of 143, 144; redoing from scratch.
+    # TODO(issue 144): one test per correction command; undo of classify-rules; redoing from scratch.
     raise NotImplementedError

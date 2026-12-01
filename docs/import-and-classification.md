@@ -790,3 +790,69 @@ Error: Journal entry id 99 has no classification record; only imported cash line
 
 A shared bill such as the dinner can also be split with someone instead of
 moved whole; see [People and splitting](people-and-splitting.md).
+
+## Undoing an import
+
+A statement imported into the wrong account is taken back with `undo`, which
+reverts the whole import as one step. Every entry it posted, and the
+classification record written for each, is marked deleted: no report reads them
+and `list-unclassified` no longer shows them. Here the statement belongs to
+Checking, but went into Savings:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Savings --type asset
+Added account Savings (asset) with id 3
+$ kohle-cli import-statement kohle-deutsche-bank Savings statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli undo
+Undid group 4: import-statement Savings (9 entries)
+$ kohle-cli list-unclassified
+No unclassified lines
+$ kohle-cli balance Savings
+No holdings
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli balance Checking
+unit                     quantity  price    price date      market value  status      average cost
+---------------------  ----------  -------  ------------  --------------  --------  --------------
+EUR                       3210.95  -        -                    3210.95  -                   1.00
+Total (base currency)     3210.95  -        -                    3210.95  -                   -
+```
+
+Duplicates are found among the entries that are still in effect, so the same
+file imports again at once, into any account, and writes its entries anew. The
+classification records of the first import stay in the ledger, marked deleted,
+because they are what a later classifier learns from. `redo` brings the first
+import back as it was.
+
+If the import absorbed a mirror row, or cancelled a fall-through that was
+waiting in a bucket, undoing it puts that row back as it was before. A
+fall-through that a later import cancelled is restored when that import is
+undone, and the transfer then waits for its other side again.
+
+Undo is refused while a later change that is still in effect has used a line of
+the import: a line was reclassified, split, joined to a transfer or completed as
+a remittance, or a later import absorbed one of its transfers. The message
+names those groups, and you undo them first, newest first. Nothing is undone
+for you, and nothing is written. Here a line is reclassified:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Dining --type expense
+Added account Dining (expense) with id 3
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli reclassify 4 Dining
+Reclassified entry 4 to Dining
+$ kohle-cli undo 4
+Error: Cannot undo group 4 (import-statement Checking (9 entries)): group 5 (reclassify 4 → Dining) changed the same rows later. Undo 5 first.
+$ kohle-cli undo 5
+Undid group 5: reclassify 4 → Dining
+$ kohle-cli undo 4
+Undid group 4: import-statement Checking (9 entries)
+```
+
+See [Undo and redo](undo.md) for how undo chooses what to revert.
