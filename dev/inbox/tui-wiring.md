@@ -95,3 +95,31 @@ with a user who types a duplicate name.
   screen structure?
 - What does the TUI need to do beyond editing tables — is reporting a TUI
   concern at all, or does that stay CLI-only?
+
+## Generic table layer: what to build instead of the serde machinery
+
+The old serde read side cannot serve reports: reports return dataclasses, not
+mapped models, and `Serializer` and `SerdePolicy` walk SQLAlchemy mappers. ORM
+instances also cannot cross the use-case boundary. So the generic table layer
+should work over flat frozen row dataclasses returned by use cases:
+
+- Columns come from the dataclass fields.
+- Edits and adds are declared in the app layer and bound to use-case classes.
+- Text-to-value parsers live in one shared app-layer module used by both the CLI
+  and the TUI. They are separate from the lossless trail codec in
+  `kohle/infrastructure/value_codec.py`, which must stay an exact persisted
+  format.
+- Field-update use cases are the missing pieces: rename account, set IBAN, edit
+  unit name, change rule priority.
+
+The old machinery in `kohle/infrastructure/model_serde.py`, `__get_policy__` in
+`kohle/domain/models.py` (no callers), and the two known `Serializer` defects
+(a relation with its own field filter is walked again on the parent instance)
+are deleted as the first commit of the TUI-wiring work.
+
+Open questions:
+
+- A picker for reference fields like `parent`.
+- Whether accounts stay a tree widget.
+- Whether rules are row-edited, or file-edited through `PlanRuleFile` and
+  `ApplyRuleFile`.
