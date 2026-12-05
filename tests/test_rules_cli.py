@@ -25,7 +25,7 @@ from kohle.services.journal_services import Counterparty
 from kohle.use_cases import rules
 from kohle.use_cases.conditions import When, compile_when
 from kohle.use_cases.rules import ApplyRuleFile, PlanRuleFile, ShowRules
-from tests.rule_helpers import add_rule
+from tests.rule_helpers import add_child_below_the_use_case, add_rule
 
 
 def _seed(runner: CliRunner, session_factory: sessionmaker) -> None:
@@ -238,7 +238,7 @@ def test_an_account_that_gains_a_child_between_plan_and_apply_fails_with_nothing
     _seed(runner, session_factory)
     text = '[[rule]]\naccount = "Rent"\n[rule.when]\nany_field = "NEW"\n'
     plan = PlanRuleFile(session_factory()).execute(text).unwrap()
-    runner.invoke(cli, ["add-account", "Flat", "--type", "expense", "--parent", "Rent"], obj=session_factory)
+    add_child_below_the_use_case(session_factory(), "Flat", "Rent")
     before = _live(session_factory)
 
     result = ApplyRuleFile(session_factory()).execute(text, plan.base)
@@ -364,7 +364,7 @@ def test_a_rule_aimed_at_a_parent_account_is_rejected_with_its_position(
 ) -> None:
     runner = CliRunner()
     _seed(runner, session_factory)
-    runner.invoke(cli, ["add-account", "Flat", "--type", "expense", "--parent", "Rent"], obj=session_factory)
+    add_child_below_the_use_case(session_factory(), "Flat", "Rent")
 
     result = _apply(runner, session_factory, tmp_path, '[[rule]]\naccount = "Rent"\n[rule.when]\ndescription = "x"\n', "--yes")
 

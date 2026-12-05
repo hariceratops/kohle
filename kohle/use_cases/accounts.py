@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from kohle.core.result import Result
 from kohle.domain.domain_errors import (
     AccountError,
+    AccountIdNotFound,
     AccountNotFoundError,
     DuplicateIBAN,
     EmptyAccountName,
     EmptyIBAN,
     KohleAccountFixed,
+    MoveAcrossPeople,
     ParentAccountNotFound,
     ParentHasPostings,
     ParentInsideAccount,
@@ -24,7 +26,6 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
 from kohle.services.account_services import (
     account_by_id_service,
-    account_has_postings_service,
     add_account_service,
     descendant_account_ids_service,
     get_account_by_name_service,
@@ -33,6 +34,7 @@ from kohle.services.account_services import (
     posted_entry_ids_service,
     rename_account_service,
     set_account_iban_service,
+    set_account_parent_service,
 )
 from kohle.services.journal_services import entry_account_ids_service
 from kohle.services.rule_services import list_rules_service
@@ -67,12 +69,14 @@ class AddAccount(UnitOfWork[Account, AccountError]):
                 parent_res = get_account_by_name_service(ctx, parent_name)
                 if parent_res.is_err:
                     return Result.err(ParentAccountNotFound(parent_name))
-                parent_id = parent_res.unwrap().id
-                has_postings = account_has_postings_service(ctx, parent_id)
-                if has_postings.is_err:
-                    return Result.err(has_postings.unwrap_err())
-                if has_postings.unwrap():
-                    return Result.err(ParentHasPostings(parent_name))
+                parent = parent_res.unwrap()
+                parent_id = parent.id
+                broken_res = parent_break(ctx, parent)
+                if broken_res.is_err:
+                    return Result.err(broken_res.unwrap_err())
+                broken = broken_res.unwrap()
+                if broken is not None:
+                    return Result.err(broken.error)
 
             if iban:
                 accounts_res = list_accounts_service(ctx)
@@ -145,6 +149,52 @@ class SetAccountIban(UnitOfWork[Edited[str | None], AccountError]):
             after = "-" if iban is None else iban
             ctx.label = f"set-account-iban {account.name}: {before} → {after}"
             return set_account_iban_service(ctx, account_id, iban).map(lambda _: Edited(old, iban))
+
+        return self._run(use_case)
+
+
+class MoveAccount(UnitOfWork[Edited[int | None], AccountError]):
+    def execute(self, account_id: int, parent_id: int | None) -> Result[Edited[int | None], AccountError]:
+        """`None` is the top level."""
+
+        def use_case(ctx: DbTransactionContext) -> Result[Edited[int | None], AccountError]:
+            accounts_res = list_accounts_service(ctx)
+            if accounts_res.is_err:
+                return Result.err(accounts_res.unwrap_err())
+            by_id = {account.id: account for account in accounts_res.unwrap()}
+            account = by_id.get(account_id)
+            if account is None:
+                return Result.err(AccountIdNotFound(account_id))
+            old = account.parent_id
+            if parent_id == old:
+                return Result.ok(Edited(old, old))
+            if parent_id is not None and parent_id not in by_id:
+                return Result.err(AccountIdNotFound(parent_id))
+            if account.name in KOHLE_ACCOUNT_NAMES:
+                return Result.err(KohleAccountFixed(account.name, "moved"))
+            people_res = people_account_ids(ctx)
+            if people_res.is_err:
+                return Result.err(people_res.unwrap_err())
+            people = people_res.unwrap()
+            if (account.id in people) != (parent_id in people):
+                return Result.err(MoveAcrossPeople(account.name, into=parent_id in people))
+            if parent_id is not None:
+                parent = by_id[parent_id]
+                parents = {a.id: a.parent_id for a in by_id.values()}
+                looped = cycle_break(account, parent, parents)
+                if looped is not None:
+                    return Result.err(looped.error)
+                broken_res = parent_break(ctx, parent)
+                if broken_res.is_err:
+                    return Result.err(broken_res.unwrap_err())
+                broken = broken_res.unwrap()
+                if broken is not None:
+                    return Result.err(broken.error)
+
+            before = "-" if old is None else by_id[old].name
+            after = "-" if parent_id is None else by_id[parent_id].name
+            ctx.label = f"move-account {account.name}: {before} → {after}"
+            return set_account_parent_service(ctx, account_id, parent_id).map(lambda _: Edited(old, parent_id))
 
         return self._run(use_case)
 
@@ -295,8 +345,10 @@ def revert_tree_break(
     in the ledger blocks nothing. Asked after the revert has written.
     """
     restored_ids = {row.row_id for row in restored if row.table == "accounts"}
-    iban_ids = {row.row_id for row, columns in updated.items() if row.table == "accounts" and "iban" in columns}
-    account_ids = sorted(restored_ids | iban_ids)
+    updated_accounts = {row.row_id: columns for row, columns in updated.items() if row.table == "accounts"}
+    placed_ids = restored_ids | {row_id for row_id, columns in updated_accounts.items() if "parent_id" in columns}
+    iban_ids = restored_ids | {row_id for row_id, columns in updated_accounts.items() if "iban" in columns}
+    account_ids = sorted(placed_ids | iban_ids)
     entry_ids = sorted(row.row_id for row in restored if row.table == "journal_entries")
     rule_ids = {row.row_id for row in restored if row.table == "rules"}
     if not (account_ids or entry_ids or rule_ids):
@@ -315,7 +367,7 @@ def revert_tree_break(
 
     for account_id in account_ids:
         account = by_id[account_id]
-        if account_id in restored_ids and account.parent_id is not None:
+        if account_id in placed_ids and account.parent_id is not None:
             parent = by_id[account.parent_id]
             looped = cycle_break(account, parent, parents)
             if looped is not None:
@@ -323,7 +375,7 @@ def revert_tree_break(
             parent_res = parent_break(ctx, parent)
             if parent_res.is_err or parent_res.unwrap() is not None:
                 return parent_res
-        if account.iban is not None:
+        if account_id in iban_ids and account.iban is not None:
             clash = iban_break(account.iban, account.id, accounts)
             if clash is not None:
                 return Result.ok(clash)

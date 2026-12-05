@@ -22,6 +22,7 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "add-account": ["add-account", "Savings"],
     "rename-account": ["rename-account", "Groceries", "Food"],
     "set-account-iban": ["set-account-iban", "Groceries", "DE89370400440532013000"],
+    "move-account": ["move-account", "Groceries", "--top-level"],
     "add-unit": ["add-unit", "IE00B4L5Y983", "Core MSCI World"],
     "rename-unit": ["rename-unit", "IE00B4L5Y983", "MSCI World"],
     "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],

@@ -99,6 +99,27 @@ def set_account_iban_service(
     )
 
 
+@crud_update
+def set_account_parent_service(
+    ctx: DbTransactionContext, account_id: int, parent_id: int | None
+) -> Result[Account, AccountError]:
+    def op(session: Session) -> Account | None:
+        account = session.get(Account, account_id)
+        if account is not None:
+            account.parent_id = parent_id
+        return account
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: AccountError(str(err)))
+        .and_then(lambda account:
+            Result.ok(account)
+            if account is not None
+            else Result.err(AccountIdNotFound(account_id))
+        )
+    )
+
+
 @crud_retrieve
 def get_account_by_name_service(ctx: DbTransactionContext, name: str) -> Result[Account, AccountError]:
     def op(session: Session) -> Account | None:
@@ -151,14 +172,6 @@ def list_child_accounts_service(ctx: DbTransactionContext, parent_id: int) -> Re
 def account_has_children_service(ctx: DbTransactionContext, account_id: int) -> Result[bool, AccountError]:
     def op(session: Session) -> bool:
         return session.query(Account.id).filter(Account.parent_id == account_id).first() is not None
-
-    return ctx.run(op).map_err(lambda err: AccountError(str(err)))
-
-
-@crud_retrieve
-def account_has_postings_service(ctx: DbTransactionContext, account_id: int) -> Result[bool, AccountError]:
-    def op(session: Session) -> bool:
-        return session.query(JournalLine.id).filter(JournalLine.account_id == account_id).first() is not None
 
     return ctx.run(op).map_err(lambda err: AccountError(str(err)))
 

@@ -212,9 +212,9 @@ $ kohle-cli record 2026-03-05 "Top up" 50 --from Checking --to Cash
 Error: Account id 2 has children and cannot be posted to directly
 ```
 
-So make the envelopes before the first posting. An account that already has
-postings cannot become a parent, because those postings would stay on it with
-no way to post to it or move them:
+So make the envelopes before the first posting where you can. An account that
+already has postings cannot become a parent, because those postings would stay
+on it with no way to post to it or move them:
 
 ```console
 $ kohle-cli add-account Cash --type asset
@@ -227,8 +227,113 @@ $ kohle-cli add-account Groceries --type asset --parent Cash
 Error: Account 'Cash' already has postings and cannot become a parent; its postings would be stranded on it
 ```
 
+Two other accounts cannot be a parent either: one that a
+[classification rule](import-and-classification.md) sends lines to, since a rule
+must send lines to a leaf, and any of `Unclassified Expense`,
+`Unclassified Income` and `Pending Remittances`, where kohle puts lines itself.
+
 Reading is different: a report on a parent rolls up everything beneath it,
 which is why `balance Cash` totals all the envelopes.
+
+### Moving an account
+
+`move-account ACCOUNT PARENT` puts an account under another parent, and
+`--top-level` takes it out from under its parent. Its own sub-accounts, entries,
+caps and rules go with it, and the two types need not match:
+
+```console
+$ kohle-cli add-account Food
+Added account Food (expense) with id 2
+$ kohle-cli add-account Household
+Added account Household (expense) with id 3
+$ kohle-cli add-account Cleaning --parent Food
+Added account Cleaning (expense) with id 4
+$ kohle-cli move-account Cleaning Household
+Moved Cleaning under Household
+$ kohle-cli list-accounts
+account      type     iban
+-----------  -------  ------
+Food         expense  -
+Household/   expense  -
+|- Cleaning  expense  -
+People       asset    -
+$ kohle-cli move-account Cleaning Household
+Cleaning is already under Household; nothing changed
+$ kohle-cli move-account Household Cleaning
+Error: Account 'Household' cannot go under 'Cleaning', which is inside it
+$ kohle-cli move-account Cleaning People
+Error: Account 'Cleaning' cannot move into People: People decides net worth for every past date
+$ kohle-cli move-account Cleaning --top-level
+Moved Cleaning to the top level
+$ kohle-cli undo
+Undid group 6: move-account Cleaning: Household → -
+```
+
+A move is refused, and nothing is written, when:
+
+- the new parent has postings, is where a rule sends lines, or is
+  `Unclassified Expense`, `Unclassified Income` or `Pending Remittances`;
+- the new parent is the account itself or one of its sub-accounts;
+- the account would move into or out of `People`, because that decides what
+  [net worth](reports.md) counts, for past dates too. Moving within `People` is
+  allowed;
+- the account is `People` or one of the three accounts above.
+
+Moving an account to where it already is changes nothing. Otherwise a move is
+one group, which [`undo` and `redo`](undo.md) take back and put back.
+
+### Giving an account with entries a sub-account
+
+An account with entries cannot become a parent, but a new parent can take its
+name. Rename the old account, add a new one under the old name, and move the
+old one under it. Here `Groceries` has an entry and should get a `Bakery`
+sub-account:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Groceries
+Added account Groceries (expense) with id 3
+$ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
+Recorded 80 EUR: credited Checking, debited Groceries
+$ kohle-cli add-account Bakery --parent Groceries
+Error: Account 'Groceries' already has postings and cannot become a parent; its postings would be stranded on it
+$ kohle-cli rename-account Groceries "Groceries until April"
+Renamed account Groceries to Groceries until April
+$ kohle-cli add-account Groceries
+Added account Groceries (expense) with id 4
+$ kohle-cli move-account "Groceries until April" Groceries
+Moved Groceries until April under Groceries
+$ kohle-cli add-account Bakery --parent Groceries
+Added account Bakery (expense) with id 5
+$ kohle-cli list-accounts
+account                   type     iban
+------------------------  -------  ------
+Checking                  asset    -
+Groceries/                expense  -
+|- Bakery                 expense  -
+|- Groceries until April  expense  -
+People                    asset    -
+$ kohle-cli balance Groceries
+unit                     quantity  price    price date      market value  status      average cost
+---------------------  ----------  -------  ------------  --------------  --------  --------------
+EUR                         80.00  -        -                      80.00  -                   1.00
+Total (base currency)       80.00  -        -                      80.00  -                   -
+```
+
+What to expect afterwards:
+
+- Entries, rules, caps and splits stay with the renamed account. A cap on the
+  new parent covers everything beneath it, so you may want to move a cap there.
+- `balance Groceries` includes the old entries, but
+  `entries-in-period Groceries` lists only entries on that account itself, so
+  the old ones are listed under `Groceries until April`.
+- Scripts and rule files that name `Groceries` now name the parent, which
+  cannot be posted to, so they are refused instead of writing to the wrong
+  account. Point them at one of the sub-accounts.
+- To take it all back, undo the groups newest first.
+
+The same works for a person under `People`.
 
 ## Units
 

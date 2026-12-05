@@ -141,6 +141,22 @@ class ParentInsideAccount(AccountError):
         return f"Account {self.account_name!r} cannot go under {self.parent_name!r}, which is inside it"
 
 
+class MoveAcrossPeople(AccountError):
+    """`into` says which way the refused move crossed the People subtree."""
+
+    def __init__(self, account_name: str, into: bool) -> None:
+        super().__init__()
+        self.account_name = account_name
+        self.into = into
+
+    def __str__(self) -> str:
+        direction = "into" if self.into else "out of"
+        return (
+            f"Account {self.account_name!r} cannot move {direction} People: "
+            "People decides net worth for every past date"
+        )
+
+
 class PostingOnParent(AccountError):
     def __init__(self, account_name: str) -> None:
         super().__init__()

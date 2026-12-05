@@ -13,6 +13,8 @@ did nothing but replace values:
 - `add-account`, `add-unit` and `add-group`;
 - `set-account-iban` (see
   [Accounts and units](accounts-and-units.md#changing-an-iban));
+- `move-account` (see
+  [Accounts and units](accounts-and-units.md#moving-an-account));
 - `rename-account` and `rename-unit` (see
   [Accounts and units](accounts-and-units.md#fixing-a-mistyped-account) and
   [Renaming a unit](accounts-and-units.md#renaming-a-unit));
@@ -212,8 +214,9 @@ example.
 
 ## When the tree would break
 
-An undo or a redo can bring something back into a ledger that has changed
-around it. It is refused when what it brings back would leave any of these:
+An undo or a redo can bring something back, or move an account back, into a
+ledger that has changed around it. It is refused when that would leave any of
+these:
 
 - postings on an account that has sub-accounts;
 - a rule in effect that sends lines to an account that has sub-accounts;
@@ -224,8 +227,8 @@ around it. It is refused when what it brings back would leave any of these:
 
 This holds for every kind of change. The message gives the reason and names the
 groups in the way, if any, and nothing is written. Only what the undo or redo
-brings back is checked, so something already wrong elsewhere in the ledger does
-not stop it.
+brings back or moves is checked, so something already wrong elsewhere in the
+ledger does not stop it.
 
 Here an entry is recorded to Groceries and undone, and Groceries then gets a
 sub-account. The redo would put the entry back on an account that can no longer

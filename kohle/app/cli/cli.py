@@ -44,6 +44,7 @@ from kohle.use_cases.accounts import (
     FindAccountId,
     ListAccount,
     ListChildAccounts,
+    MoveAccount,
     RenameAccount,
     SetAccountIban,
 )
@@ -592,6 +593,28 @@ def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bo
         click.echo(f"Cleared the IBAN of {account}")
     else:
         click.echo(f"Set the IBAN of {account} to {edited.after}")
+
+
+@cli.command(writes=True)
+@click.argument("account")
+@click.argument("parent", required=False)
+@click.option("--top-level", is_flag=True, help="Take the account out from under its parent")
+@click.pass_obj
+def move_account_cmd(make_session, account: str, parent: str | None, top_level: bool):
+    """Move an account under another parent, or to the top level."""
+    if top_level == (parent is not None):
+        raise click.BadParameter("give exactly one of PARENT and --top-level")
+    account_id = _looked_up(FindAccountId(make_session()).execute(account))
+    parent_id = None if parent is None else _looked_up(FindAccountId(make_session()).execute(parent))
+    res = MoveAccount(make_session()).execute(account_id, parent_id)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    place = "to the top level" if parent is None else f"under {parent}"
+    if not res.unwrap().changed:
+        held = "at the top level" if parent is None else place
+        click.echo(f"{account} is already {held}; nothing changed")
+        return
+    click.echo(f"Moved {account} {place}")
 
 
 @cli.command(writes=False)

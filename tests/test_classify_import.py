@@ -31,7 +31,7 @@ from kohle.use_cases.journal import (
     RecordSplitEntry,
     _optional_str,
 )
-from tests.rule_helpers import add_rule
+from tests.rule_helpers import add_child_below_the_use_case, add_rule
 
 
 def _ledger(session: Session) -> None:
@@ -214,7 +214,7 @@ def test_a_rule_target_that_has_gained_a_child_fails_the_import(
     # rules disabled with nothing saying why (design §5.3).
     _ledger(session)
     add_rule(session, "ALDI", "Groceries")
-    AddAccount(session).execute("Organic", AccountType.expense, parent_name="Groceries")
+    add_child_below_the_use_case(session, "Organic", "Groceries")
 
     result = ImportStatement(session).execute("Checking", _two_rows(cash_rows, statement_row))
 
@@ -265,7 +265,7 @@ def test_a_row_failing_mid_import_leaves_nothing_behind(
     add_rule(session_factory(), "Kiosk", "Kiosk")
     # The second row's rule target stops being a leaf, so the import fails
     # after the first row has already been written.
-    AddAccount(session_factory()).execute("Snacks", AccountType.expense, parent_name="Kiosk")
+    add_child_below_the_use_case(session_factory(), "Snacks", "Kiosk")
 
     with session_factory() as session:
         groups_before = session.scalar(select(func.count()).select_from(OperationGroup))

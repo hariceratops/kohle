@@ -32,6 +32,9 @@ _TRAIL = {"operation_groups", "operations"}
 _EDIT_SCRIPT: list[list[str]] = [
     ["rename-account", "Nest", "Nest egg"],
     ["set-account-iban", "Nest egg", "DE02120300000000202051"],
+    # A parent of its own: every account of the script has postings or a rule.
+    ["add-account", "Vault", "--type", "asset"],
+    ["move-account", "Nest egg", "Vault"],
     ["rename-unit", "X1", "Renamed thing"],
     ["rename-group", "Trip", "Lisbon 2026"],
 ]
