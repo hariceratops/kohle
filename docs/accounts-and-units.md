@@ -222,6 +222,34 @@ Units are what make an account hold more than money. Once `ACME` exists,
 [an entry can carry it](recording-entries.md#buying-and-selling-units), and
 the account that received it holds a quantity of `ACME` beside its euros.
 
+### Renaming a unit
+
+`rename-unit IDENTIFIER NAME` changes the name that `list-units` shows. The
+identifier and the kind stay as they are, so entries, rule files and price
+sources are unaffected:
+
+```console
+$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+Added unit ACME (security) with id 1
+$ kohle-cli rename-unit ACME "Acme World Equity"
+Renamed unit ACME to Acme World Equity
+$ kohle-cli list-units
+1: ACME (security) Acme World Equity
+$ kohle-cli rename-unit ACME "Acme World Equity"
+Unit ACME is already named Acme World Equity; nothing changed
+$ kohle-cli rename-unit ACME ""
+Renamed unit ACME to ACME
+$ kohle-cli undo
+Undid group 4: rename-unit ACME: Acme World Equity → ACME
+$ kohle-cli list-units
+1: ACME (security) Acme World Equity
+```
+
+The new name is trimmed, and an empty one falls back to the identifier, as with
+`add-unit`. Names need not be unique. Giving a unit the name it already has
+changes nothing; otherwise a rename is one group, which
+[`undo` and `redo`](undo.md) take back and put back.
+
 ### Currencies
 
 A unit of kind `currency` other than EUR is held in lots, the way a security

@@ -144,6 +144,15 @@ class NotASecurityUnit(UnitError):
         return f"Unit {self.identifier!r} is a {self.kind}, not a security"
 
 
+class UnitIdNotFound(UnitError):
+    def __init__(self, unit_id: int) -> None:
+        super().__init__()
+        self.unit_id = unit_id
+
+    def __str__(self) -> str:
+        return f"No unit with id {self.unit_id}"
+
+
 class DuplicateUnit(UnitError):
     def __init__(self, identifier: str) -> None:
         super().__init__()
@@ -513,6 +522,15 @@ class SplitGroupNotFound(SplitError):
 
     def __str__(self) -> str:
         return f"Split group {self.name!r} not found"
+
+
+class SplitGroupIdNotFound(SplitError):
+    def __init__(self, group_id: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+
+    def __str__(self) -> str:
+        return f"No split group with id {self.group_id}"
 
 
 class NoSplitForEntry(SplitError):

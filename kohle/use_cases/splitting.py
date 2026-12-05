@@ -35,12 +35,15 @@ from kohle.services.split_services import (
     add_split_group_service,
     get_split_group_by_name_service,
     list_split_groups_service,
+    rename_split_group_service,
     set_split_adjusting_entry_service,
     set_split_group_service,
     split_by_entry_service,
+    split_group_by_id_service,
     splits_in_group_service,
 )
 from kohle.use_cases.accounts import PEOPLE_ROOT
+from kohle.use_cases.edits import Edited
 from kohle.use_cases.journal import (
     UnitBalance,
     account_balance,
@@ -76,6 +79,33 @@ class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
                 return Result.err(EmptySplitGroupName())
             ctx.label = f"add-group {text}"
             return add_split_group_service(ctx, text)
+
+        return self._run(use_case)
+
+
+class FindSplitGroupId(UnitOfWork[int, SplitError]):
+    def execute(self, name: str) -> Result[int, SplitError]:
+        def use_case(ctx: DbTransactionContext) -> Result[int, SplitError]:
+            return get_split_group_by_name_service(ctx, name).map(lambda group: group.id)
+
+        return self._run(use_case)
+
+
+class RenameSplitGroup(UnitOfWork[Edited[str], SplitError]):
+    def execute(self, group_id: int, name: str) -> Result[Edited[str], SplitError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Edited[str], SplitError]:
+            found = split_group_by_id_service(ctx, group_id)
+            if found.is_err:
+                return Result.err(found.unwrap_err())
+            old = found.unwrap().name
+            new = name.strip()
+            if new == old:
+                return Result.ok(Edited(old, old))
+            if not new:
+                return Result.err(EmptySplitGroupName())
+
+            ctx.label = f"rename-group {old} → {new}"
+            return rename_split_group_service(ctx, group_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)
 

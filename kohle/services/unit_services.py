@@ -3,9 +3,14 @@ from collections.abc import Iterable
 from sqlalchemy.orm import Session
 
 from kohle.core.result import Result
-from kohle.domain.domain_errors import DuplicateUnit, UnitError, UnitNotFoundError
+from kohle.domain.domain_errors import (
+    DuplicateUnit,
+    UnitError,
+    UnitIdNotFound,
+    UnitNotFoundError,
+)
 from kohle.domain.models import Unit, UnitKind
-from kohle.infrastructure.crud import crud_create, crud_retrieve
+from kohle.infrastructure.crud import crud_create, crud_retrieve, crud_update
 from kohle.infrastructure.infra_errors import check_if_unique_constraint_failed
 from kohle.infrastructure.transaction_context import DbTransactionContext
 
@@ -25,6 +30,25 @@ def add_unit_service(
             DuplicateUnit(identifier) if check_if_unique_constraint_failed(err, "units.identifier")
             else UnitError(str(err))
         ))
+    )
+
+
+@crud_update
+def rename_unit_service(ctx: DbTransactionContext, unit_id: int, name: str) -> Result[Unit, UnitError]:
+    def op(session: Session) -> Unit | None:
+        unit = session.get(Unit, unit_id)
+        if unit is not None:
+            unit.name = name
+        return unit
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: UnitError(str(err)))
+        .and_then(lambda unit:
+            Result.ok(unit)
+            if unit is not None
+            else Result.err(UnitIdNotFound(unit_id))
+        )
     )
 
 

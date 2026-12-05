@@ -224,6 +224,46 @@ amounts simply belong to no group. `--group` is authoritative on every run of
 `split-line`, so leaving it out clears the split's group and naming another one
 moves it.
 
+### Renaming a group
+
+`rename-group OLD NEW` gives a group another name. Its splits stay in it, and
+`split-line --group` and `settle-up --group` find it by the new name:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli add-account Jonas --type asset --parent People
+Added account Jonas (asset) with id 5
+$ kohle-cli add-group "Spring trip"
+Added split group Spring trip with id 1
+$ kohle-cli split-line 4 --mine 32 --share Jonas:32 --group "Spring trip"
+Split entry 4: 32 own, Jonas 32
+$ kohle-cli rename-group "Spring trip" "Lisbon 2026"
+Renamed group Spring trip to Lisbon 2026
+$ kohle-cli split-line 7 --mine 30.20 --share Jonas:15 --group "Lisbon 2026"
+Split entry 7: 30.20 own, Jonas 15
+$ kohle-cli settle-up --group "Lisbon 2026"
+payer    payee    unit      quantity
+-------  -------  ------  ----------
+Jonas    you      EUR          47.00
+Settle with: kohle-cli record <date> "<description>" 47.00 --from Jonas --to <your account>
+$ kohle-cli settle-up --group "Spring trip"
+Error: Split group 'Spring trip' not found
+$ kohle-cli rename-group "Lisbon 2026" "Lisbon 2026"
+Group Lisbon 2026 already has that name; nothing changed
+$ kohle-cli add-group "Summer"
+Added split group Summer with id 2
+$ kohle-cli rename-group Summer "Lisbon 2026"
+Error: Split group Lisbon 2026 already exists
+```
+
+The new name is trimmed. It cannot be empty or the name of another group.
+Giving a group the name it already has changes nothing; otherwise a rename is
+one group in `list-operations`, which [`undo` and `redo`](undo.md) take back and
+put back. Undoing it is refused once another group has taken the old name.
+
 ## Who owes what
 
 `who-owes-what` lists the net balance of every account under `People`, the same

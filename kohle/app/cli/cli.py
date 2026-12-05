@@ -121,7 +121,9 @@ from kohle.use_cases.sampling import ListSamplingRules, Role, SetSamplingRules
 from kohle.use_cases.settings import ListSettings, SetSettings
 from kohle.use_cases.splitting import (
     AddSplitGroup,
+    FindSplitGroupId,
     PersonShare,
+    RenameSplitGroup,
     SettleUp,
     SplitImportedEntry,
     UnsplitEntry,
@@ -133,7 +135,7 @@ from kohle.use_cases.transfers import (
     ListUnmirroredTransfers,
     UnjoinTransfer,
 )
-from kohle.use_cases.units import AddUnit, ListUnits
+from kohle.use_cases.units import AddUnit, FindUnitId, ListUnits, RenameUnit
 
 
 class DecimalParamType(click.ParamType):
@@ -614,6 +616,23 @@ def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     click.echo(f"Added unit {identifier} ({kind}) with id {res.unwrap().id}")
+
+
+@cli.command(writes=True)
+@click.argument("identifier")
+@click.argument("name")
+@click.pass_obj
+def rename_unit_cmd(make_session, identifier: str, name: str):
+    """Change a unit's display name."""
+    unit_id = _looked_up(FindUnitId(make_session()).execute(identifier))
+    res = RenameUnit(make_session()).execute(unit_id, name)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Unit {identifier} is already named {edited.after}; nothing changed")
+        return
+    click.echo(f"Renamed unit {identifier} to {edited.after}")
 
 
 @cli.command(writes=False)
@@ -1299,6 +1318,23 @@ def add_group_cmd(make_session, name: str):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     click.echo(f"Added split group {name} with id {res.unwrap().id}")
+
+
+@cli.command(writes=True)
+@click.argument("old")
+@click.argument("new")
+@click.pass_obj
+def rename_group_cmd(make_session, old: str, new: str):
+    """Rename a split group."""
+    group_id = _looked_up(FindSplitGroupId(make_session()).execute(old))
+    res = RenameSplitGroup(make_session()).execute(group_id, new)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Group {edited.after} already has that name; nothing changed")
+        return
+    click.echo(f"Renamed group {edited.before} to {edited.after}")
 
 
 @cli.command(writes=True)
