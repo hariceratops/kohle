@@ -123,3 +123,11 @@ Open questions:
 - Whether accounts stay a tree widget.
 - Whether rules are row-edited, or file-edited through `PlanRuleFile` and
   `ApplyRuleFile`.
+
+## Embedded text editor for complex objects (idea, 2026-12-05)
+
+Objects too complex to edit cell by cell, such as classification rules, could be
+edited in a text editor embedded in a frame inside the TUI, over the same text
+form as `edit-rules` and applied through `PlanRuleFile` / `ApplyRuleFile`. The
+user called this a fancy extra. It is not designed, and `edit-and-update` adds no
+rule-edit use cases, so "change rule priority" above stays file-edited.
