@@ -59,6 +59,14 @@ Functions return
 `Result[T, E]` rather than raising; domain errors are `Exception` subclasses
 used as error values and are not thrown.
 
+Every runtime write goes through the `crud_*` decorators, which record
+one `Operation` per created, deleted or restored row and per changed
+column (before-value in `state`, after-value in `after_state`). Undo
+reverts one `OperationGroup` atomically and is itself a group, linked
+by `undoes_group_id`. Nothing is physically deleted: rows carry
+`deleted_at`, every read inside `ctx.run` sees live rows only, and
+every unique key is a partial index over live rows.
+
 Classification rules store their condition tree as canonical TOML text
 (`rules.condition`) beside an `account_id` foreign key, and the
 `kohle/use_cases/conditions.py` module parses, renders and compiles it. The

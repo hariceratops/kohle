@@ -16,6 +16,7 @@ from tests.docs_examples import (
     Example,
     collect,
     parse_page,
+    pinned_clock,
     run_example,
 )
 
@@ -32,7 +33,9 @@ def template_ledger(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (config / "kohle").mkdir(parents=True)
     (config / "kohle" / "init.toml").write_text(INIT_TOML)
     env = {"KOHLE_DB": str(ledger), "XDG_CONFIG_HOME": str(config), "HOME": str(base)}
-    result = CliRunner().invoke(cli, ["init"], env=env, prog_name="kohle-cli")
+    # Pinned too: `init`'s group time is copied into every example's ledger.
+    with pinned_clock():
+        result = CliRunner().invoke(cli, ["init"], env=env, prog_name="kohle-cli")
     assert result.exit_code == 0, result.output
     return ledger
 

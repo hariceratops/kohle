@@ -17,8 +17,9 @@ A checked example is any fenced block whose info string is `console`:
 - Each example runs against a fresh scratch home and a fresh ledger made by
   `kohle-cli init` (`KOHLE_DB` points at it). Every file in `docs/examples/`
   is copied into the home, which is also the working directory, so commands
-  refer to `statement.csv` directly. Today is pinned to DOCS_TODAY and the
-  network is blocked. Pass explicit `--from` / `--to` where a command takes
+  refer to `statement.csv` directly. Today is pinned to DOCS_TODAY, the clock
+  stands still at 09:00 UTC that day (the timezone is UTC too, so a printed
+  time does not depend on the machine) and the network is blocked. Pass explicit `--from` / `--to` where a command takes
   them, so a reader reproducing the session later gets the same rows.
 - Comparison is exact except that the scratch home prints as `~`, lines are
   right-stripped and trailing blank lines are dropped. The first mismatch
@@ -56,11 +57,13 @@ import shutil
 import socket
 import traceback
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
+import time_machine
 from click.testing import CliRunner
 from markdown_it import MarkdownIt
 
@@ -68,6 +71,12 @@ from kohle.app.cli.cli import cli
 
 DOCS_TODAY = date(2026, 6, 17)
 INIT_TOML = 'state = "BW"\n'
+
+
+def pinned_clock() -> time_machine.travel:
+    """Stop the clock at 09:00 UTC on DOCS_TODAY; a ZoneInfo destination also sets TZ."""
+    return time_machine.travel(datetime.combine(DOCS_TODAY, time(9), ZoneInfo("UTC")), tick=False)
+
 
 _OPTION_COMMENT = re.compile(r"^\s*<!--\s*docs:\s*(.*?)\s*-->\s*$")
 _INVOCATION = re.compile(r"^\s*\$ (\w+=\S+ )*kohle-cli\b")
@@ -291,6 +300,11 @@ def _normalise(text: str, home: Path | None) -> list[str]:
 
 def run_example(example: Example, home: Path) -> str | None:
     """Run each command in order; return failure text for the first mismatch, or None."""
+    with pinned_clock():
+        return _first_mismatch(example, home)
+
+
+def _first_mismatch(example: Example, home: Path) -> str | None:
     for command in example.commands:
         split = split_command(command.text)
         assert not isinstance(split, str), split  # parse_page reports these as problems

@@ -71,6 +71,7 @@ class SetPriceSource(UnitOfWork[PriceBinding, SetPriceSourceError]):
                 if quote_res.is_err or quote_res.unwrap().kind != UnitKind.currency:
                     return Result.err(NotAQuoteCurrency(quote_currency))
 
+            ctx.label = f"set-price-source {identifier} {plugin_name} {stripped}"
             return set_price_binding_service(ctx, unit.id, plugin_name, stripped, quote_currency).map_err(
                 lambda e: e
             )
@@ -295,6 +296,7 @@ class AppendPrices(UnitOfWork[FetchReport, PriceError]):
                                 return Result.err(added_res.unwrap_err())
                             outcomes.append(Priced(unit, name, symbol, added_res.unwrap(), previous_res.unwrap()))
 
+            ctx.label = f"fetch-prices ({sum(isinstance(o, Priced) for o in outcomes)} closes)"
             return Result.ok(FetchReport(sorted(outcomes, key=_unit_identifier), ignored))
 
         return self._run(use_case)

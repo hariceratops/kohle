@@ -186,6 +186,7 @@ class Reclassify(UnitOfWork[JournalEntry, ReclassifyError]):
                     return Result.err(InvalidTransferTarget(account_name, "it is kohle's pending bucket"))
                 if right_account.id == statement_line(classification).account_id:
                     return Result.err(InvalidTransferTarget(account_name, "it is the line's own account"))
+            ctx.label = f"reclassify {entry_id} → {account_name}"
 
             # A transfer taken off its counterpart leaves its mirror with
             # nothing to mirror: the mirror goes back to its bucket first.
@@ -401,6 +402,7 @@ class ApplyClassifyRules(UnitOfWork[list[RerunMove], ClassifyRulesError]):
             moves = planned.unwrap()
             if [move.key for move in moves] != [move.key for move in expected]:
                 return Result.err(ClassifyPlanChanged())
+            ctx.label = f"classify-rules ({len(moves)} lines)"
 
             pending_id: int | None = None
             for move in moves:

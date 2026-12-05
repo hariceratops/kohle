@@ -8,10 +8,12 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
-    UniqueConstraint,
+    false,
+    text,
 )
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -36,9 +38,19 @@ class RegisteredBase(DeclarativeBase):
         return SerdePolicy(PassAll(), relations)
 
 
-class Archivable:
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+class SoftDeletable:
+    # No row is ever physically deleted: undo needs the old row to restore it.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Archivable(SoftDeletable):
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+def _live_unique(name: str, *columns: str) -> Index:
+    # Unique among live rows only: a soft-deleted row keeps its key and must not
+    # stop a new row from taking it.
+    return Index(name, *columns, unique=True, sqlite_where=text("deleted_at IS NULL"))
 
 
 class OperationGroup(base):
@@ -46,6 +58,20 @@ class OperationGroup(base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    # What the use case did, for people. NULL only on groups recorded before
+    # labels existed. Never parsed: the operations are the data.
+    label: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The group this one reverted. Not unique: undo, redo, undo again gives two
+    # undos of the same group.
+    undoes_group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("operation_groups.id", name="fk_operation_group_undoes"), nullable=True
+    )
+    # False for init's group and, through the server default the migration
+    # applies, for every group recorded before before-values were kept. Separate
+    # from `label` because init is labelled and still cannot be undone.
+    undoable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=false())
+
+    operations: Mapped[list["Operation"]] = relationship("Operation", order_by="Operation.id")
 
 
 class Operation(base):
@@ -58,6 +84,7 @@ class Operation(base):
     action: Mapped[str] = mapped_column(String, nullable=False)
     field: Mapped[str | None] = mapped_column(String, nullable=True)
     state: Mapped[str | None] = mapped_column(String, nullable=True)
+    after_state: Mapped[str | None] = mapped_column(String, nullable=True)
 
     def __eq__(self, other) -> bool:
         return self.group_id == other.group_id and \
@@ -65,7 +92,8 @@ class Operation(base):
                self.entity_id == other.entity_id and \
                self.action == other.action and \
                self.field == other.field and \
-               self.state == other.state
+               self.state == other.state and \
+               self.after_state == other.after_state
 
 
 class AccountType(Enum):
@@ -92,7 +120,7 @@ class Unit(base, Archivable):
     name: Mapped[str] = mapped_column(String, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("identifier", name="uq_unit_identifier"),
+        _live_unique("uq_unit_identifier", "identifier"),
     )
 
     def __eq__(self, other) -> bool:
@@ -118,8 +146,8 @@ class Account(base, Archivable):
     # treats NULL parents as distinct. Scoping names to their parent needs
     # qualified paths (Assets:Checking:Holiday) to look up by.
     __table_args__ = (
-        UniqueConstraint("name", name="uq_account_name"),
-        UniqueConstraint("iban", name="uq_account_iban"),
+        _live_unique("uq_account_name", "name"),
+        _live_unique("uq_account_iban", "iban"),
     )
 
     def __eq__(self, other) -> bool:
@@ -150,8 +178,8 @@ class JournalEntry(base, Archivable):
     )
 
     __table_args__ = (
-        UniqueConstraint("reference", name="uq_journal_entry_reference"),
-        UniqueConstraint("reverses_entry_id", name="uq_journal_entry_reverses"),
+        _live_unique("uq_journal_entry_reference", "reference"),
+        _live_unique("uq_journal_entry_reverses", "reverses_entry_id"),
     )
 
     def __eq__(self, other) -> bool:
@@ -191,7 +219,7 @@ class JournalLine(base, Archivable):
     price_unit: Mapped["Unit | None"] = relationship("Unit", foreign_keys=[price_unit_id])
 
     __table_args__ = (
-        UniqueConstraint("entry_id", "account_id", "unit_id", "is_debit", name="uq_journal_line_entry_account_unit_side"),
+        _live_unique("uq_journal_line_entry_account_unit_side", "entry_id", "account_id", "unit_id", "is_debit"),
     )
 
     @property
@@ -330,12 +358,12 @@ class Classification(base, Archivable):
     # single referent: correcting one is an update rather than an append, and a
     # read needs no max-per-entry subquery.
     __table_args__ = (
-        UniqueConstraint("journal_entry_id", name="uq_classification_journal_entry"),
+        _live_unique("uq_classification_journal_entry", "journal_entry_id"),
         # COALESCE(matched_rule_id, rerun_rule_id) is "the rule responsible",
         # which is only well defined if at most one is set.
         CheckConstraint("matched_rule_id IS NULL OR rerun_rule_id IS NULL", name="ck_classification_one_rule"),
         # A transfer has at most one mirror, and a mirror always names it.
-        UniqueConstraint("mirror_of_entry_id", name="uq_classification_mirror_of"),
+        _live_unique("uq_classification_mirror_of", "mirror_of_entry_id"),
         CheckConstraint("(kind = 'mirror') = (mirror_of_entry_id IS NOT NULL)", name="ck_classification_mirror"),
         # A remittance always has its counterpart and unit, and nothing else carries them.
         CheckConstraint(
@@ -343,7 +371,7 @@ class Classification(base, Archivable):
             "AND (remittance_account_id IS NULL) = (remittance_unit_id IS NULL)",
             name="ck_classification_remittance",
         ),
-        UniqueConstraint("completion_entry_id", name="uq_classification_completion"),
+        _live_unique("uq_classification_completion", "completion_entry_id"),
         CheckConstraint("completion_entry_id IS NULL OR kind = 'remittance'", name="ck_classification_completion"),
     )
 
@@ -370,7 +398,7 @@ class SplitGroup(base, Archivable):
     name: Mapped[str] = mapped_column(String, nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("name", name="uq_split_group_name"),
+        _live_unique("uq_split_group_name", "name"),
     )
 
     def __repr__(self) -> str:
@@ -409,14 +437,14 @@ class Split(base, Archivable):
     group: Mapped["SplitGroup | None"] = relationship("SplitGroup")
 
     __table_args__ = (
-        UniqueConstraint("journal_entry_id", name="uq_split_journal_entry"),
+        _live_unique("uq_split_journal_entry", "journal_entry_id"),
     )
 
     def __repr__(self) -> str:
         return f"<Split(id={self.id}, entry_id={self.journal_entry_id}, adjusting_entry_id={self.adjusting_entry_id})>"
 
 
-class Price(base):
+class Price(base, SoftDeletable):
     """Fetched valuation for a unit on a date. Written by `fetch-prices` from
     plugin results, read only by reporting — never by transaction recording.
     One row per unit per day, whatever the source."""
@@ -438,7 +466,7 @@ class Price(base):
     unit: Mapped["Unit"] = relationship("Unit")
 
     __table_args__ = (
-        UniqueConstraint("unit_id", "price_date", name="uq_price_unit_date"),
+        _live_unique("uq_price_unit_date", "unit_id", "price_date"),
     )
 
     def __eq__(self, other) -> bool:
@@ -452,7 +480,7 @@ class Price(base):
         return f"<Price(unit_id={self.unit_id}, date={self.price_date}, price={self.price})>"
 
 
-class PriceBinding(base):
+class PriceBinding(base, SoftDeletable):
     """Where a security's price comes from: a plugin and the symbol it knows
     the unit by, and the currency its closes are quoted in. At most one per unit."""
 
@@ -466,10 +494,10 @@ class PriceBinding(base):
         String, nullable=False, default=BASE_CURRENCY, server_default=BASE_CURRENCY
     )
 
-    __table_args__ = (UniqueConstraint("unit_id", name="uq_price_binding_unit"),)
+    __table_args__ = (_live_unique("uq_price_binding_unit", "unit_id"),)
 
 
-class Setting(base):
+class Setting(base, SoftDeletable):
     __tablename__ = "settings"
 
     # An integer id, not the key, as primary key: the crud decorators record
@@ -478,12 +506,12 @@ class Setting(base):
     key: Mapped[str] = mapped_column(String, nullable=False)
     value: Mapped[str] = mapped_column(String, nullable=False)
 
-    __table_args__ = (UniqueConstraint("key", name="uq_setting_key"),)
+    __table_args__ = (_live_unique("uq_setting_key", "key"),)
 
 
-class SamplingRuleList(base):
+class SamplingRuleList(base, SoftDeletable):
     """The ledger's sampling rules, as the canonical text set-sampling-rules
-    takes. The row with the highest id applies to the whole history. Earlier
+    takes. The live row with the highest id applies to the whole history. Earlier
     rows are kept so the audit trail's creates still point at what was set;
     nothing reads them for sampling."""
 
@@ -497,7 +525,7 @@ class SamplingRuleList(base):
 START = date.min
 
 
-class StateEntry(base):
+class StateEntry(base, SoftDeletable):
     """The Bundesland from `effective_from` onward, until the next entry."""
 
     __tablename__ = "state_entries"
@@ -506,10 +534,10 @@ class StateEntry(base):
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
     state: Mapped[str] = mapped_column(String, nullable=False)
 
-    __table_args__ = (UniqueConstraint("effective_from", name="uq_state_entry_effective_from"),)
+    __table_args__ = (_live_unique("uq_state_entry_effective_from", "effective_from"),)
 
 
-class CapEntry(base):
+class CapEntry(base, SoftDeletable):
     """A spending cap on an expense account from `effective_from` onward, until
     the account's next entry. `amount` and `rule` both NULL: no cap from that
     date (end-cap)."""
@@ -525,7 +553,7 @@ class CapEntry(base):
     account: Mapped["Account"] = relationship("Account")
 
     __table_args__ = (
-        UniqueConstraint("account_id", "effective_from", name="uq_cap_entry_account_effective_from"),
+        _live_unique("uq_cap_entry_account_effective_from", "account_id", "effective_from"),
         # Readers branch on `amount is None` and parse `rule` otherwise, so half
         # an end entry must not be storable.
         CheckConstraint("(amount IS NULL) = (rule IS NULL)", name="ck_cap_entry_end_is_both_null"),

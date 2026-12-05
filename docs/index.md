@@ -20,6 +20,7 @@ explains how to use it.
 - [People and splitting](people-and-splitting.md)
 - [Prices](prices.md)
 - [Reports](reports.md)
+- [Undo and redo](undo.md)
 - [Budgeting](budgeting.md)
 - [Several devices](several-devices.md)
 - [Writing plugins](writing-plugins.md)

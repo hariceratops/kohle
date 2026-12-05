@@ -154,8 +154,10 @@ def test_the_state_write_is_audited(write_init_toml, run_init) -> None:
 
     ops = CliRunner().invoke(cli, ["list-operations"])
 
-    rows = [line.split() for line in ops.output.splitlines()[2:]]
-    assert rows == [["1", "state_entries", "1", "create"]]
+    # group, date, time, label, "not undoable", then the change.
+    (row,) = [line.split() for line in ops.output.splitlines()[2:]]
+    assert row[0] == "1"
+    assert row[3:] == ["init", "not", "undoable", "state_entries", "1", "created"]
 
 
 def _snapshot(db: Path) -> tuple[bytes, int]:

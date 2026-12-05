@@ -66,6 +66,7 @@ class SetSettings(UnitOfWork[list[Setting], SettingError]):
             return Result.err(validated.unwrap_err())
 
         def use_case(ctx: DbTransactionContext) -> Result[list[Setting], SettingError]:
+            ctx.label = "set-setting " + ", ".join(f"{key}={value}" for key, value in validated.unwrap().items())
             written: list[Setting] = []
             for key, value in validated.unwrap().items():
                 res = set_setting_service(ctx, key, value)

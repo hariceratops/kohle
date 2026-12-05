@@ -81,6 +81,58 @@ totals the `market value` column across both sections. The estimates line
 counts the holdings that are not euros and not zero, so `GLOBEX`, whose close is
 fifteen days old, is the one estimate above.
 
+### A wrong close
+
+A close that should not have been stored is removed by undoing the
+`fetch-prices` run that stored it (see [Undo and redo](undo.md)). Reports then
+read as if that run had never happened, for every date, and the right close can
+be fetched. The whole run is undone, with every close it stored. Here the first
+price file has a slip in `ACME`'s close:
+
+<!-- docs: file prices-slip.csv -->
+```csv
+identifier,date,close
+ACME,2026-06-16,1105.00
+```
+
+<!-- docs: uses prices-slip.csv -->
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Broker --type asset
+Added account Broker (asset) with id 3
+$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+Added unit ACME (security) with id 1
+$ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
+Recorded 10 ACME @ 100: credited Checking, debited Broker
+$ kohle-cli set-price-source ACME file ACME
+Price source for ACME: file ACME
+$ KOHLE_PRICE_FILE=prices-slip.csv kohle-cli fetch-prices
+unit    source     outcome    date          close  detail
+------  ---------  ---------  ----------  -------  -------------
+ACME    file:ACME  priced     2026-06-16     1105  previous none
+$ kohle-cli balance Broker
+unit      quantity    price  price date      market value  status      average cost
+------  ----------  -------  ------------  --------------  --------  --------------
+ACME         10.00  1105.00  2026-06-16          11050.00  fresh             100.00
+
+Market value: 11050.00
+0 of 1 holdings estimated
+$ kohle-cli undo
+Undid group 7: fetch-prices (1 closes)
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+unit    source     outcome    date          close  detail
+------  ---------  ---------  ----------  -------  -------------
+ACME    file:ACME  priced     2026-06-16    110.5  previous none
+$ kohle-cli balance Broker
+unit      quantity    price  price date      market value  status      average cost
+------  ----------  -------  ------------  --------------  --------  --------------
+ACME         10.00   110.50  2026-06-16           1105.00  fresh             100.00
+
+Market value: 1105.00
+0 of 1 holdings estimated
+```
+
 ### Holdings quoted in another currency
 
 A stock can be quoted in a currency other than euros, for example a share
@@ -554,22 +606,44 @@ date          at cost    at market  estimated    role
 2026-06-17       0.00         0.00  0 of 0       -
 $ kohle-cli move-state --from 2026-06-01 XX
 Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
+$ kohle-cli move-state --from 2026-06-01 HB
+Set state from 2026-06-01 to HB
 $ kohle-cli list-operations
-  group  entity_type            entity_id  action
--------  -------------------  -----------  --------
-      3  state_entries                  2  create
-      2  sampling_rule_lists            2  create
-      1  state_entries                  1  create
+  group  time              label                                 undo          change
+-------  ----------------  ------------------------------------  ------------  ------------------------------
+      4  2026-06-17 09:00  move-state 2026-06-01 HB                            state_entries 2: state NI → HB
+      3  2026-06-17 09:00  move-state 2026-06-01 NI                            state_entries 2 created
+      2  2026-06-17 09:00  set-sampling-rules salary: workday 4                sampling_rule_lists 2 created
+      1  2026-06-17 09:00  init                                  not undoable  state_entries 1 created
 ```
 
 `--from` is required and takes a date or `start`, the entry that applies from
 the start of the ledger. The date may be in the future. Repeating a date
-replaces that entry, which is how you correct a mistake, and a later entry wins
-from its own date onward. `list-states` shows the history oldest first, with
+replaces that entry, which is how you correct a wrong state, and a later entry
+wins from its own date onward. `list-states` shows the history oldest first, with
 `start` for the first entry. An invalid code writes nothing and lists the valid
-ones. Each successful change is one operation in `list-operations`. A ledger
+ones. Each successful change is one group in `list-operations`, labelled with
+the command; replacing an entry shows the state before and after, and `init`'s
+group is marked `not undoable`. A ledger
 with no `start` entry makes `net-worth-history` exit with an error that points
 to `move-state --from start <code>`.
+
+A move entered with the wrong date is removed with `undo` (see
+[Undo and redo](undo.md)) and entered again. Here the move was in June, not May:
+
+```console
+$ kohle-cli move-state --from 2026-05-01 NI
+Set state from 2026-05-01 to NI
+$ kohle-cli undo
+Undid group 2: move-state 2026-05-01 NI
+$ kohle-cli move-state --from 2026-06-01 NI
+Set state from 2026-06-01 to NI
+$ kohle-cli list-states
+from        state
+----------  -------
+start       BW
+2026-06-01  NI
+```
 
 Holidays come from the pinned `holidays` package, so a deliberate upgrade of it
 can move a date.

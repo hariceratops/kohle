@@ -1,10 +1,11 @@
 """Layer 3 — no regression without a currency unit (issues 107, 124). Design §14."""
 
+from tests.oracle_blocks import without_list_operations
 from tests.pre_feature_baseline import BASELINE, run_script
 
 
 def test_every_command_matches_the_107_baseline(session_factory) -> None:
-    assert run_script(session_factory) == BASELINE.read_text()
+    assert without_list_operations(run_script(session_factory)) == without_list_operations(BASELINE.read_text())
 
 
 def test_eur_only_tables_are_byte_identical(session_factory) -> None:

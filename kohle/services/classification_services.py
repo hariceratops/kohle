@@ -211,7 +211,8 @@ def rerun_candidates_service(
                 Classification.matched_rule_id.is_(None),
                 Classification.rerun_rule_id.is_(None),
                 Classification.corrected.is_(False),
-                ~exists().where(Split.journal_entry_id == Classification.journal_entry_id),
+                # The live-row criteria do not reach a bare exists().
+                ~exists().where(Split.journal_entry_id == Classification.journal_entry_id, Split.deleted_at.is_(None)),
             )
         )
         if statement_account_id is not None:
@@ -221,6 +222,7 @@ def rerun_candidates_service(
                         JournalLine.entry_id == Classification.journal_entry_id,
                         JournalLine.account_id == statement_account_id,
                         JournalLine.account_id != Classification.proposed_account_id,
+                        JournalLine.deleted_at.is_(None),
                     )
                 )
             )

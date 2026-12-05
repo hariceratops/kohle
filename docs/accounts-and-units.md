@@ -32,6 +32,31 @@ Error: Account Cash already exists
 The IBAN is optional and kohle only stores it: it is a label for your own
 reference, not something an import is matched against.
 
+### Fixing a mistyped account
+
+A misspelt name is not repaired in place. `undo` takes the account away again,
+and it can then be added under the right name, or the same one:
+
+```console
+$ kohle-cli add-account Chekcing --type asset
+Added account Chekcing (asset) with id 2
+$ kohle-cli undo
+Undid group 2: add-account Chekcing
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 3
+$ kohle-cli list-accounts
+account    type    iban
+---------  ------  ------
+Checking   asset   -
+People     asset   -
+```
+
+Only live accounts count for the name, so the mistyped one does not stand in
+the way. Once something has been recorded to an account, it cannot be undone
+until those entries are: the message names the group
+([Undo and redo](undo.md) explains it). The same works for `add-unit` and
+`add-group`.
+
 ### Account trees
 
 `--parent` puts an account under another one, so that related accounts can be

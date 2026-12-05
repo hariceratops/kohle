@@ -10,10 +10,10 @@ from kohle.domain.domain_errors import (
     ParentAccountNotFound,
     ParentHasPostings,
 )
-from kohle.domain.models import Account, AccountType, Operation
+from kohle.domain.models import Account, AccountType
 from kohle.use_cases.accounts import AddAccount, ListAccount, ListChildAccounts
 from kohle.use_cases.journal import RecordSimpleEntry
-from kohle.use_cases.operations import ListOperations
+from kohle.use_cases.operations import Change, ListOperations
 
 
 def test_add_account_success(session: Session) -> None:
@@ -26,9 +26,9 @@ def test_add_account_success(session: Session) -> None:
 
     operations = ListOperations(session).execute()
     assert operations.is_ok
-    assert operations.unwrap() == [
-        Operation(group_id=1, entity_type="accounts", entity_id=1, action="create")
-    ]
+    (group,) = operations.unwrap()
+    assert (group.group_id, group.label, group.undoable) == (1, "add-account Alice", True)
+    assert group.changes == [Change("accounts", 1, "create", None, None, None)]
 
 
 def test_add_expense_account_without_iban(session: Session) -> None:

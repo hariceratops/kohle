@@ -537,6 +537,61 @@ entry that moves a different quantity out than in fails that report with
 `UnbalancedOwnMove`, so record a sale or purchase as its own entry. See
 [Reports](reports.md).
 
+## Undoing a mistaken entry
+
+An entry recorded with the wrong amount or the wrong account is taken back with
+`undo`, which reverts the whole command: both lines of a `record`, or every line
+of a `record-split`. Reports then read as if it had never been recorded, and the
+entry is no longer listed. Here 500 euros were recorded instead of 50:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Groceries --type asset
+Added account Groceries (asset) with id 3
+$ kohle-cli record 2026-03-05 "Corner shop" 500 --from Checking --to Groceries
+Recorded 500 EUR: credited Checking, debited Groceries
+$ kohle-cli undo
+Undid group 4: record 2026-03-05 Corner shop 500
+$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli record 2026-03-05 "Corner shop" 50 --from Checking --to Groceries
+Recorded 50 EUR: credited Checking, debited Groceries
+$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+  entry_id  date        description    counterparty    side      quantity  unit      value
+----------  ----------  -------------  --------------  ------  ----------  ------  -------
+         2  2026-03-05  Corner shop    -               dr           50.00  EUR       50.00
+```
+
+`redo` brings an undone entry back. [Undo and redo](undo.md) covers what undo
+refuses and why.
+
+An entry that buys units cannot be undone while a later entry sells them,
+because the sale would then dispose of units the account never held. The
+refusal names the sale's group; undo that first, then the purchase:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Broker --type asset
+Added account Broker (asset) with id 3
+$ kohle-cli add-account Salary --type income
+Added account Salary (income) with id 4
+$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+Added unit ACME (security) with id 1
+$ kohle-cli record 2026-03-01 "Opening" 2000 --from Salary --to Checking
+Recorded 2000 EUR: credited Salary, debited Checking
+$ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
+Recorded 10 ACME @ 100: credited Checking, debited Broker
+$ kohle-cli record 2026-03-07 "Sell ACME" 10 --from Broker --to Checking --from-unit ACME --from-price 110
+Recorded 10 ACME @ 110: credited Broker, debited Checking
+$ kohle-cli undo 7
+Error: Cannot undo group 7 (record 2026-03-06 Buy ACME 10): without it, group 8 (record 2026-03-07 Sell ACME 10) would fail: ACME in 'Broker' on 2026-03-07: disposes of 10 more than the account holds; is an earlier purchase missing? Undo 8 first.
+$ kohle-cli undo 8
+Undid group 8: record 2026-03-07 Sell ACME 10
+$ kohle-cli undo 7
+Undid group 7: record 2026-03-06 Buy ACME 10
+```
+
 ## Reading the ledger
 
 Three commands read what has been recorded. `balance` shows what an account
@@ -611,9 +666,23 @@ $ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
 `entry_id` is the handle other commands use for that entry.
 
 `list-operations` is the audit trail: one group for each successful change to
-the ledger, newest first, naming what was created or changed. The first group
-is `init` recording the start Bundesland, and the first entry also creates the
-EUR unit. Reading a ledger writes nothing here:
+the ledger, newest first. Each group shows:
+
+- `group`, its number;
+- `time`, when it was written, in your local time;
+- `label`, the command and its main arguments;
+- `undo`, which says `not undoable` for a group that can never be undone, and
+  `undone by N` for one that group N reverted (see
+  [Undo and redo](undo.md));
+- `change`, one line for each row the command created or deleted, named by its
+  table and id, and one line for each column it updated, with the value before
+  and after. `-` stands for no value.
+
+The first group is `init` recording the start Bundesland, which is not
+undoable. The first entry also creates the EUR unit, so its group holds two
+changes. Groups recorded before kohle kept labels have an empty `label` and are
+`not undoable` too, and their updates show only `updated`, with no values.
+Reading a ledger writes nothing here:
 
 ```console
 $ kohle-cli add-account Checking --type asset
@@ -623,14 +692,36 @@ Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
 $ kohle-cli list-operations
-  group  entity_type        entity_id  action
--------  ---------------  -----------  --------
-      4  units                      1  create
-      4  journal_entries            1  create
-      3  accounts                   3  create
-      2  accounts                   2  create
-      1  state_entries              1  create
+  group  time              label                             undo          change
+-------  ----------------  --------------------------------  ------------  -------------------------
+      4  2026-06-17 09:00  record 2026-03-05 Corner shop 80                units 1 created
+                                                                           journal_entries 1 created
+      3  2026-06-17 09:00  add-account Groceries                           accounts 3 created
+      2  2026-06-17 09:00  add-account Checking                            accounts 2 created
+      1  2026-06-17 09:00  init                              not undoable  state_entries 1 created
 ```
+
+An update shows what it replaced. Setting a cap for a date that already has one
+changes that entry:
+
+```console
+$ kohle-cli add-account Groceries --type expense
+Added account Groceries (expense) with id 2
+$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+Set cap on Groceries from 2026-01-01: 200.00, day 1
+$ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
+Set cap on Groceries from 2026-01-01: 250.00, day 1
+$ kohle-cli list-operations
+  group  time              label                                  undo          change
+-------  ----------------  -------------------------------------  ------------  -------------------------------
+      4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
+      3  2026-06-17 09:00  set-cap Groceries 200 from 2026-01-01                cap_entries 1 created
+      2  2026-06-17 09:00  add-account Groceries                                accounts 2 created
+      1  2026-06-17 09:00  init                                   not undoable  state_entries 1 created
+```
+
+A column the command left as it was, here the rule, has no line, and a command
+that changes nothing adds no group.
 
 A command that fails exits non-zero and writes its message to stderr, so a
 script can test for failure with `kohle-cli ... || handle-failure`, and a

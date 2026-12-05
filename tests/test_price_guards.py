@@ -9,12 +9,13 @@ import subprocess
 import sys
 import textwrap
 from collections.abc import Callable, Iterator, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib.metadata import EntryPoint, EntryPoints, entry_points
 from pathlib import Path
 
 import pytest
+import time_machine
 from click.testing import CliRunner
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
@@ -184,11 +185,14 @@ _SCRIPT: list[list[str]] = [
 
 def _run_script() -> list[tuple[int, str]]:
     outputs = []
-    for factory in _fresh_factory():
-        runner = CliRunner()
-        for args in _SCRIPT:
-            result = runner.invoke(cli, args, obj=factory)
-            outputs.append((result.exit_code, result.output))
+    # The script runs twice and compares outputs, and list-operations prints the
+    # time: both runs need the same clock.
+    with time_machine.travel(datetime(2026, 6, 17, 9, tzinfo=UTC), tick=False):
+        for factory in _fresh_factory():
+            runner = CliRunner()
+            for args in _SCRIPT:
+                result = runner.invoke(cli, args, obj=factory)
+                outputs.append((result.exit_code, result.output))
     return outputs
 
 

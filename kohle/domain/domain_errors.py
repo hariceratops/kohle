@@ -1,7 +1,11 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
+
+from kohle.domain.row_ref import RowRef
 
 
 class AccountError(Exception):
@@ -579,8 +583,11 @@ ApplyRulesError = RuleError | AccountError | UnitError
 ClassifyRulesError = AccountError | JournalError | ClassificationError | RuleError
 
 class LotShortfall(Exception):
-    def __init__(self, unit_identifier: str, account_name: str, entry_date: date, shortfall: Decimal) -> None:
+    def __init__(
+        self, entry_id: int, unit_identifier: str, account_name: str, entry_date: date, shortfall: Decimal
+    ) -> None:
         super().__init__()
+        self.entry_id = entry_id
         self.unit_identifier = unit_identifier
         self.account_name = account_name
         self.entry_date = entry_date
@@ -1039,3 +1046,114 @@ class NoCapInForce(CapError):
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
 BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | StateError | LotError
+
+
+class OperationError(Exception):
+    """A failure while reading or reverting the audit trail."""
+
+
+class GroupNotFound(OperationError):
+    def __init__(self, group_id: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+
+    def __str__(self) -> str:
+        return f"No group {self.group_id}"
+
+
+class NothingToUndo(OperationError):
+    def __str__(self) -> str:
+        return "Nothing to undo"
+
+
+class NothingToRedo(OperationError):
+    def __str__(self) -> str:
+        return "Nothing to redo"
+
+
+class GroupNotUndoable(OperationError):
+    def __init__(self, group_id: int, label: str | None) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.label = label
+
+    def __str__(self) -> str:
+        # Only a group recorded before undo existed has no label.
+        if self.label is None:
+            return f"Group {self.group_id} was recorded before undo existed and cannot be undone"
+        return f"Group {self.group_id} ({self.label}) cannot be undone"
+
+
+class GroupAlreadyUndone(OperationError):
+    def __init__(self, group_id: int, undone_by: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+        self.undone_by = undone_by
+
+    def __str__(self) -> str:
+        return f"Group {self.group_id} is already undone by group {self.undone_by}; redo, or undo {self.undone_by}"
+
+
+class BlockReason(Enum):
+    later_change = "later_change"
+    referenced = "referenced"
+    uses_undone = "uses_undone"
+    same_key = "same_key"
+    lots = "lots"
+
+
+@dataclass(frozen=True, slots=True)
+class Blocker:
+    group_id: int | None
+    label: str | None
+    row: RowRef | None = None  # set only when no group recorded the row
+
+
+class UndoBlocked(OperationError):
+    """An undo or redo refused because of other groups, newest first.
+    `group_id` and `label` name the write whose effect was to go or come back."""
+
+    def __init__(
+        self,
+        group_id: int,
+        label: str,
+        redo: bool,
+        reason: BlockReason,
+        blockers: tuple[Blocker, ...],
+        detail: str | None = None,
+    ) -> None:
+        super().__init__()
+        self.detail = detail
+        self.group_id = group_id
+        self.label = label
+        self.redo = redo
+        self.reason = reason
+        self.blockers = blockers
+
+    def __str__(self) -> str:
+        verb = "redo" if self.redo else "undo"
+        groups = [b for b in self.blockers if b.group_id is not None]
+        noun = "group" if len(groups) == 1 else "groups"
+        named = f"{noun} {', '.join(f'{b.group_id} ({b.label})' for b in groups)}"
+        advice = f" Undo {', then '.join(str(b.group_id) for b in groups)} first." if groups else ""
+        rows = [f"{b.row.table} {b.row.row_id}" for b in self.blockers if b.row is not None]
+        if self.reason is BlockReason.later_change:
+            problem = f"{named} changed the same rows later"
+        elif self.reason is BlockReason.referenced:
+            users = " and ".join(([named] if groups else []) + rows)
+            problem = f"what it created is still used by {users}"
+        elif self.reason is BlockReason.uses_undone:
+            problem = f"it would use what {named} undid"
+        elif self.reason is BlockReason.lots:
+            with_it = "with it" if self.redo else "without it"
+            users = " and ".join(([named] if groups else []) + rows)
+            who = f", {users} would fail" if users else ", the replay of the lots would fail"
+            problem = f"{with_it}{who}: {self.detail}"
+        else:
+            holders = [f"{'a row' if len(groups) == 1 else 'rows'} from {named}"] if groups else []
+            holder = "holds the same unique key" if len(self.blockers) == 1 else "hold the same unique keys"
+            problem = f"{' and '.join(holders + rows)} {holder}"
+        stop = "" if problem.endswith("?") else "."
+        return f"Cannot {verb} group {self.group_id} ({self.label}): {problem}{stop}{advice}"
+
+

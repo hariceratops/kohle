@@ -266,9 +266,11 @@ def test_one_operation_group_holds_every_write(ledger: _Ledger) -> None:
     assert ledger.count(OperationGroup) == groups + 1
     with ledger.sf() as session:
         ops = session.query(Operation).filter(Operation.group_id > groups).all()
-    assert sorted((op.entity_type, op.action) for op in ops) == [
-        ("classifications", "update"), ("classifications", "update"),
-        ("journal_entries", "create"), ("journal_entries", "create"),
+    # One update per changed column of each of the two moved classifications.
+    assert sorted((op.entity_type, op.action, op.field or "") for op in ops) == [
+        ("classifications", "update", "final_account_id"), ("classifications", "update", "final_account_id"),
+        ("classifications", "update", "rerun_rule_id"), ("classifications", "update", "rerun_rule_id"),
+        ("journal_entries", "create", ""), ("journal_entries", "create", ""),
     ]
 
 

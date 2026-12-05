@@ -94,6 +94,11 @@ def _optional_str(value: str | None) -> str | None:
     return value.strip() or None
 
 
+def _one_line(text: str) -> str:
+    """A group label is one line, and a description may not be."""
+    return " ".join(text.split())
+
+
 class RecordJournalEntry(UnitOfWork[JournalEntry, JournalError]):
     def execute(
         self,
@@ -103,7 +108,9 @@ class RecordJournalEntry(UnitOfWork[JournalEntry, JournalError]):
         lines: Iterable[LineSpec],
     ) -> Result[JournalEntry, JournalError]:
         def use_case(ctx: DbTransactionContext) -> Result[JournalEntry, JournalError]:
-            return post_entry(ctx, entry_date, reference, description, list(lines))
+            posted = list(lines)
+            ctx.label = f"record {entry_date.isoformat()} {_one_line(description)} ({len(posted)} lines)"
+            return post_entry(ctx, entry_date, reference, description, posted)
 
         return self._run(use_case)
 
@@ -235,6 +242,7 @@ class RecordSimpleEntry(UnitOfWork[JournalEntry, RecordEntryError]):
                     paid_in_currency=currency is not None,
                 )
 
+            ctx.label = f"record {entry_date.isoformat()} {_one_line(description)} {quantity.normalize():f}"
             entry_res = post_entry(ctx, entry_date, uuid4().hex, description, lines)
             if entry_res.is_err:
                 return Result.err(entry_res.unwrap_err())
@@ -321,6 +329,7 @@ class RecordSplitEntry(UnitOfWork[JournalEntry, RecordEntryError]):
                     )
                 )
 
+            ctx.label = f"record-split {entry_date.isoformat()} {_one_line(description)} ({len(specs)} lines)"
             entry_res = post_entry(ctx, entry_date, uuid4().hex, description, specs)
             if entry_res.is_err:
                 return Result.err(entry_res.unwrap_err())
@@ -573,6 +582,8 @@ class ImportStatement(UnitOfWork[int, ImportStatementError]):
                         assert_never(row)
                 imported += 1
 
+            into = cash_account_name if instrument_account_name is None else f"{cash_account_name}, {instrument_account_name}"
+            ctx.label = f"import-statement {into} ({imported} entries)"
             return Result.ok(imported)
 
         return self._run(use_case)

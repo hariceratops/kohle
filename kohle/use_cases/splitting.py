@@ -74,6 +74,7 @@ class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
             text = name.strip()
             if not text:
                 return Result.err(EmptySplitGroupName())
+            ctx.label = f"add-group {text}"
             return add_split_group_service(ctx, text)
 
         return self._run(use_case)
@@ -149,6 +150,7 @@ class SplitImportedEntry(UnitOfWork[JournalEntry, SplitImportedEntryError]):
 
             if own_share + total_shares != original_line.quantity:
                 return Result.err(SplitDoesNotSumToLine(original_line.quantity, own_share + total_shares))
+            ctx.label = f"split-line {entry_id} ({len(share_lines)} shares)"
 
             lines = [
                 LineSpec(
@@ -252,6 +254,7 @@ class UnsplitEntry(UnitOfWork[JournalEntry, UnsplitEntryError]):
             # reference gets (design §5.1).
             if split.adjusting_entry_id is None:
                 return Result.err(NoSplitForEntry(entry_id))
+            ctx.label = f"unsplit-line {entry_id}"
 
             mirror_res = _post_unsplit_entry(ctx, split.entry, split.adjusting_entry)
             if mirror_res.is_err:

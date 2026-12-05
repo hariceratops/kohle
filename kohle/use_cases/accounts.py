@@ -51,6 +51,7 @@ class AddAccount(UnitOfWork[Account, AccountError]):
                 if has_postings.unwrap():
                     return Result.err(ParentHasPostings(parent_name))
 
+            ctx.label = f"add-account {name}"
             return add_account_service(ctx, name, account_type, iban or None, parent_id)
 
         return self._run(use_case)
