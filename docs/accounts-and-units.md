@@ -13,6 +13,11 @@ the whole ledger, even between different parents, because commands refer to an
 account by its name alone. An IBAN is unique too, and spaces and letter case do
 not make two IBANs different.
 
+You can change an account's [name](#fixing-a-mistyped-account),
+[IBAN](#changing-an-iban) and [parent](#moving-an-account) later. Its type is
+fixed: while nothing uses the account, [`undo`](undo.md) the addition and add it
+again.
+
 A fresh ledger is not empty. It already has one account, `People`, which is the
 root for the people you share costs with. Leave it alone for now;
 [People and splitting](people-and-splitting.md) explains it.

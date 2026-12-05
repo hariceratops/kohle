@@ -737,10 +737,9 @@ $ kohle-cli list-unclassified
 No unclassified lines
 ```
 
-The ledger is append-only, so the original entry is never edited, voided or
-deleted. Instead a reversing pair is posted, dated the same day as the original:
-the wrong account is credited and the right one debited, for the original
-amount. The classification record moves with it. The final account becomes the
+The original entry is not edited, voided or deleted. Instead a reversing pair
+is posted, dated the same day as the original: the wrong account is credited and
+the right one debited, for the original amount. The classification record moves with it. The final account becomes the
 new one and the line is marked corrected, while the proposed account and the
 rule that matched stay as they were, because they record what the engine got
 wrong. Reclassifying a corrected line again reverses out of its current account,

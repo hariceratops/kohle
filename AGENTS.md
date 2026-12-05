@@ -76,6 +76,15 @@ and session-free, so the import loop opens no second transaction. A
 `classify-rules` move is recorded in `classifications.rerun_rule_id`, never as
 a correction.
 
+Fields are edited in place by one use case per field, keyed by id
+(`execute(id, value)`, returning `Edited`): an account's name, IBAN and
+parent, a unit's display name, a split group's name, and the description of an
+entry that was not imported. Each call is one labelled group, and an edit to
+the current value writes nothing. The tree and IBAN rules (leaf postings, leaf
+rule targets, childless buckets, no cycles, IBANs unique once normalised) are
+defined once in `kohle/use_cases/accounts.py` and checked by the commands that
+place accounts and by every undo and redo.
+
 ## Documentation
 
 `docs/` is the user-facing description of behaviour; the README is only a

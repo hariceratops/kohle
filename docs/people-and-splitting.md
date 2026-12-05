@@ -149,9 +149,8 @@ $ kohle-cli unsplit-line 4
 Error: Journal entry id 4 has no current split
 ```
 
-The ledger is append-only, so neither command edits anything. `unsplit-line`
-posts a mirror of the split's current adjusting entry with every side flipped,
-which brings the expense and the person's balance back to what they were before
+Neither command edits what is already posted. `unsplit-line` posts a mirror of
+the split's current adjusting entry with every side flipped, which brings the expense and the person's balance back to what they were before
 the split. The original import, the first split and the correction all stay
 readable in `entries-in-period` and in the audit trail that `list-operations`
 prints.
