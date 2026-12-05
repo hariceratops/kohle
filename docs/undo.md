@@ -11,6 +11,8 @@ did nothing but replace values:
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`, `set-setting`,
   `set-price-source` and `fetch-prices`;
 - `add-account`, `add-unit` and `add-group`;
+- `set-account-iban` (see
+  [Accounts and units](accounts-and-units.md#changing-an-iban));
 - `rename-account` and `rename-unit` (see
   [Accounts and units](accounts-and-units.md#fixing-a-mistyped-account) and
   [Renaming a unit](accounts-and-units.md#renaming-a-unit));

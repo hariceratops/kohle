@@ -31,6 +31,7 @@ _TRAIL = {"operation_groups", "operations"}
 # itself is frozen (tests/undo_baseline.py).
 _EDIT_SCRIPT: list[list[str]] = [
     ["rename-account", "Nest", "Nest egg"],
+    ["set-account-iban", "Nest egg", "DE02120300000000202051"],
     ["rename-unit", "X1", "Renamed thing"],
     ["rename-group", "Trip", "Lisbon 2026"],
 ]

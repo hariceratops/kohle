@@ -7,6 +7,7 @@ from kohle.domain.domain_errors import (
     AccountNotFoundError,
     DuplicateIBAN,
     EmptyAccountName,
+    EmptyIBAN,
     KohleAccountFixed,
     ParentAccountNotFound,
     ParentHasPostings,
@@ -31,6 +32,7 @@ from kohle.services.account_services import (
     list_child_accounts_service,
     posted_entry_ids_service,
     rename_account_service,
+    set_account_iban_service,
 )
 from kohle.services.journal_services import entry_account_ids_service
 from kohle.services.rule_services import list_rules_service
@@ -72,6 +74,14 @@ class AddAccount(UnitOfWork[Account, AccountError]):
                 if has_postings.unwrap():
                     return Result.err(ParentHasPostings(parent_name))
 
+            if iban:
+                accounts_res = list_accounts_service(ctx)
+                if accounts_res.is_err:
+                    return Result.err(accounts_res.unwrap_err())
+                clash = iban_break(iban, None, accounts_res.unwrap())
+                if clash is not None:
+                    return Result.err(clash.error)
+
             ctx.label = f"add-account {name}"
             return add_account_service(ctx, name, account_type, iban or None, parent_id)
 
@@ -105,6 +115,36 @@ class RenameAccount(UnitOfWork[Edited[str], AccountError]):
 
             ctx.label = f"rename-account {old} → {new}"
             return rename_account_service(ctx, account_id, new).map(lambda _: Edited(old, new))
+
+        return self._run(use_case)
+
+
+class SetAccountIban(UnitOfWork[Edited[str | None], AccountError]):
+    def execute(self, account_id: int, iban: str | None) -> Result[Edited[str | None], AccountError]:
+        """`None` clears the IBAN; an empty string is refused, not read as `None`."""
+
+        def use_case(ctx: DbTransactionContext) -> Result[Edited[str | None], AccountError]:
+            found = account_by_id_service(ctx, account_id)
+            if found.is_err:
+                return Result.err(found.unwrap_err())
+            account = found.unwrap()
+            old = account.iban
+            if iban == old:
+                return Result.ok(Edited(old, old))
+            if iban is not None:
+                if not normalise_iban(iban):
+                    return Result.err(EmptyIBAN())
+                accounts_res = list_accounts_service(ctx)
+                if accounts_res.is_err:
+                    return Result.err(accounts_res.unwrap_err())
+                clash = iban_break(iban, account_id, accounts_res.unwrap())
+                if clash is not None:
+                    return Result.err(clash.error)
+
+            before = "-" if old is None else old
+            after = "-" if iban is None else iban
+            ctx.label = f"set-account-iban {account.name}: {before} → {after}"
+            return set_account_iban_service(ctx, account_id, iban).map(lambda _: Edited(old, iban))
 
         return self._run(use_case)
 
@@ -251,12 +291,12 @@ def revert_tree_break(
     ctx: DbTransactionContext, restored: Collection[RowRef], updated: Mapping[RowRef, Collection[str]]
 ) -> Result[TreeBreak | None, AccountError]:
     """The first rule a revert leaves broken, looking only at the rows it
-    brought back and what those touch, so that a break elsewhere in the ledger
-    blocks nothing. Asked after the revert has written.
-
-    `updated` is not read: no group can yet set a column these rules depend on.
+    brought back or re-pointed and what those touch, so that a break elsewhere
+    in the ledger blocks nothing. Asked after the revert has written.
     """
-    account_ids = sorted(row.row_id for row in restored if row.table == "accounts")
+    restored_ids = {row.row_id for row in restored if row.table == "accounts"}
+    iban_ids = {row.row_id for row, columns in updated.items() if row.table == "accounts" and "iban" in columns}
+    account_ids = sorted(restored_ids | iban_ids)
     entry_ids = sorted(row.row_id for row in restored if row.table == "journal_entries")
     rule_ids = {row.row_id for row in restored if row.table == "rules"}
     if not (account_ids or entry_ids or rule_ids):
@@ -275,7 +315,7 @@ def revert_tree_break(
 
     for account_id in account_ids:
         account = by_id[account_id]
-        if account.parent_id is not None:
+        if account_id in restored_ids and account.parent_id is not None:
             parent = by_id[account.parent_id]
             looped = cycle_break(account, parent, parents)
             if looped is not None:

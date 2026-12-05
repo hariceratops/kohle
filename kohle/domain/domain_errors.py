@@ -65,6 +65,11 @@ class DuplicateAccountName(AccountError):
         return f"Account {self.account_name} already exists"
 
 
+class EmptyIBAN(AccountError):
+    def __str__(self) -> str:
+        return "IBAN cannot be empty"
+
+
 class DuplicateIBAN(AccountError):
     """`held_as` and `holder` name the clash where the other account spells the
     IBAN differently."""

@@ -10,7 +10,8 @@ An account has a name, a type and, optionally, an IBAN. The type is one of
 `asset`, `liability`, `income` or `expense`; leave `--type` out and you get
 `expense`, so give it explicitly for money you hold. Names are unique across
 the whole ledger, even between different parents, because commands refer to an
-account by its name alone. An IBAN is unique too.
+account by its name alone. An IBAN is unique too, and spaces and letter case do
+not make two IBANs different.
 
 A fresh ledger is not empty. It already has one account, `People`, which is the
 root for the people you share costs with. Leave it alone for now;
@@ -29,8 +30,48 @@ $ kohle-cli add-account Cash --type asset
 Error: Account Cash already exists
 ```
 
-The IBAN is optional and kohle only stores it: it is a label for your own
-reference, not something an import is matched against.
+The IBAN is optional and is stored as you type it. Kohle does not check its
+format. It does use it: when it pairs the two sides of a
+[transfer between your own accounts](import-and-classification.md#transfers-between-your-own-accounts)
+and both have an IBAN, the arriving row must name the account the money came
+from.
+
+### Changing an IBAN
+
+`set-account-iban ACCOUNT IBAN` sets or replaces an account's IBAN, and
+`--clear` removes it:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Savings --type asset --iban DE02120300000000202051
+Added account Savings (asset) with id 3
+$ kohle-cli set-account-iban Checking "DE89 3704 0044 0532 0130 00"
+Set the IBAN of Checking to DE89 3704 0044 0532 0130 00
+$ kohle-cli set-account-iban Savings de89370400440532013000
+Error: IBAN de89370400440532013000 already exists as DE89 3704 0044 0532 0130 00 on Checking
+$ kohle-cli set-account-iban Checking "DE89 3704 0044 0532 0130 00"
+Checking already has that IBAN; nothing changed
+$ kohle-cli set-account-iban Savings --clear
+Cleared the IBAN of Savings
+$ kohle-cli list-accounts
+account    type    iban
+---------  ------  ---------------------------
+Checking   asset   DE89 3704 0044 0532 0130 00
+People     asset   -
+Savings    asset   -
+$ kohle-cli undo
+Undid group 5: set-account-iban Savings: DE02120300000000202051 → -
+$ kohle-cli set-account-iban Savings ""
+Error: IBAN cannot be empty
+```
+
+An empty IBAN is refused and does not clear; use `--clear`. `add-account` refuses
+an IBAN that another account holds in the same way. Setting the IBAN an account
+already has changes nothing; otherwise a change is one group, which
+[`undo` and `redo`](undo.md) take back and put back. Transfers already paired and
+lines already classified stay as they are; later imports, `classify-rules` and
+`reclassify` use the new IBAN.
 
 ### Fixing a mistyped account
 

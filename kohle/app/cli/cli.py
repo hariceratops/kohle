@@ -45,6 +45,7 @@ from kohle.use_cases.accounts import (
     ListAccount,
     ListChildAccounts,
     RenameAccount,
+    SetAccountIban,
 )
 from kohle.use_cases.budgeting import EndCap, ListCaps, QueryBudget, SetCap
 from kohle.use_cases.bundesland import ListStates, MoveState
@@ -568,6 +569,29 @@ def rename_account_cmd(make_session, old: str, new: str):
         click.echo(f"Account {edited.after} already has that name; nothing changed")
         return
     click.echo(f"Renamed account {edited.before} to {edited.after}")
+
+
+@cli.command(writes=True)
+@click.argument("account")
+@click.argument("iban", required=False)
+@click.option("--clear", is_flag=True, help="Remove the IBAN")
+@click.pass_obj
+def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
+    """Set or clear an account's IBAN."""
+    if clear == (iban is not None):
+        raise click.BadParameter("give exactly one of IBAN and --clear")
+    account_id = _looked_up(FindAccountId(make_session()).execute(account))
+    res = SetAccountIban(make_session()).execute(account_id, iban)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        held = "has no IBAN" if edited.after is None else "already has that IBAN"
+        click.echo(f"{account} {held}; nothing changed")
+    elif edited.after is None:
+        click.echo(f"Cleared the IBAN of {account}")
+    else:
+        click.echo(f"Set the IBAN of {account} to {edited.after}")
 
 
 @cli.command(writes=False)

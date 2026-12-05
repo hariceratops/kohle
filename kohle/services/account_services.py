@@ -78,6 +78,27 @@ def rename_account_service(ctx: DbTransactionContext, account_id: int, name: str
     )
 
 
+@crud_update
+def set_account_iban_service(
+    ctx: DbTransactionContext, account_id: int, iban: str | None
+) -> Result[Account, AccountError]:
+    def op(session: Session) -> Account | None:
+        account = session.get(Account, account_id)
+        if account is not None:
+            account.iban = iban
+        return account
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: AccountError(str(err)))
+        .and_then(lambda account:
+            Result.ok(account)
+            if account is not None
+            else Result.err(AccountIdNotFound(account_id))
+        )
+    )
+
+
 @crud_retrieve
 def get_account_by_name_service(ctx: DbTransactionContext, name: str) -> Result[Account, AccountError]:
     def op(session: Session) -> Account | None:
