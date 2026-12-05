@@ -1,19 +1,18 @@
 from __future__ import annotations
 
-import enum
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
 from typing import Any, Generic, TypeVar
 
 from sqlalchemy.inspection import inspect
 
 from kohle.core.result import Result
+from kohle.infrastructure.value_codec import decode_value, encode_value
 
 T = TypeVar("T")
 
 
-class Drop:
+class PassNone:
     pass
 
 
@@ -30,7 +29,7 @@ class PassOnly:
     fields: set[str]
 
 
-RootFilter = Drop | PassId | PassAll | PassOnly
+FieldFilter = PassNone | PassId | PassAll | PassOnly
 
 
 @dataclass(slots=True)
@@ -50,40 +49,40 @@ class Record:
 
 
 class SerdePolicy(Generic[T]):
-    def __init__(self, root_policy, root_foreign_policy: dict[str, SerdePolicy]) -> None:
-        self.root_policy = root_policy
-        self.root_foreign_policy = root_foreign_policy
+    def __init__(self, field_filter, relation_policies: dict[str, SerdePolicy]) -> None:
+        self.field_filter = field_filter
+        self.relation_policies = relation_policies
 
     def __iter__(self) -> Iterator[tuple[str, SerdePolicy]]:
-        return iter(self.root_foreign_policy.items())
+        return iter(self.relation_policies.items())
 
     @classmethod
-    def create(cls, model: type[T], root_policy, foreign: dict[str, SerdePolicy] | None = None):
+    def create(cls, model: type[T], field_filter, relation_policies: dict[str, SerdePolicy] | None = None):
         mapper = inspect(model)
         columns = {c.key for c in mapper.columns}
         relations = {r.key: r.mapper.class_ for r in mapper.relationships}
         valid_fields = columns | relations.keys()
 
-        if isinstance(root_policy, PassOnly):
-            for field in root_policy.fields:
+        if isinstance(field_filter, PassOnly):
+            for field in field_filter.fields:
                 if field not in valid_fields:
                     return Result.err(f"{field} not part of model {model.__name__}")
 
-        foreign = foreign or {}
-        validated_foreign: dict[str, SerdePolicy] = {}
+        relation_policies = relation_policies or {}
+        validated_relations: dict[str, SerdePolicy] = {}
 
-        for key, sub_policy in foreign.items():
+        for key, sub_policy in relation_policies.items():
             if key not in relations:
                 return Result.err(f"{key} not relation of {model.__name__}")
 
             related_model = relations[key]
 
-            res = cls.create(related_model, sub_policy.root_policy, sub_policy.root_foreign_policy)
-            if res.is_err:
-                return res
-            validated_foreign[key] = res.unwrap()
+            result = cls.create(related_model, sub_policy.field_filter, sub_policy.relation_policies)
+            if result.is_err:
+                return result
+            validated_relations[key] = result.unwrap()
 
-        return Result.ok(cls(root_policy, validated_foreign))
+        return Result.ok(cls(field_filter, validated_relations))
 
     @staticmethod
     def for_model(model: type[T]) -> PolicyBuilder[T]:
@@ -93,25 +92,25 @@ class SerdePolicy(Generic[T]):
 class PolicyBuilder(Generic[T]):
     def __init__(self, model: type[T]) -> None:
         self.model: type[T] = model
-        self._root: RootFilter | None = None
+        self._filter: FieldFilter | None = None
         self._relations: dict[str, SerdePolicy] = {}
         self._error: str | None = None
 
-    def _set_root(self, root: RootFilter) -> PolicyBuilder[T]:
-        if self._root is not None:
+    def _set_filter(self, field_filter: FieldFilter) -> PolicyBuilder[T]:
+        if self._filter is not None:
             self._error = "Conflicting root filters specified"
             return self
-        self._root = root
+        self._filter = field_filter
         return self
 
     def only(self, *fields: str) -> PolicyBuilder[T]:
-        return self._set_root(PassOnly(set(fields)))
+        return self._set_filter(PassOnly(set(fields)))
 
     def pass_all(self) -> PolicyBuilder[T]:
-        return self._set_root(PassAll())
+        return self._set_filter(PassAll())
 
-    def drop(self) -> PolicyBuilder[T]:
-        return self._set_root(Drop())
+    def pass_none(self) -> PolicyBuilder[T]:
+        return self._set_filter(PassNone())
 
     def relation(self, name: str, policy: SerdePolicy) -> PolicyBuilder[T]:
         self._relations[name] = policy
@@ -121,14 +120,14 @@ class PolicyBuilder(Generic[T]):
         if self._error:
             return Result.err(self._error)
 
-        root: RootFilter = self._root or PassAll()
+        field_filter: FieldFilter = self._filter or PassAll()
 
-        if isinstance(root, PassOnly):
-            missing = set(self._relations) - root.fields
+        if isinstance(field_filter, PassOnly):
+            missing = set(self._relations) - field_filter.fields
             if missing:
                 return Result.err(f"PassOnly root must include relations: {missing}")
 
-        return SerdePolicy.create(self.model, root, self._relations)
+        return SerdePolicy.create(self.model, field_filter, self._relations)
 
 
 class PolicyTraversal:
@@ -139,14 +138,14 @@ class PolicyTraversal:
     def walk(model: type, policy: SerdePolicy, visit_column, visit_relation, prefix: str = "") -> None:
         mapper = inspect(model)
         pk_column = mapper.primary_key[0]
-        root_filter = policy.root_policy
+        field_filter = policy.field_filter
 
-        if isinstance(root_filter, Drop):
+        if isinstance(field_filter, PassNone):
             return
 
         allowed_fields: set[str] | None = None
-        if isinstance(root_filter, PassOnly):
-            allowed_fields = root_filter.fields
+        if isinstance(field_filter, PassOnly):
+            allowed_fields = field_filter.fields
 
         for column in mapper.columns:
             if column.key == pk_column.key:
@@ -161,48 +160,17 @@ class PolicyTraversal:
             if allowed_fields and key not in allowed_fields:
                 continue
 
-            sub_policy = policy.root_foreign_policy.get(key)
+            sub_policy = policy.relation_policies.get(key)
             if sub_policy is None:
                 sub_policy = SerdePolicy(PassId(), {})
 
             relation_prefix = f"{prefix}{key}." if prefix else f"{key}."
             visit_relation(relation_prefix, relationship, sub_policy)
 
-            if isinstance(sub_policy.root_policy, PassId):
+            if isinstance(sub_policy.field_filter, PassId):
                 continue
 
             PolicyTraversal.walk(relationship.mapper.class_, sub_policy, visit_column, visit_relation, relation_prefix)
-
-
-def encode_value(value: object) -> str | None:
-    if value is None:
-        return None
-
-    if isinstance(value, datetime):
-        return value.isoformat()
-
-    if isinstance(value, enum.Enum):
-        return value.name
-
-    return str(value)
-
-
-def decode_value(column, text: str | None) -> object:
-    """The inverse of `encode_value`, typed by the column the text came from."""
-    if text is None:
-        return None
-
-    target_type = column.type.python_type
-    if target_type is bool:
-        return text.lower() in ("true", "1", "yes")
-    if target_type is datetime:
-        return datetime.fromisoformat(text)
-    if target_type is date:
-        return date.fromisoformat(text)
-    if issubclass(target_type, enum.Enum):
-        return target_type[text]
-
-    return target_type(text)
 
 
 class Serializer(Generic[T]):
@@ -212,10 +180,10 @@ class Serializer(Generic[T]):
         pk_column = mapper.primary_key[0]
         record_id = str(getattr(instance, pk_column.key))
 
-        if isinstance(policy.root_policy, Drop):
+        if isinstance(policy.field_filter, PassNone):
             return None
 
-        if isinstance(policy.root_policy, PassId):
+        if isinstance(policy.field_filter, PassId):
             return Record(id=record_id)
 
         fields: dict[str, str | Record] = {}
@@ -236,10 +204,10 @@ class Serializer(Generic[T]):
 
             related_id = str(getattr(related, related_pk.key))
 
-            if isinstance(sub_policy.root_policy, Drop):
+            if isinstance(sub_policy.field_filter, PassNone):
                 return
 
-            if isinstance(sub_policy.root_policy, PassId):
+            if isinstance(sub_policy.field_filter, PassId):
                 fields[prefix[:-1]] = Record(id=related_id)
                 return
 
@@ -346,7 +314,7 @@ class ModelDeserializer(Generic[T]):
 
 class FlatRecordDecoder:
     @staticmethod
-    def deserialize(model: type[T], record: Record, policy: SerdePolicy[T]) -> Record:
+    def decode(model: type[T], record: Record, policy: SerdePolicy[T]) -> Record:
         """
         Converts flattened Record[str] → Record[typed] using SQLAlchemy
         column types discovered through the policy traversal.

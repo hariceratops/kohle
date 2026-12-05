@@ -21,9 +21,9 @@ from kohle.domain.domain_errors import (
 from kohle.domain.models import Operation
 from kohle.domain.row_ref import RowRef
 from kohle.infrastructure.crud import column_of
-from kohle.infrastructure.model_serde import decode_value
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.infrastructure.value_codec import decode_value
 from kohle.services.operation_services import (
     group_links_service,
     group_service,

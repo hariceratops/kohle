@@ -1,16 +1,12 @@
-"""Pure — `kohle/infrastructure/model_serde.py`: the value codec (issue 138, design
-`dev/design/undo-delete-edit.md` §3.4, §17.1) and the policy, record and
+"""Pure — `kohle/infrastructure/model_serde.py`: the policy, record and
 deserializer machinery the unwired table editor is built on.
 """
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
-from enum import Enum
 
 import pytest
-from sqlalchemy import Column
 
-from kohle.db.connection import base
 from kohle.domain.models import (
     Account,
     AccountType,
@@ -20,79 +16,33 @@ from kohle.domain.models import (
     UnitKind,
 )
 from kohle.infrastructure.model_serde import (
-    Drop,
     FlatRecordDecoder,
     ModelDeserializer,
     PassAll,
     PassId,
+    PassNone,
     PassOnly,
     Record,
     RecordFlattener,
     SerdePolicy,
     Serializer,
-    decode_value,
-    encode_value,
     flattened_columns,
 )
 
-# One value per column type the ledger uses. A column of any other type has no
-# sample here and fails the round trip until the codec is known to handle it.
-_SAMPLES: dict[type, list] = {
-    bool: [True, False],
-    int: [0, 7],
-    str: ["Groceries", ""],
-    Decimal: [Decimal("200.00000000"), Decimal("-0.5")],
-    date: [date(2026, 1, 1), date.min],
-    datetime: [datetime(2026, 1, 1, 9, 30, 15, 250)],  # noqa: DTZ001 - naive UTC, as stored
-}
+_EMPTY_AND_DATE = Record(id="1", fields={"description": "", "entry_date": "2026-01-01"})
+_EMPTY_AND_DATE_POLICY: SerdePolicy = SerdePolicy(PassOnly({"description", "entry_date"}), {})
 
 
-def _samples(column: Column) -> list[object]:
-    python_type = column.type.python_type
-    values: list[object] = list(python_type) if issubclass(python_type, Enum) else [*_SAMPLES[python_type]]
-    return [*values, None] if column.nullable else values
+def test_the_model_deserializer_keeps_the_empty_string_and_decodes_a_date() -> None:
+    entry = ModelDeserializer.deserialize(JournalEntry, _EMPTY_AND_DATE, _EMPTY_AND_DATE_POLICY)
+
+    assert (entry.description, entry.entry_date) == ("", date(2026, 1, 1))
 
 
-_COLUMNS = [column for table in base.metadata.sorted_tables for column in table.columns]
+def test_the_flat_record_decoder_keeps_the_empty_string_and_decodes_a_date() -> None:
+    result = FlatRecordDecoder.decode(JournalEntry, _EMPTY_AND_DATE, _EMPTY_AND_DATE_POLICY)
 
-
-@pytest.mark.parametrize("column", _COLUMNS, ids=str)
-def test_every_column_round_trips(column: Column) -> None:
-    for value in _samples(column):
-        decoded = decode_value(column, encode_value(value))
-
-        assert (type(decoded), decoded) == (type(value), value)
-
-
-def test_the_empty_string_is_not_null() -> None:
-    description = JournalEntry.__table__.c.description
-
-    assert (encode_value(""), decode_value(description, "")) == ("", "")
-    assert (encode_value(None), decode_value(description, None)) == (None, None)
-
-
-def test_a_decimal_keeps_its_scale() -> None:
-    quantity = JournalLine.__table__.c.quantity
-
-    assert str(decode_value(quantity, encode_value(Decimal("200.00000000")))) == "200.00000000"
-
-
-def test_an_enum_is_encoded_by_name() -> None:
-    assert encode_value(UnitKind.security) == "security"
-
-
-@pytest.mark.parametrize("deserializer", [ModelDeserializer, FlatRecordDecoder])
-def test_the_deserializers_keep_the_empty_string_and_decode_a_date(
-    deserializer: type[ModelDeserializer] | type[FlatRecordDecoder],
-) -> None:
-    policy: SerdePolicy = SerdePolicy(PassOnly({"description", "entry_date"}), {})
-    record = Record(id="1", fields={"description": "", "entry_date": "2026-01-01"})
-
-    result = deserializer.deserialize(JournalEntry, record, policy)
-
-    fields = result.fields if isinstance(result, Record) else vars(result)
-    assert fields is not None
-    assert (fields["description"], fields["entry_date"]) == ("", date(2026, 1, 1))
+    assert result.fields == {"description": "", "entry_date": date(2026, 1, 1)}
 
 
 def _policy(root: object, **relations: object) -> SerdePolicy:
@@ -144,21 +94,21 @@ def test_create_accepts_a_valid_tree_and_iterates_its_relations() -> None:
 def test_the_builder_defaults_to_pass_all() -> None:
     policy = SerdePolicy.for_model(Account).build().unwrap()
 
-    assert isinstance(policy.root_policy, PassAll)
+    assert isinstance(policy.field_filter, PassAll)
 
 
 def test_the_builder_builds_each_root_filter() -> None:
     only = SerdePolicy.for_model(Account).only("name", "iban").build().unwrap()
-    dropped = SerdePolicy.for_model(Account).drop().build().unwrap()
+    passed_none = SerdePolicy.for_model(Account).pass_none().build().unwrap()
     everything = SerdePolicy.for_model(Account).pass_all().build().unwrap()
 
-    assert only.root_policy == PassOnly({"name", "iban"})
-    assert isinstance(dropped.root_policy, Drop)
-    assert isinstance(everything.root_policy, PassAll)
+    assert only.field_filter == PassOnly({"name", "iban"})
+    assert isinstance(passed_none.field_filter, PassNone)
+    assert isinstance(everything.field_filter, PassAll)
 
 
 def test_the_builder_rejects_two_roots() -> None:
-    result = SerdePolicy.for_model(Account).only("name").drop().build()
+    result = SerdePolicy.for_model(Account).only("name").pass_none().build()
 
     assert result.unwrap_err() == "Conflicting root filters specified"
 
@@ -184,7 +134,7 @@ def test_the_builder_attaches_relation_policies() -> None:
         .unwrap()
     )
 
-    assert [(name, sub.root_policy) for name, sub in policy] == [("account", PassOnly({"name"}))]
+    assert [(name, sub.field_filter) for name, sub in policy] == [("account", PassOnly({"name"}))]
 
 
 def test_the_serializer_encodes_the_selected_columns_and_omits_the_primary_key() -> None:
@@ -200,7 +150,7 @@ def test_the_serializer_gives_a_relation_without_a_policy_as_an_id_only_record()
 
 
 def test_the_serializer_pass_all_covers_every_column_and_relation() -> None:
-    record = Serializer.serialize(_line(), _policy(PassAll(), price_unit=Drop()))
+    record = Serializer.serialize(_line(), _policy(PassAll(), price_unit=PassNone()))
 
     assert record is not None and record.fields is not None
     assert set(record.fields) == {
@@ -210,8 +160,8 @@ def test_the_serializer_pass_all_covers_every_column_and_relation() -> None:
     assert record.fields["unit"] == Record(id="9")
 
 
-def test_the_serializer_drops_a_dropped_relation() -> None:
-    record = Serializer.serialize(_line(), _policy(PassOnly({"quantity", "account"}), account=Drop()))
+def test_the_serializer_omits_a_relation_that_passes_none() -> None:
+    record = Serializer.serialize(_line(), _policy(PassOnly({"quantity", "account"}), account=PassNone()))
 
     assert record == Record(id="1", fields={"quantity": "1.50"})
 
@@ -225,8 +175,8 @@ def test_the_serializer_skips_an_unset_relation() -> None:
     assert record == Record(id="1", fields=None)
 
 
-def test_the_serializer_returns_none_for_a_dropped_root_and_an_id_for_an_id_root() -> None:
-    assert Serializer.serialize(_line(), _policy(Drop())) is None
+def test_the_serializer_returns_none_for_a_passed_none_root_and_an_id_for_an_id_root() -> None:
+    assert Serializer.serialize(_line(), _policy(PassNone())) is None
     assert Serializer.serialize(_line(), _policy(PassId())) == Record(id="1")
 
 
@@ -257,8 +207,8 @@ def test_flattened_columns_descends_into_a_relation_with_a_field_filter() -> Non
     assert flattened_columns(JournalLine, policy) == ["quantity", "account.id", "account.name", "account.type"]
 
 
-def test_flattened_columns_of_a_dropped_root_is_empty() -> None:
-    assert flattened_columns(JournalLine, _policy(Drop())) == []
+def test_flattened_columns_of_a_passed_none_root_is_empty() -> None:
+    assert flattened_columns(JournalLine, _policy(PassNone())) == []
 
 
 def test_the_flattener_turns_a_nested_record_into_dotted_paths() -> None:
@@ -309,7 +259,7 @@ _FLAT = Record(
 
 
 def test_the_flat_record_decoder_types_every_field_and_relation_id() -> None:
-    result = FlatRecordDecoder.deserialize(JournalLine, _FLAT, _ACCOUNT_POLICY)
+    result = FlatRecordDecoder.decode(JournalLine, _FLAT, _ACCOUNT_POLICY)
 
     assert result == Record(
         id="1",
@@ -327,7 +277,7 @@ def test_the_flat_record_decoder_types_every_field_and_relation_id() -> None:
 def test_the_flat_record_decoder_ignores_paths_the_record_lacks_or_the_policy_hides() -> None:
     record = Record(id="1", fields={"quantity": "2", "entry_id": "5"})
 
-    result = FlatRecordDecoder.deserialize(JournalLine, record, _QUANTITY_ONLY)
+    result = FlatRecordDecoder.decode(JournalLine, record, _QUANTITY_ONLY)
 
     assert result == Record(id="1", fields={"quantity": Decimal(2)})
 

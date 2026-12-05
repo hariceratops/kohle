@@ -5,8 +5,8 @@ from sqlalchemy import Column, inspect
 from kohle.core.result import Result
 from kohle.db.connection import base
 from kohle.domain.models import Operation
-from kohle.infrastructure.model_serde import encode_value
 from kohle.infrastructure.transaction_context import DbTransactionContext
+from kohle.infrastructure.value_codec import encode_value
 
 
 def column_of(table: str, field: str) -> Column:

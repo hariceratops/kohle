@@ -21,9 +21,9 @@ from kohle.domain.models import (
     SamplingRuleList,
     StateEntry,
 )
-from kohle.infrastructure.model_serde import encode_value
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
+from kohle.infrastructure.value_codec import encode_value
 from kohle.plugin.importer_plugin import CashRow
 from kohle.use_cases.accounts import PEOPLE_ROOT, AddAccount
 

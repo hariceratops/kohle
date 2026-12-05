@@ -1630,3 +1630,12 @@ Recorded as the slices land, so they are not rediscovered.
   its updates.
 - A group with an update whose `field` is NULL (written between 137 and 138)
   is refused as not undoable.
+
+### 18.6 After 145: the codec moved
+
+- `encode_value` and `decode_value` live in
+  `kohle/infrastructure/value_codec.py`, not `model_serde.py` as §3.4 says.
+  §15.1 rejected a separate codec module because it would have left a second,
+  faulty converter beside it; that converter is gone.
+- Bool decoding is strict: `true`/`1` and `false`/`0`, anything else raises.
+  A lenient decode would have written `False` back into a row on undo.
