@@ -143,6 +143,21 @@ def account_has_postings_service(ctx: DbTransactionContext, account_id: int) -> 
 
 
 @crud_retrieve
+def posted_entry_ids_service(ctx: DbTransactionContext, account_id: int) -> Result[list[int], AccountError]:
+    def op(session: Session) -> list[int]:
+        rows = (
+            session.query(JournalLine.entry_id)
+            .filter(JournalLine.account_id == account_id)
+            .distinct()
+            .order_by(JournalLine.entry_id)
+            .all()
+        )
+        return [row[0] for row in rows]
+
+    return ctx.run(op).map_err(lambda err: AccountError(str(err)))
+
+
+@crud_retrieve
 def descendant_account_ids_service(
     ctx: DbTransactionContext, account_id: int
 ) -> Result[list[int], AccountError]:

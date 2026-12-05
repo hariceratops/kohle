@@ -1129,3 +1129,9 @@ the user answers.
 - **G10. `test_undo_guarantees` cannot pass after 146 without an extension.
   Resolved by §13.2.** It requires the frozen oracle script to exercise every
   write command.
+- **G11. The spec says the user creates `People`; a migration does. Note.**
+  Found in 150. `d4a2e6f0b917` seeds `People` in every migrated ledger, so
+  `add-account People` is refused there as a duplicate, and the spec's testable
+  "on a ledger with no `People` account" arises only in test schemas. The
+  reserved-name behaviour is unaffected. The frozen spec is not edited.
+

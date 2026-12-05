@@ -208,6 +208,56 @@ message names no other group, because there is nothing else to undo. See
 [Recording entries](recording-entries.md#undoing-a-mistaken-entry) for an
 example.
 
+## When the tree would break
+
+An undo or a redo can bring something back into a ledger that has changed
+around it. It is refused when what it brings back would leave any of these:
+
+- postings on an account that has sub-accounts;
+- a rule in effect that sends lines to an account that has sub-accounts;
+- a sub-account under `Unclassified Expense`, `Unclassified Income` or
+  `Pending Remittances`;
+- an account inside its own sub-accounts;
+- two accounts whose IBANs are the same apart from spaces and letter case.
+
+This holds for every kind of change. The message gives the reason and names the
+groups in the way, if any, and nothing is written. Only what the undo or redo
+brings back is checked, so something already wrong elsewhere in the ledger does
+not stop it.
+
+Here an entry is recorded to Groceries and undone, and Groceries then gets a
+sub-account. The redo would put the entry back on an account that can no longer
+hold it:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Groceries --type expense
+Added account Groceries (expense) with id 3
+$ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
+Recorded 80 EUR: credited Checking, debited Groceries
+$ kohle-cli undo
+Undid group 4: record 2026-03-05 Corner shop 80
+$ kohle-cli add-account Bakery --parent Groceries
+Added account Bakery (expense) with id 4
+$ kohle-cli redo
+Error: Cannot redo group 4 (record 2026-03-05 Corner shop 80): Account 'Groceries' has sub-accounts and cannot hold postings, because of group 6 (add-account Bakery). Undo 6 first.
+```
+
+Likewise, an account whose IBAN was entered again, spelled differently, after
+its `add-account` was undone cannot be brought back:
+
+```console
+$ kohle-cli add-account Savings --type asset --iban "DE89 3704 0044 0532 0130 00"
+Added account Savings (asset) with id 2
+$ kohle-cli undo
+Undid group 2: add-account Savings
+$ kohle-cli add-account Spare --type asset --iban DE89370400440532013000
+Added account Spare (asset) with id 3
+$ kohle-cli redo
+Error: Cannot redo group 2 (add-account Savings): IBAN DE89 3704 0044 0532 0130 00 already exists as DE89370400440532013000 on Spare, because of group 4 (add-account Spare). Undo 4 first.
+```
+
 ## What cannot be undone
 
 - `init` and `migrate`.
