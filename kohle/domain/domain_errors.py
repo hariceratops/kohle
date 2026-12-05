@@ -248,6 +248,15 @@ class JournalError(Exception):
     pass
 
 
+class ImportedEntryDescription(JournalError):
+    def __init__(self, entry_id: int) -> None:
+        super().__init__()
+        self.entry_id = entry_id
+
+    def __str__(self) -> str:
+        return f"Entry {self.entry_id} was imported: its description is the bank's and cannot be changed"
+
+
 class DuplicateJournalEntry(JournalError):
     def __init__(self, reference: str) -> None:
         super().__init__()

@@ -28,6 +28,7 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],
     "record": ["record", "2026-03-02", "Rewe", "10", "--from", "Cash", "--to", "Groceries"],
     "record-split": ["record-split", "2026-03-02", "Rewe", "--line", "Cash:10:EUR:1:credit", "--line", "Groceries:10:EUR:1:debit"],
+    "set-entry-description": ["set-entry-description", "1", "Corner shop"],
     # click opens FILE before invoke runs, so it has to exist; the refusal
     # comes before the body ever reads it.
     "apply-rules": ["apply-rules", str(STATEMENT), "--yes"],

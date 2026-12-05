@@ -24,6 +24,8 @@ did nothing but replace values:
   rules;
 - `record` and `record-split`, with their lines (see
   [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
+- `set-entry-description` (see
+  [Recording entries](recording-entries.md#changing-a-description));
 - `import-statement`, with its entries and their classification records (see
   [Import and classification](import-and-classification.md#undoing-an-import));
 - `classify-rules` and the corrections `reclassify`, `join-transfer`,

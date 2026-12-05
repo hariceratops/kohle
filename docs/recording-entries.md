@@ -592,6 +592,54 @@ $ kohle-cli undo 7
 Undid group 7: record 2026-03-06 Buy ACME 10
 ```
 
+## Changing a description
+
+`set-entry-description` replaces the description of an entry, named by the
+`entry_id` that `entries-in-period` shows. The date, the lines and everything
+else about the entry stay as they were:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Groceries --type asset
+Added account Groceries (asset) with id 3
+$ kohle-cli record 2026-03-05 "Corner shpo" 80 --from Checking --to Groceries
+Recorded 80 EUR: credited Checking, debited Groceries
+$ kohle-cli set-entry-description 1 "Corner shop"
+Set the description of entry 1
+$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+  entry_id  date        description    counterparty    side      quantity  unit      value
+----------  ----------  -------------  --------------  ------  ----------  ------  -------
+         1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
+$ kohle-cli set-entry-description 1 "Corner shop"
+Entry 1 already has that description; nothing changed
+$ kohle-cli undo
+Undid group 5: set-entry-description 1: Corner shpo → Corner shop
+```
+
+The new text may be empty (`""`). This works for the entries of `record` and
+`record-split`, and for those kohle makes itself, such as the entry that
+`split-line` adds.
+
+An imported entry, whether a bank movement or a broker trade, keeps the
+description the statement gave it. The `Split: …` entry made from one only copied
+that text, so you can change it; the change reaches no other entry:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+$ kohle-cli set-entry-description 4 "Dinner"
+Error: Entry 4 was imported: its description is the bank's and cannot be changed
+$ kohle-cli add-account Jonas --type asset --parent People
+Added account Jonas (asset) with id 5
+$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+Split entry 4: 32 own, Jonas 32
+$ kohle-cli set-entry-description 10 "Dinner, half is Jonas's"
+Set the description of entry 10
+```
+
 ## Reading the ledger
 
 Three commands read what has been recorded. `balance` shows what an account

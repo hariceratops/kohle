@@ -67,6 +67,7 @@ from kohle.use_cases.journal import (
     QueryJournalByPeriod,
     RecordSimpleEntry,
     RecordSplitEntry,
+    SetEntryDescription,
     Total,
 )
 from kohle.use_cases.ledger import init_ledger, validate_init_file
@@ -863,6 +864,21 @@ def record_split_cmd(make_session, entry_date, description: str, lines: list[Lin
         raise click.ClickException(str(res.unwrap_err()))
     entry = res.unwrap()
     click.echo(f"Recorded entry with {len(entry.lines)} lines")
+
+
+@cli.command(writes=True)
+@click.argument("entry", type=int)
+@click.argument("description")
+@click.pass_obj
+def set_entry_description_cmd(make_session, entry: int, description: str):
+    """Change the description of an entry that was not imported."""
+    res = SetEntryDescription(make_session()).execute(entry, description)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    if not res.unwrap().changed:
+        click.echo(f"Entry {entry} already has that description; nothing changed")
+        return
+    click.echo(f"Set the description of entry {entry}")
 
 
 @cli.command(writes=False)

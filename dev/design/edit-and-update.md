@@ -1135,3 +1135,12 @@ the user answers.
   "on a ledger with no `People` account" arises only in test schemas. The
   reserved-name behaviour is unaffected. The frozen spec is not edited.
 
+- **G12. §7.2 and §12 describe an impossible case. Note.** Found in 151. Split,
+  reclassify, mirror and completion start from a classification, which only
+  imported cash rows have, so the description they copied can never be edited
+  and no later `unsplit-line` can read an edited one. The guide says instead
+  that editing a derived entry reaches no other entry.
+- **G13. §13.1's oracle test is stated too broadly. Note.** Found in 151. An
+  import that pairs a transfer posts a `Mirror:` entry in the same group, with a
+  uuid reference. It is editable, as the spec says; the test excludes mirrors
+  from the import groups' imported entries.
