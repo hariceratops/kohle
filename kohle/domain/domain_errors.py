@@ -21,6 +21,36 @@ class AccountNotFoundError(AccountError):
         return f"Account {self.name!r} not found"
 
 
+class AccountIdNotFound(AccountError):
+    def __init__(self, account_id: int) -> None:
+        super().__init__()
+        self.account_id = account_id
+
+    def __str__(self) -> str:
+        return f"No account with id {self.account_id}"
+
+
+class ReservedAccountName(AccountError):
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.name = name
+
+    def __str__(self) -> str:
+        return f"{self.name!r} is reserved: kohle finds its own account by that name"
+
+
+class KohleAccountFixed(AccountError):
+    """`change` is the past participle of what was refused, such as "renamed"."""
+
+    def __init__(self, name: str, change: str) -> None:
+        super().__init__()
+        self.name = name
+        self.change = change
+
+    def __str__(self) -> str:
+        return f"{self.name!r} is kohle's own account and cannot be {self.change}"
+
+
 class EmptyAccountName(AccountError):
     def __str__(self) -> str:
         return "Account name cannot be empty"

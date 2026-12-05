@@ -4,12 +4,13 @@ from sqlalchemy.orm import Session
 from kohle.core.result import Result
 from kohle.domain.domain_errors import (
     AccountError,
+    AccountIdNotFound,
     AccountNotFoundError,
     DuplicateAccountName,
     DuplicateIBAN,
 )
 from kohle.domain.models import Account, AccountType, JournalLine
-from kohle.infrastructure.crud import crud_create, crud_retrieve
+from kohle.infrastructure.crud import crud_create, crud_retrieve, crud_update
 from kohle.infrastructure.infra_errors import check_if_unique_constraint_failed
 from kohle.infrastructure.transaction_context import DbTransactionContext
 
@@ -34,6 +35,46 @@ def add_account_service(
             else DuplicateIBAN(iban) if iban and check_if_unique_constraint_failed(err, "accounts.iban")
             else AccountError(str(err))
         ))
+    )
+
+
+@crud_retrieve
+def account_by_id_service(ctx: DbTransactionContext, account_id: int) -> Result[Account, AccountError]:
+    # A filtered select, not session.get, which can answer with a soft-deleted
+    # row from the identity map without querying.
+    def op(session: Session) -> Account | None:
+        return session.query(Account).filter(Account.id == account_id).one_or_none()
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: AccountError(str(err)))
+        .and_then(lambda account:
+            Result.ok(account)
+            if account is not None
+            else Result.err(AccountIdNotFound(account_id))
+        )
+    )
+
+
+@crud_update
+def rename_account_service(ctx: DbTransactionContext, account_id: int, name: str) -> Result[Account, AccountError]:
+    def op(session: Session) -> Account | None:
+        account = session.get(Account, account_id)
+        if account is not None:
+            account.name = name
+        return account
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: (
+            DuplicateAccountName(name) if check_if_unique_constraint_failed(err, "accounts.name")
+            else AccountError(str(err))
+        ))
+        .and_then(lambda account:
+            Result.ok(account)
+            if account is not None
+            else Result.err(AccountIdNotFound(account_id))
+        )
     )
 
 

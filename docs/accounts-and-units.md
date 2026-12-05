@@ -34,8 +34,76 @@ reference, not something an import is matched against.
 
 ### Fixing a mistyped account
 
-A misspelt name is not repaired in place. `undo` takes the account away again,
-and it can then be added under the right name, or the same one:
+`rename-account OLD NEW` gives an account another name. Everything recorded
+against the account stays with it, so caps, entries and balances read the same
+under the new name:
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Groceris
+Added account Groceris (expense) with id 3
+$ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceris
+Recorded 80 EUR: credited Checking, debited Groceris
+$ kohle-cli set-cap Groceris 200 "day 1" --from 2026-01-01
+Set cap on Groceris from 2026-01-01: 200.00, day 1
+$ kohle-cli rename-account Groceris Groceries
+Renamed account Groceris to Groceries
+$ kohle-cli list-caps
+account    from           cap  rule
+---------  ----------  ------  ------
+Groceries  2026-01-01  200.00  day 1
+$ kohle-cli entries-in-period Groceries 2026-03-01 2026-03-31
+  entry_id  date        description    counterparty    side      quantity  unit      value
+----------  ----------  -------------  --------------  ------  ----------  ------  -------
+         1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
+$ kohle-cli balance Groceries
+unit                     quantity  price    price date      market value  status      average cost
+---------------------  ----------  -------  ------------  --------------  --------  --------------
+EUR                         80.00  -        -                      80.00  -                   1.00
+Total (base currency)       80.00  -        -                      80.00  -                   -
+$ kohle-cli rename-account Groceries Groceries
+Account Groceries already has that name; nothing changed
+$ kohle-cli undo
+Undid group 6: rename-account Groceris → Groceries
+$ kohle-cli list-caps
+account    from           cap  rule
+---------  ----------  ------  ------
+Groceris   2026-01-01  200.00  day 1
+$ kohle-cli redo
+Redid group 6: rename-account Groceris → Groceries
+```
+
+The new name is trimmed. It cannot be empty or the name of another account.
+Renaming an account to the name it already has changes nothing and adds nothing
+to `list-operations`. Otherwise a rename is one group, which
+[`undo` and `redo`](undo.md) take back and put back. Undoing it is refused once
+another account has taken the old name.
+
+Four names are reserved, because kohle finds its own accounts by them:
+`People`, `Unclassified Expense`, `Unclassified Income` and
+`Pending Remittances`. No account can be renamed to or from one of them, even
+before an account of that name exists. The match is exact, including case.
+
+```console
+$ kohle-cli add-account Sundries
+Added account Sundries (expense) with id 2
+$ kohle-cli rename-account Sundries "Unclassified Expense"
+Error: 'Unclassified Expense' is reserved: kohle finds its own account by that name
+$ kohle-cli rename-account People Friends
+Error: 'People' is kohle's own account and cannot be renamed
+```
+
+A rename does not reach text that already holds the old name:
+
+- a rule file written out before the rename is refused by `apply-rules` as
+  stale, when one of its rules names the account. A fresh `show-rules` shows the
+  new name;
+- your own scripts that pass the old name no longer find the account;
+- the labels in `list-operations` keep the names used at the time.
+
+An account that nothing uses yet can also be taken away with `undo` and added
+again under the right name:
 
 ```console
 $ kohle-cli add-account Chekcing --type asset
@@ -52,10 +120,10 @@ People     asset   -
 ```
 
 Only live accounts count for the name, so the mistyped one does not stand in
-the way. Once something has been recorded to an account, it cannot be undone
-until those entries are: the message names the group
-([Undo and redo](undo.md) explains it). The same works for `add-unit` and
-`add-group`.
+the way. Once something has been recorded to an account, adding it cannot be
+undone until those entries are: the message names the group
+([Undo and redo](undo.md) explains it), and a rename is the simpler fix. Undoing
+the addition works for `add-unit` and `add-group` too.
 
 ### Account trees
 

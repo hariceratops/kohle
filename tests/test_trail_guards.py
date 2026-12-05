@@ -22,6 +22,7 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
 from kohle.use_cases import settings
 from tests.test_reader import _WRITE_ARGV
+from tests.test_undo_guarantees import _EDIT_SCRIPT
 from tests.undo_baseline import run_script
 
 SERVICES = Path(__file__).parent.parent / "kohle" / "services"
@@ -183,7 +184,8 @@ def test_the_write_guard_ran_on_every_write_command(
 ) -> None:
     """The guard wraps `DbTransaction.execute`, so a command is guarded when it
     opens a transaction. Count them from outside the guard while the oracle
-    script, which drives most write commands, and then the others run."""
+    script, which drives most write commands, and then the edits and the others
+    run."""
     guard = DbTransaction.execute
     assert guard.__name__ == "checked"
     started: list[str] = []
@@ -208,6 +210,9 @@ def test_the_write_guard_ran_on_every_write_command(
     # The registry is empty, and the script's `set-setting` stops short of a transaction without a key.
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
     run_script(session_factory, lambda args, _exit_code: note(args[0]))
+    for args in _EDIT_SCRIPT:
+        CliRunner().invoke(cli, args, obj=session_factory)
+        note(args[0])
     for name in ("undo", "redo"):
         CliRunner().invoke(cli, [name], obj=session_factory)
         note(name)

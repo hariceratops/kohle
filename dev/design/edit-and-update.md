@@ -754,6 +754,9 @@ The layers are the existing ones: pure tests, use cases against `session` /
     the same ledger, through the same `after` hook. That is one module-level
     list in the test, which each slice extends with its command. The oracle
     and its fixture stay untouched.
+- **`test_trail_guards.py`**: `test_the_write_guard_ran_on_every_write_command`
+  also requires every write command to be driven (found in 146). It runs the
+  same `_EDIT_SCRIPT`, so later slices still extend one list.
 - **Write guard** (UD §13.2, autouse) covers the new update services with no
   change. The **DML scan** (UD §13.3) holds: the services assign attributes.
 - **Read guard** (`test_live_rows.py`): no new read command, so its

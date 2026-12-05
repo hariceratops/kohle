@@ -20,6 +20,7 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "migrate": ["migrate"],
     "set-setting": ["set-setting", "foo", "x"],
     "add-account": ["add-account", "Savings"],
+    "rename-account": ["rename-account", "Groceries", "Food"],
     "add-unit": ["add-unit", "IE00B4L5Y983", "Core MSCI World"],
     "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],
     "record": ["record", "2026-03-02", "Rewe", "10", "--from", "Cash", "--to", "Groceries"],

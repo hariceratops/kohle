@@ -11,6 +11,7 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
+from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
 from kohle.domain.domain_errors import (
@@ -40,8 +41,10 @@ from kohle.plugin.plugin_manager import load_plugins, load_price_plugins
 from kohle.use_cases.accounts import (
     PENDING_REMITTANCES,
     AddAccount,
+    FindAccountId,
     ListAccount,
     ListChildAccounts,
+    RenameAccount,
 )
 from kohle.use_cases.budgeting import EndCap, ListCaps, QueryBudget, SetCap
 from kohle.use_cases.bundesland import ListStates, MoveState
@@ -540,6 +543,29 @@ def add_account_cmd(make_session, name: str, account_type: str, iban: str | None
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     click.echo(f"Added account {name} ({account_type}) with id {res.unwrap().id}")
+
+
+def _looked_up(found: Result[int, Exception]) -> int:
+    if found.is_err:
+        raise click.ClickException(str(found.unwrap_err()))
+    return found.unwrap()
+
+
+@cli.command(writes=True)
+@click.argument("old")
+@click.argument("new")
+@click.pass_obj
+def rename_account_cmd(make_session, old: str, new: str):
+    """Rename an account."""
+    account_id = _looked_up(FindAccountId(make_session()).execute(old))
+    res = RenameAccount(make_session()).execute(account_id, new)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Account {edited.after} already has that name; nothing changed")
+        return
+    click.echo(f"Renamed account {edited.before} to {edited.after}")
 
 
 @cli.command(writes=False)

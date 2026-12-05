@@ -11,6 +11,8 @@ did nothing but replace values:
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`, `set-setting`,
   `set-price-source` and `fetch-prices`;
 - `add-account`, `add-unit` and `add-group`;
+- `rename-account` (see
+  [Accounts and units](accounts-and-units.md#fixing-a-mistyped-account));
 - `apply-rules` and `edit-rules`, whether they added, retired or reordered
   rules;
 - `record` and `record-split`, with their lines (see

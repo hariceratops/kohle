@@ -5,25 +5,34 @@ from kohle.domain.domain_errors import (
     AccountError,
     AccountNotFoundError,
     EmptyAccountName,
+    KohleAccountFixed,
     ParentAccountNotFound,
     ParentHasPostings,
+    ReservedAccountName,
 )
 from kohle.domain.models import Account, AccountType
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
 from kohle.services.account_services import (
+    account_by_id_service,
     account_has_postings_service,
     add_account_service,
     descendant_account_ids_service,
     get_account_by_name_service,
     list_accounts_service,
     list_child_accounts_service,
+    rename_account_service,
 )
+from kohle.use_cases.edits import Edited
 
 PEOPLE_ROOT = "People"
 UNCLASSIFIED_EXPENSE = "Unclassified Expense"
 UNCLASSIFIED_INCOME = "Unclassified Income"
 PENDING_REMITTANCES = "Pending Remittances"
+BUCKET_NAMES = (UNCLASSIFIED_EXPENSE, UNCLASSIFIED_INCOME, PENDING_REMITTANCES)
+# The four accounts kohle looks up by name. Not "own accounts": own_account()
+# already means the user's balance-sheet accounts outside People.
+KOHLE_ACCOUNT_NAMES = (PEOPLE_ROOT, *BUCKET_NAMES)
 
 
 class AddAccount(UnitOfWork[Account, AccountError]):
@@ -53,6 +62,37 @@ class AddAccount(UnitOfWork[Account, AccountError]):
 
             ctx.label = f"add-account {name}"
             return add_account_service(ctx, name, account_type, iban or None, parent_id)
+
+        return self._run(use_case)
+
+
+class FindAccountId(UnitOfWork[int, AccountError]):
+    def execute(self, name: str) -> Result[int, AccountError]:
+        def use_case(ctx: DbTransactionContext) -> Result[int, AccountError]:
+            return get_account_by_name_service(ctx, name).map(lambda account: account.id)
+
+        return self._run(use_case)
+
+
+class RenameAccount(UnitOfWork[Edited[str], AccountError]):
+    def execute(self, account_id: int, name: str) -> Result[Edited[str], AccountError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Edited[str], AccountError]:
+            found = account_by_id_service(ctx, account_id)
+            if found.is_err:
+                return Result.err(found.unwrap_err())
+            old = found.unwrap().name
+            new = name.strip()
+            if new == old:
+                return Result.ok(Edited(old, old))
+            if not new:
+                return Result.err(EmptyAccountName())
+            if old in KOHLE_ACCOUNT_NAMES:
+                return Result.err(KohleAccountFixed(old, "renamed"))
+            if new in KOHLE_ACCOUNT_NAMES:
+                return Result.err(ReservedAccountName(new))
+
+            ctx.label = f"rename-account {old} → {new}"
+            return rename_account_service(ctx, account_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)
 
