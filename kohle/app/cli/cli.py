@@ -547,7 +547,7 @@ def add_account_cmd(make_session, name: str, account_type: str, iban: str | None
     click.echo(f"Added account {name} ({account_type}) with id {res.unwrap().id}")
 
 
-def _looked_up(found: Result[int, Exception]) -> int:
+def _looked_up[E: Exception](found: Result[int, E]) -> int:
     if found.is_err:
         raise click.ClickException(str(found.unwrap_err()))
     return found.unwrap()
