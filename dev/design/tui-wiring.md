@@ -1699,3 +1699,13 @@ Discoveries made while building, recorded so the design matches the code.
 - **156: refused range.** A range the parser refuses leaves the applied range
   and the table as they were, as the Statement view's parse errors do. A
   use-case failure still clears the table through `KohleApp.read`.
+- **157: blank plugin selection** passes `""` to `import_statement_file`, which
+  gives the CLI's `Plugin not found`, so no new wording.
+- **157: account names match exactly**, as in the CLI. The suggester is
+  case-insensitive, but only accepting a suggestion fixes the case.
+- **157: blank file path** shows `file: '  ' is not a file path`
+  (`parse_path`). The spec says only that empty is refused.
+- **157: focus.** A focused `Select` or `Input` consumes `1`-`6`, `h`, `l`,
+  `r` and `q`. The guide says to `tab` out or press `escape`.
+- **157: plugins load on every reload**, and the tests monkeypatch
+  `load_plugins` in the view module.
