@@ -1,8 +1,10 @@
 """What both frontends say, defined once so a sentence changes in one place."""
 
+from datetime import UTC
 from typing import assert_never
 
 from kohle.use_cases.budgeting import BudgetRow
+from kohle.use_cases.operations import GroupView, Reverted
 from kohle.use_cases.prices import Fresh, NoClose, Stale
 from kohle.use_cases.reporting import EstimateSummary, ValuedRow
 
@@ -43,3 +45,18 @@ def budget_note(row: BudgetRow) -> str | None:
 
 def import_done_text(count: int) -> str:
     return f"Import succeeded, {count} entries imported"
+
+
+def group_time(group: GroupView) -> str:
+    return group.created_at.replace(tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def undo_status(group: GroupView) -> str:
+    if not group.undoable:
+        return "not undoable"
+    return "" if group.undone_by is None else f"undone by {group.undone_by}"
+
+
+def reverted_text(reverted: Reverted) -> str:
+    verb = "Redid" if reverted.redo else "Undid"
+    return f"{verb} group {reverted.base_group_id}: {reverted.label}"

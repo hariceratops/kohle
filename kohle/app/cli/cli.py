@@ -2,7 +2,7 @@ import os
 import tempfile
 import tomllib
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
@@ -24,8 +24,11 @@ from kohle.app.texts import (
     RECEIVABLES,
     budget_note,
     estimates_line,
+    group_time,
     import_done_text,
     market_status,
+    reverted_text,
+    undo_status,
 )
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
@@ -92,7 +95,6 @@ from kohle.use_cases.operations import (
     GroupView,
     ListOperations,
     Redo,
-    Reverted,
     Undo,
 )
 from kohle.use_cases.prices import (
@@ -987,20 +989,13 @@ def _change_text(change: Change) -> str:
     return f"{change.entity_type} {change.entity_id} {_CHANGE_VERBS[change.action]}"
 
 
-def _undo_status(group: GroupView) -> str:
-    if not group.undoable:
-        return "not undoable"
-    return "" if group.undone_by is None else f"undone by {group.undone_by}"
-
-
 def _operation_rows(group: GroupView) -> list[dict]:
     """One row per change, with the group's own columns on its first row only."""
-    local = group.created_at.replace(tzinfo=UTC).astimezone()
     heading = {
         "group": group.group_id,
-        "time": local.strftime("%Y-%m-%d %H:%M"),
+        "time": group_time(group),
         "label": group.label or "",
-        "undo": _undo_status(group),
+        "undo": undo_status(group),
     }
     # None, not "": an empty string would turn the numeric group column into
     # text and cost it its right alignment.
@@ -1025,11 +1020,6 @@ def list_operations_cmd(make_session):
     click.echo(tabulate(rows, headers="keys"))
 
 
-def _reverted_text(reverted: Reverted) -> str:
-    verb = "Redid" if reverted.redo else "Undid"
-    return f"{verb} group {reverted.base_group_id}: {reverted.label}"
-
-
 @cli.command(writes=True)
 @click.argument("group", type=click.IntRange(min=1), required=False)
 @click.pass_obj
@@ -1038,7 +1028,7 @@ def undo_cmd(make_session, group: int | None):
     res = Undo(make_session()).execute(group)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(_reverted_text(res.unwrap()))
+    click.echo(reverted_text(res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -1048,7 +1038,7 @@ def redo_cmd(make_session):
     res = Redo(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(_reverted_text(res.unwrap()))
+    click.echo(reverted_text(res.unwrap()))
 
 
 @cli.command(writes=False)

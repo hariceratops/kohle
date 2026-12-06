@@ -11,10 +11,12 @@ from textual.binding import Binding, BindingType
 from textual.screen import Screen
 from textual.widgets import Footer, Static, TabbedContent, TabPane
 
+from kohle.app.texts import reverted_text
 from kohle.app.tui.colours import ERROR
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
+from kohle.app.tui.views.history import HistoryView
 from kohle.app.tui.views.import_statement import ImportView
 from kohle.app.tui.views.net_worth import NetWorthView
 from kohle.app.tui.views.statement import StatementView
@@ -24,6 +26,7 @@ from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import open_ledger
 from kohle.domain.domain_errors import DeviceIsReader
 from kohle.infrastructure.device_config import load_device_config
+from kohle.use_cases.operations import Redo, Undo
 
 VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
@@ -31,9 +34,10 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("net-worth", "Net worth", "3", NetWorthView),
     ("budget", "Budget", "4", BudgetView),
     ("import", "Import", "5", ImportView),
+    ("history", "History", "6", HistoryView),
 )
 
-_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back"})
+_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo"})
 
 
 class StatusBar(Static):
@@ -55,6 +59,8 @@ class Shell(Screen):
         Binding("l,right", "tab(1)", "Next tab", show=False),
         Binding("r", "refresh", "Refresh"),
         Binding("escape", "back", "Back", show=False),
+        Binding("u", "undo", "Undo"),
+        Binding("ctrl+r", "redo", "Redo"),
         Binding("colon", "app.command_palette", "Palette"),
         Binding("q", "app.quit", "Quit"),
     ]
@@ -129,6 +135,12 @@ class Shell(Screen):
     def action_refresh(self) -> None:
         self.reload_current()
 
+    def action_undo(self) -> None:
+        self.kohle.write(lambda: Undo(self.kohle.make_session()).execute(), reverted_text)
+
+    def action_redo(self) -> None:
+        self.kohle.write(lambda: Redo(self.kohle.make_session()).execute(), reverted_text)
+
     def action_back(self) -> None:
         if not self._back:
             return
@@ -155,6 +167,8 @@ class KohleApp(App):
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
         for view_id, title, _, _ in VIEWS:
             yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        yield SystemCommand("Undo", "Undo the newest change still in effect", self.shell.action_undo)
+        yield SystemCommand("Redo", "Revert the newest undo", self.shell.action_redo)
         yield SystemCommand("Refresh", "Reload the current screen", self.shell.reload_current)
         # Theming waits for a later release, and screenshots are not a ledger action.
         yield from (c for c in super().get_system_commands(screen) if c.title in ("Keys", "Quit"))

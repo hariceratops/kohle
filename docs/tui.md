@@ -2,8 +2,7 @@
 
 `kohle-tui` is a terminal application over the same ledger and the same use
 cases as `kohle-cli`. This page lists what it shows and the keys it answers
-to. It starts with the Accounts screen; the other screens are added to it as
-they arrive.
+to. It starts with the Accounts screen.
 
 ## Starting
 
@@ -48,11 +47,13 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3`, `4`, `5` | Show Accounts, Statement, Net worth, Budget, Import |
+| `1`, `2`, `3`, `4`, `5`, `6` | Show Accounts, Statement, Net worth, Budget, Import, History |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
+| `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
+| `ctrl+r` | Redo: revert the newest undo |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
-| `:`, `ctrl+p` | Open the command palette, which lists the same screens |
+| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Undo and Redo |
 | `q`, `ctrl+q` | Quit |
 
 In every table:
@@ -252,6 +253,36 @@ an account that does not exist, a statement that fails validation, or a failure
 part-way through the entries. These are the messages `kohle-cli
 import-statement` prints. The keys `1`-`6`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to leave.
+
+## History
+
+Every operation group in the ledger, newest first, as `kohle-cli
+list-operations` lists them (one row per group, without the changes).
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│ group  time              label                              undo         │
+│ 3      2026-03-12 09:41  add-account Savings                -            │
+│ 2      2026-03-12 09:40  rename-account Checking → Current  undone by 4  │
+│ 1      2026-03-12 09:40  add-account Checking               not undoable │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- `time` is local time, and `undo` reads `not undoable`, `undone by N` or `-`,
+  as in the CLI. Groups that are not undoable or are already undone are dimmed.
+  Whether a later group blocks an undo is known only by trying it.
+
+| Key | Does |
+|---|---|
+| `u` | Undo the selected group |
+| `ctrl+r` | Redo the newest undo |
+
+Anywhere in kohle, `u` undoes the newest write still in effect and `ctrl+r`
+redoes the newest undo, as `kohle-cli undo` and `kohle-cli redo` do, with no
+confirmation. The status line says `Undid group 5: <label>` or `Redid group 5:
+<label>`, and the current screen reloads. An undo or redo that cannot be done
+shows the message `kohle-cli` prints, naming the groups in the way, and writes
+nothing. Both keys are off while a filter is open.
 
 ## Reader devices
 
