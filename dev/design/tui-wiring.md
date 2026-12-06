@@ -1687,3 +1687,15 @@ Discoveries made while building, recorded so the design matches the code.
   shows the CLI's "fresh" text.
 - **155: table ids.** `TableEditor.__init__` takes no `id`, so
   `NetWorthView.compose` sets `.id` on its two tables before mounting them.
+- **156: `BudgetLine.key`.** `TableControllerBuilder.for_model` needs a row key,
+  so `BudgetLine` has `key: str`, `"<account>/<period start>"`, with the account
+  label for the two summary rows.
+- **156: click's wording.** The real message is `Invalid value for --to: ...`,
+  without the quotes G12 shows. The tests assert the real output.
+- **156: mixed error types.** `Result.and_then` needs one error type, so
+  `views/budget.py` has two identity helpers (`_as_refusal`, `_as_optional`) to
+  chain `ParseError` and `RangeError`. Widening `and_then`'s error type would
+  be tidier and is left for the user.
+- **156: refused range.** A range the parser refuses leaves the applied range
+  and the table as they were, as the Statement view's parse errors do. A
+  use-case failure still clears the table through `KohleApp.read`.
