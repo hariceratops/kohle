@@ -12,7 +12,6 @@ from textual.binding import Binding
 from textual.message import Message
 from statemachine import StateMachine, State
 
-from kohle.app.tui.widgets.table_editor.row_adder import RowAdder, RowAdderBuilder
 from kohle.app.tui.widgets.table_editor.table_controller import TableControllerBuilder
 from kohle.app.tui.widgets.table_editor.table_edit_policy import EditPolicyBuilder
 from kohle.core.result import Result
@@ -21,8 +20,6 @@ from kohle.app.tui.widgets.table_editor.table_controller import TableControllerB
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import open_ledger
 from kohle.infrastructure.device_config import load_device_config
-from kohle.domain.models import DebitCategory
-from kohle.use_cases.debit_categories import add_debit_category, list_debit_categories
 from textual.logging import TextualHandler
 
 logging.basicConfig(level="NOTSET", handlers=[TextualHandler()])
@@ -236,46 +233,3 @@ class TableEditor(Container):
         row_key, column_key = self.to_table_key()
         value = str(self.table.get_cell(row_key, column_key))
         return CellContext(geometry=CellGeometry(x, y, width, 1), value=value)
-
-
-
-class DemoApp(App):
-    def compose(self) -> ComposeResult:
-        device_config = load_device_config().unwrap()
-        serde_policy = (
-            SerdePolicy
-            .for_model(DebitCategory)
-            .only("category")
-            .build()
-        )
-        edit_policy =  (
-            EditPolicyBuilder
-            .for_model(DebitCategory)
-            .serde_policy(serde_policy.unwrap()) # todo avoid unwrap
-            .visible(["category"])
-            .build()
-        )
-        add_use_case = (
-            RowAdderBuilder
-            .for_fn(add_debit_category)
-            .bind("category", "name")
-            .build()
-        )
-        table_controller = (
-            TableControllerBuilder
-            .for_model(DebitCategory)
-            .serde(serde_policy)
-            .edit_policy(edit_policy)
-            .lister(list_debit_categories)
-            .adder(add_use_case)
-            .build(open_ledger(ledger_path(device_config), ledger_mode(device_config)).unwrap())
-        )
-
-        yield Header()
-        yield TableEditor(table_controller.unwrap())
-        yield Footer()
-
-
-if __name__ == "__main__":
-    DemoApp().run()
-

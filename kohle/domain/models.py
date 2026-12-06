@@ -19,7 +19,6 @@ from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from kohle.db.connection import base
-from kohle.infrastructure.model_serde import PassAll, PassId, SerdePolicy
 
 BASE_CURRENCY = "EUR"
 
@@ -30,12 +29,6 @@ QUANTITY = Numeric(20, 8)
 
 class RegisteredBase(DeclarativeBase):
     __abstract__ = True
-
-    @classmethod
-    def __get_policy__(cls) -> SerdePolicy:
-        mapper = cls.__mapper__
-        relations: dict[str, SerdePolicy] = {r.key: SerdePolicy(PassId(), {}) for r in mapper.relationships}
-        return SerdePolicy(PassAll(), relations)
 
 
 class SoftDeletable:
