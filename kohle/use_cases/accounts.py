@@ -288,7 +288,6 @@ class TreeBreak:
 
 
 def parent_break(ctx: DbTransactionContext, parent: Account) -> Result[TreeBreak | None, AccountError]:
-    """Whether `parent` is an account that must not have a child."""
     posted_res = posted_entry_ids_service(ctx, parent.id)
     if posted_res.is_err:
         return Result.err(posted_res.unwrap_err())
@@ -309,8 +308,7 @@ def parent_break(ctx: DbTransactionContext, parent: Account) -> Result[TreeBreak
 
 
 def ancestors(parents: Mapping[int, int | None], start: int) -> list[int]:
-    """`start`, its parent and so on up. Stops at an id already seen, so that a
-    damaged tree cannot hang the walk."""
+    # Stops at an id already seen, so that a damaged tree cannot hang the walk.
     chain: list[int] = []
     current: int | None = start
     while current is not None and current not in chain:
@@ -340,10 +338,9 @@ def iban_break(iban: str, account_id: int | None, accounts: Iterable[Account]) -
 def revert_tree_break(
     ctx: DbTransactionContext, restored: Collection[RowRef], updated: Mapping[RowRef, Collection[str]]
 ) -> Result[TreeBreak | None, AccountError]:
-    """The first rule a revert leaves broken, looking only at the rows it
-    brought back or re-pointed and what those touch, so that a break elsewhere
-    in the ledger blocks nothing. Asked after the revert has written.
-    """
+    """Looks only at the rows the revert brought back or re-pointed and what
+    those touch, so that a break elsewhere in the ledger blocks nothing. Asked
+    after the revert has written."""
     restored_ids = {row.row_id for row in restored if row.table == "accounts"}
     updated_accounts = {row.row_id: columns for row, columns in updated.items() if row.table == "accounts"}
     placed_ids = restored_ids | {row_id for row_id, columns in updated_accounts.items() if "parent_id" in columns}

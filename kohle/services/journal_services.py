@@ -135,8 +135,6 @@ def set_entry_description_service(
 def entry_account_ids_service(
     ctx: DbTransactionContext, entry_ids: Iterable[int]
 ) -> Result[set[int], JournalError]:
-    """The accounts the lines of these entries post to."""
-
     def op(session: Session) -> set[int]:
         rows = (
             session.query(JournalLine.account_id)
