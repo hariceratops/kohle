@@ -1709,3 +1709,6 @@ Discoveries made while building, recorded so the design matches the code.
   `r` and `q`. The guide says to `tab` out or press `escape`.
 - **157: plugins load on every reload**, and the tests monkeypatch
   `load_plugins` in the view module.
+- **158: footer labels.** `u` and `ctrl+r` are labelled "Undo" and "Redo", both
+  `show=True`. History reloads after every undo and keeps the cursor on the same
+  group key, not the same row index.
