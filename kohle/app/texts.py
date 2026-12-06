@@ -2,6 +2,7 @@
 
 from typing import assert_never
 
+from kohle.use_cases.budgeting import BudgetRow
 from kohle.use_cases.prices import Fresh, NoClose, Stale
 from kohle.use_cases.reporting import EstimateSummary, ValuedRow
 
@@ -30,3 +31,10 @@ def estimates_line(summary: EstimateSummary) -> str:
         f"{summary.estimated} of {summary.holdings} holdings estimated "
         f"({summary.stale} stale, {summary.no_price} at cost)"
     )
+
+
+def budget_note(row: BudgetRow) -> str | None:
+    return ", ".join(
+        ([*(["over"] if row.is_over else []), *(["short"] if row.period.short else [])])
+        + ([f"partial day {row.day} of {row.period.days}"] if row.day is not None else [])
+    ) or None

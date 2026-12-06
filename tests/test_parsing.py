@@ -5,9 +5,12 @@ Design §8.2."""
 from datetime import date
 from decimal import Decimal
 
-import pytest
-
-from kohle.app.parsing import parse_date, parse_decimal, parse_effective_from
+from kohle.app.parsing import (
+    budget_range,
+    parse_date,
+    parse_decimal,
+    parse_effective_from,
+)
 from kohle.domain.models import START
 
 
@@ -30,5 +33,16 @@ def test_each_parser_and_its_messages() -> None:
 
 
 def test_budget_range_defaults_and_refusals() -> None:
-    # TODO: 1 January through today by default; end after today and start after end refused
-    pytest.skip("scaffold")
+    today = date(2026, 2, 12)
+    assert budget_range(None, None, today).unwrap() == (date(2026, 1, 1), today)
+    assert budget_range(None, date(2025, 6, 30), today).unwrap() == (date(2025, 1, 1), date(2025, 6, 30))
+    assert budget_range(date(2025, 12, 15), None, today).unwrap() == (date(2025, 12, 15), today)
+    assert budget_range(today, today, today).unwrap() == (today, today)
+
+    future = budget_range(None, date(2026, 2, 13), today).unwrap_err()
+    assert (future.field, future.problem) == ("to", "2026-02-13 is after today")
+    assert str(future) == "to: 2026-02-13 is after today"
+
+    reversed_ = budget_range(date(2026, 2, 2), date(2026, 2, 1), today).unwrap_err()
+    assert (reversed_.field, reversed_.problem) == ("from", "2026-02-02 is after the last date 2026-02-01")
+    assert str(reversed_) == "from: 2026-02-02 is after the last date 2026-02-01"

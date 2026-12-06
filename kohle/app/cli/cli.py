@@ -11,8 +11,19 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
-from kohle.app.parsing import DEFAULT_MAX_AGE_DAYS, parse_decimal, parse_effective_from
-from kohle.app.texts import OWN_ACCOUNTS, RECEIVABLES, estimates_line, market_status
+from kohle.app.parsing import (
+    DEFAULT_MAX_AGE_DAYS,
+    budget_range,
+    parse_decimal,
+    parse_effective_from,
+)
+from kohle.app.texts import (
+    OWN_ACCOUNTS,
+    RECEIVABLES,
+    budget_note,
+    estimates_line,
+    market_status,
+)
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
@@ -1847,14 +1858,11 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
 def budget_cmd(make_session, start, end):
     """Show spending against caps for each period."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
-    end_date = end.date() if end is not None else today
-    start_date = start.date() if start is not None else date(end_date.year, 1, 1)
-    if end_date > today:
-        raise click.BadParameter(f"{end_date.isoformat()} is after today", param_hint="--to")
-    if start_date > end_date:
-        raise click.BadParameter(
-            f"{start_date.isoformat()} is after the last date {end_date.isoformat()}", param_hint="--from"
-        )
+    window = budget_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
     res = QueryBudget(make_session()).execute(start_date, end_date, today)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
@@ -1867,10 +1875,7 @@ def budget_cmd(make_session, start, end):
             "cap": r.period.cap,
             "spent": r.spent,
             "over/under": r.over,
-            "note": ", ".join(
-                ([*(["over"] if r.is_over else []), *(["short"] if r.period.short else [])])
-                + ([f"partial day {r.day} of {r.period.days}"] if r.day is not None else [])
-            ) or None,
+            "note": budget_note(r),
         }
         for r in report.rows
     ]

@@ -48,7 +48,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3` | Show Accounts, Statement, Net worth |
+| `1`, `2`, `3`, `4` | Show Accounts, Statement, Net worth, Budget |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
@@ -159,6 +159,55 @@ same figures as `kohle-cli net-worth`. There is no period control.
 
 The screen reloads when shown and on `r`, so run `kohle-cli fetch-prices` and
 press `r` to see new closes.
+
+## Budget
+
+Spending against caps over a date range, with the same rows as
+`kohle-cli budget` for the same range.
+
+```text
+ Spent 1400.00 of 1100.00 capped, 2026-01-01 to 2026-02-12
+ from [2026-01-01] to [2026-02-12]
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ account               from        to          cap     spent    over/under  note          │
+│ Food                  2026-01-01  2026-01-31  300.00  100.00   -200.00      -             │
+│ Food                  2026-02-01  2026-02-28  300.00  950.00   650.00       over, partial day 12 of 28 │
+│ Unclassified Expense  2026-01-01  2026-02-12  -       7.00     -           -             │
+│ (uncapped)            2026-01-01  2026-02-12  -       0.00     -           -             │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- The range is two typed dates, `YYYY-MM-DD`. It starts as 1 January of this
+  year through today, as `kohle-cli budget` does. An emptied field means its
+  default: an empty `to` is today, an empty `from` is 1 January of the `to`
+  year. The range stays as you applied it until you change it. There is no
+  stepping.
+- Each cap period that overlaps the range has a row with its own start and end,
+  which may reach past the range, its cap, what was spent in it, how far over
+  (positive) or under (negative) the cap it is, and a note: `over`, `short`,
+  or `partial day N of M` for the running period. Periods are the cap's own
+  recurrence, not months.
+- The `Unclassified Expense` and `(uncapped)` rows follow, with the range as
+  their dates.
+- Overshoot is red: the over/under and note cells of an over-cap row, and the
+  spent total in the strip when it exceeds the capped total.
+- The strip sums the spent and the cap of the cap-period rows shown. It leaves
+  out the two summary rows. A cap on a parent and on its child count the
+  child's spending twice, and periods are shown whole, even where they reach
+  past the range.
+
+| Key | Does |
+|---|---|
+| `f` | Edit the range: focus the `from` field |
+| `tab`, `shift+tab` | Move between `from`, `to` and the table |
+| `enter` in a field | Apply the typed range |
+| `escape` in a field | Put back the applied range and return to the table |
+
+A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
+in the status line and nothing is queried. A `to` after today shows `to:
+2027-01-01 is after today`, and a `from` after the `to` shows `from:
+2026-12-10 is after the last date 2026-12-06`: the messages `kohle-cli budget`
+prints, with the field named. The table keeps the last applied range.
 
 ## Reader devices
 

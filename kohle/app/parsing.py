@@ -55,3 +55,22 @@ def parse_effective_from(field: str, text: str) -> Result[date, ParseError]:
     if parsed is None:
         return Result.err(ParseError(field, text, "start or a date YYYY-MM-DD"))
     return Result.ok(parsed)
+
+
+@dataclass(frozen=True, slots=True)
+class RangeError(Exception):
+    field: str
+    problem: str
+
+    def __str__(self) -> str:
+        return f"{self.field}: {self.problem}"
+
+
+def budget_range(start: date | None, end: date | None, today: date) -> Result[tuple[date, date], RangeError]:
+    end = end if end is not None else today
+    start = start if start is not None else date(end.year, 1, 1)
+    if end > today:
+        return Result.err(RangeError("to", f"{end.isoformat()} is after today"))
+    if start > end:
+        return Result.err(RangeError("from", f"{start.isoformat()} is after the last date {end.isoformat()}"))
+    return Result.ok((start, end))
