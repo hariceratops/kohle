@@ -1724,3 +1724,9 @@ Discoveries made while building, recorded so the design matches the code.
   while the table is still in `editing`; §3.5's "hides on committed" holds.
 - **159: parent column.** G3's fourth `parent` column was built, so anything that
   assumed three account columns changed.
+- **160: marking an entry as imported in tests.** `is_imported` tests for a
+  digits-colon reference prefix, which the CLI `record` command cannot produce,
+  so the tests set `reference = "1:abc"` in the database directly.
+- **160: columns.** `readonly(...)` lists the read-only columns, so
+  `description` is simply left out of it; §5.2's "read-only until 160" is that
+  list.
