@@ -11,6 +11,7 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
+from kohle.app.parsing import parse_decimal, parse_effective_from
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
@@ -145,10 +146,10 @@ class DecimalParamType(click.ParamType):
     name = "decimal"
 
     def convert(self, value, param, ctx):
-        try:
-            return Decimal(value)
-        except InvalidOperation:
-            self.fail(f"{value!r} is not a valid decimal", param, ctx)
+        parsed = parse_decimal("value", value)
+        if parsed.is_err:
+            self.fail(parsed.unwrap_err().problem, param, ctx)
+        return parsed.unwrap()
 
 
 DECIMAL = DecimalParamType()
@@ -158,12 +159,10 @@ class EffectiveFromType(click.ParamType):
     name = "start|YYYY-MM-DD"
 
     def convert(self, value, param, ctx):
-        if value == "start":
-            return START
-        try:
-            return datetime.strptime(value, "%Y-%m-%d").date()  # noqa: DTZ007 - a calendar date, no zone
-        except ValueError:
-            self.fail(f"{value!r} is not start or a date YYYY-MM-DD", param, ctx)
+        parsed = parse_effective_from("from", value)
+        if parsed.is_err:
+            self.fail(parsed.unwrap_err().problem, param, ctx)
+        return parsed.unwrap()
 
 
 EFFECTIVE_FROM = EffectiveFromType()
@@ -900,15 +899,15 @@ def entries_in_period(make_session, account_name, start, end):
             # handle onto the line, and entries-in-period is otherwise the
             # only place a classified-away line's id can be read at all
             # (design §4.1).
-            "entry_id": line.entry.id,
-            "date": line.entry.entry_date,
-            "description": line.entry.description,
-            "counterparty": line.entry.counterparty_name or "-",
+            "entry_id": line.entry_id,
+            "date": line.entry_date,
+            "description": line.description,
+            "counterparty": line.counterparty or "-",
             "side": "dr" if line.is_debit else "cr",
             "quantity": line.quantity,
-            "unit": line.unit.identifier,
+            "unit": line.unit,
             "value": line.value,
-            **({"priced in": line.price_unit.identifier if line.price_unit else BASE_CURRENCY} if priced else {}),
+            **({"priced in": line.price_unit or BASE_CURRENCY} if priced else {}),
         }
         for line in lines
     ]

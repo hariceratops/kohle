@@ -131,7 +131,7 @@ def test_import_statement_creates_balanced_entries(session: Session) -> None:
     assert len(checking_lines) == 2
     # Money out is a credit on the asset account, money in a debit.
     assert {line.is_debit for line in checking_lines} == {True, False}
-    assert all(line.unit.identifier == "EUR" for line in checking_lines)
+    assert all(line.unit == "EUR" for line in checking_lines)
 
 
 def test_import_statement_routes_by_sign(session: Session) -> None:

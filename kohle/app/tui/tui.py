@@ -14,6 +14,7 @@ from textual.widgets import Footer, Static, TabbedContent, TabPane
 from kohle.app.tui.colours import ERROR
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
+from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
@@ -23,6 +24,7 @@ from kohle.infrastructure.device_config import load_device_config
 
 VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
+    ("statement", "Statement", "2", StatementView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back"})
@@ -96,6 +98,10 @@ class Shell(Screen):
 
     def show_view(self, view_id: str) -> None:
         self._tabs().active = view_id
+
+    def open_statement(self, account_id: int) -> None:
+        self.query_one(StatementView).open(account_id)
+        self.show_view("statement")
 
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         event.stop()

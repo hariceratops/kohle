@@ -1,0 +1,149 @@
+from collections.abc import Callable
+from datetime import date, timedelta
+from typing import ClassVar
+
+from rich.text import Text
+from sqlalchemy.orm import Session
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.widgets import Static
+
+from kohle.app.parsing import parse_date
+from kohle.app.tui.views import View
+from kohle.app.tui.widgets.range_bar import RangeBar
+from kohle.app.tui.widgets.table_editor.table_controller import (
+    TableController,
+    TableControllerBuilder,
+)
+from kohle.app.tui.widgets.table_editor.table_edit_policy import EditPolicyBuilder
+from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
+from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
+    TableEditorBuildFailed,
+)
+from kohle.core.result import Result
+from kohle.use_cases.journal import QueryAccountStatement, StatementLine
+
+NO_ACCOUNT = "Open an account's statement with enter on the Accounts screen."
+DEFAULT_DAYS = 30
+
+
+def default_range(today: date) -> tuple[date, date]:
+    # A month-to-date or year-to-date default is empty-length on the 1st.
+    return today - timedelta(days=DEFAULT_DAYS - 1), today
+
+
+def shifted(start: date, end: date, forward: bool) -> tuple[date, date]:
+    """The adjacent range of the same inclusive length, never overlapping."""
+    length = end - start
+    if forward:
+        return end + timedelta(days=1), end + timedelta(days=1) + length
+    return start - timedelta(days=1) - length, start - timedelta(days=1)
+
+
+def statement_table(
+    make_session: Callable[[], Session],
+) -> Result[TableController[StatementLine], TableEditorBuildFailed]:
+    columns = ["entry_date", "description", "is_debit", "quantity", "unit"]
+    return (
+        TableControllerBuilder.for_model(StatementLine, key="line_id")
+        .edit_policy(
+            EditPolicyBuilder.for_model(StatementLine)
+            .visible(columns)
+            .headers({"entry_date": "date", "is_debit": "side"})
+            .render("is_debit", lambda row: "dr" if row.is_debit else "cr")
+            .render("quantity", lambda row: f"{row.quantity.normalize():f}")
+            .readonly(columns)
+            .build()
+        )
+        .build(make_session)
+    )
+
+
+class StatementView(View):
+    TABLES = (statement_table,)
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("f", "edit_range", "Range"),
+        Binding("left_square_bracket", "shift(False)", "Earlier"),
+        Binding("right_square_bracket", "shift(True)", "Later"),
+    ]
+
+    DEFAULT_CSS = "StatementView #heading { height: 1; }"
+
+    def __init__(self, make_session: Callable[[], Session]) -> None:
+        super().__init__(make_session)
+        self.account_id: int | None = None
+        # None until first loaded: "today" is read then, not at import.
+        self.range: tuple[date, date] | None = None
+
+    def compose(self) -> ComposeResult:
+        self.heading = Static(NO_ACCOUNT, id="heading")
+        self.bar = RangeBar()
+        self.table = TableEditor(statement_table(self.make_session))
+        yield self.heading
+        yield self.bar
+        yield self.table
+
+    def open(self, account_id: int) -> None:
+        self.account_id = account_id
+
+    def _applied(self) -> tuple[date, date]:
+        if self.range is None:
+            self.range = default_range(date.today())  # noqa: DTZ011 - the user's local date, by design
+        return self.range
+
+    def _query(self, start: date, end: date) -> bool:
+        """Show the statement for the range; a refused load clears the screen."""
+        account_id = self.account_id
+        assert account_id is not None
+        statement = self.kohle.read(lambda: QueryAccountStatement(self.make_session()).execute(account_id, start, end))
+        if statement is None:
+            self.heading.update("Statement")
+            self.table.show([])
+            return False
+        self.heading.update(Text(f"Statement: {statement.account}"))
+        self.table.show(statement.lines)
+        return True
+
+    def reload(self) -> None:
+        start, end = self._applied()
+        self.bar.show(start, end)
+        if self.account_id is None:
+            self.heading.update(NO_ACCOUNT)
+            self.table.show([])
+            return
+        self._query(start, end)
+
+    def focus_table(self) -> None:
+        self.table.focus_table()
+
+    def _apply(self, start: date, end: date) -> None:
+        if self.account_id is None or self._query(start, end):
+            self.range = (start, end)
+            self.bar.show(start, end)
+
+    def action_edit_range(self) -> None:
+        self.bar.focus_start()
+
+    def action_shift(self, forward: bool) -> None:
+        # From the applied range, not from unapplied text in the fields.
+        self._apply(*shifted(*self._applied(), forward))
+
+    def on_range_bar_applied(self, event: RangeBar.Applied) -> None:
+        event.stop()
+        # The parse Results are chained, not opened: only `KohleApp` opens a Result.
+        (
+            parse_date("from", event.start)
+            .and_then(lambda start: parse_date("to", event.end).map(lambda end: (start, end)))
+            .map(self._apply_typed)
+            .map_err(lambda err: self.kohle.say(str(err), error=True))
+        )
+
+    def _apply_typed(self, span: tuple[date, date]) -> None:
+        self._apply(*span)
+        self.table.focus_table()
+
+    def on_range_bar_cancelled(self, event: RangeBar.Cancelled) -> None:
+        event.stop()
+        self.bar.show(*self._applied())
+        self.table.focus_table()

@@ -296,8 +296,8 @@ def test_the_palette_offers_the_screens_and_no_theme_or_screenshot(session_facto
 
     async def scenario(pilot) -> None:
         titles = [c.title for c in app.get_system_commands(app.shell)]
-        assert titles[:2] == ["Accounts", "Refresh"]
-        assert set(titles) == {"Accounts", "Refresh", "Keys", "Quit"}
+        assert titles[:3] == ["Accounts", "Statement", "Refresh"]
+        assert set(titles) == {"Accounts", "Statement", "Refresh", "Keys", "Quit"}
         await pilot.press("colon")
         assert app.screen is not app.shell
         await pilot.press("escape")

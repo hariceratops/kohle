@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from kohle.core.result import Result
 from kohle.domain.domain_errors import (
+    AccountError,
     BalanceError,
     BaseCurrencyAsCrossUnit,
     DuplicateReferenceInStatement,
@@ -39,6 +40,7 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
 from kohle.plugin.importer_plugin import CashRow, SecurityRow, StatementRow
 from kohle.services.account_services import (
+    account_by_id_service,
     descendant_account_ids_service,
     get_account_by_name_service,
     list_accounts_service,
@@ -627,11 +629,61 @@ class ImportStatement(UnitOfWork[int, ImportStatementError]):
         return self._run(use_case)
 
 
-class QueryJournalByPeriod(UnitOfWork[list[JournalLine], QueryJournalByPeriodError]):
+@dataclass(frozen=True, slots=True)
+class StatementLine:
+    line_id: int
+    entry_id: int
+    entry_date: date
+    description: str
+    counterparty: str | None
+    is_debit: bool
+    quantity: Decimal
+    unit: str
+    value: Decimal
+    price_unit: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Statement:
+    account: str
+    lines: list[StatementLine]
+
+
+def _period_lines(
+    ctx: DbTransactionContext, account_id: int, start: date, end: date, start_text: str, end_text: str
+) -> Result[list[StatementLine], JournalError | EndDatePrecedesStartDateError]:
+    """The one query behind `entries-in-period` and the TUI's statement, so the
+    two list the same lines by construction. The texts are what the refusal
+    quotes: the CLI quotes what the user typed."""
+    if start >= end:
+        return Result.err(EndDatePrecedesStartDateError(start_text, end_text))
+    found = query_lines_by_period_service(ctx, account_id, start, end)
+    if found.is_err:
+        return Result.err(found.unwrap_err())
+    return Result.ok(
+        [
+            StatementLine(
+                line_id=line.id,
+                entry_id=line.entry.id,
+                entry_date=line.entry.entry_date,
+                description=line.entry.description,
+                counterparty=line.entry.counterparty_name,
+                is_debit=line.is_debit,
+                quantity=line.quantity,
+                unit=line.unit.identifier,
+                value=line.value,
+                price_unit=line.price_unit.identifier if line.price_unit else None,
+            )
+            for line in found.unwrap()
+        ]
+    )
+
+
+class QueryJournalByPeriod(UnitOfWork[list[StatementLine], QueryJournalByPeriodError]):
     def execute(
         self, account_name: str, start_date_str: str, end_date_str: str
-    ) -> Result[list[JournalLine], QueryJournalByPeriodError]:
-        def use_case(ctx: DbTransactionContext) -> Result[list[JournalLine], QueryJournalByPeriodError]:
+    ) -> Result[list[StatementLine], QueryJournalByPeriodError]:
+        def use_case(ctx: DbTransactionContext) -> Result[list[StatementLine], QueryJournalByPeriodError]:
             account_res = get_account_by_name_service(ctx, account_name)
             if account_res.is_err:
                 return Result.err(account_res.unwrap_err())
@@ -643,12 +695,32 @@ class QueryJournalByPeriod(UnitOfWork[list[JournalLine], QueryJournalByPeriodErr
             if end_res.is_err:
                 return Result.err(end_res.unwrap_err())
 
-            start_date = start_res.unwrap()
-            end_date = end_res.unwrap()
-            if start_date >= end_date:
-                return Result.err(EndDatePrecedesStartDateError(start_date_str, end_date_str))
+            lines_res = _period_lines(
+                ctx, account_res.unwrap().id, start_res.unwrap(), end_res.unwrap(), start_date_str, end_date_str
+            )
+            if lines_res.is_err:
+                return Result.err(lines_res.unwrap_err())
+            return Result.ok(lines_res.unwrap())
 
-            return query_lines_by_period_service(ctx, account_res.unwrap().id, start_date, end_date)
+        return self._run(use_case)
+
+
+QueryAccountStatementError = AccountError | JournalError | EndDatePrecedesStartDateError
+
+
+class QueryAccountStatement(UnitOfWork[Statement, QueryAccountStatementError]):
+    """An account's lines over a range, keyed by id: a screen holds the id and
+    the dates it stepped to, and a name would go stale on a rename."""
+
+    def execute(self, account_id: int, start: date, end: date) -> Result[Statement, QueryAccountStatementError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Statement, QueryAccountStatementError]:
+            account_res = account_by_id_service(ctx, account_id)
+            if account_res.is_err:
+                return Result.err(account_res.unwrap_err())
+            lines_res = _period_lines(ctx, account_id, start, end, start.isoformat(), end.isoformat())
+            if lines_res.is_err:
+                return Result.err(lines_res.unwrap_err())
+            return Result.ok(Statement(account_res.unwrap().name, lines_res.unwrap()))
 
         return self._run(use_case)
 

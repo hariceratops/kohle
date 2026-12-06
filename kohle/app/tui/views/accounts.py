@@ -43,6 +43,10 @@ class AccountsView(View):
         self.table = TableEditor(accounts_table(self.make_session))
         yield self.table
 
+    def on_table_editor_row_chosen(self, event: TableEditor.RowChosen) -> None:
+        event.stop()
+        self.kohle.shell.open_statement(event.row.id)
+
     def reload(self) -> None:
         rows = self.kohle.read(lambda: ListAccount(self.make_session()).execute())
         self.table.show(rows or [])

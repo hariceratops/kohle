@@ -48,7 +48,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1` | Show Accounts |
+| `1`, `2` | Show Accounts, Statement |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
@@ -75,9 +75,56 @@ under their parent. `-` means the account has no IBAN.
 |---|---|
 | `h` / `left` | Collapse the account, or move to its parent |
 | `l` / `right` | Expand the account |
+| `enter` | Open the account's statement |
 
 Collapsed accounts and the cursor position stay as they are across a refresh.
 An active filter keeps the parents of the accounts it matches.
+
+## Statement
+
+The statement lists the lines posted to one account over a date range, one row
+per line: the entry's date and description, whether the line is a debit (`dr`)
+or a credit (`cr`), and its quantity and unit. There is no running balance. It
+shows exactly the lines `kohle-cli entries-in-period` lists for the same
+account and range, except that quantities are shown in full instead of rounded
+to cents.
+
+```text
+ Statement: Checking
+ from [2026-03-01] to [2026-03-30]
+┌──────────────────────────────────────────────────────────────────────────┐
+│ date         description              side      quantity    unit         │
+│ 2026-03-05   market                   cr        12.5        EUR          │
+│ 2026-03-10   bakery                   cr        4           EUR          │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+Press `enter` on an account in Accounts to open its statement; `escape`
+returns to Accounts. Before an account has been opened the screen says so and
+shows nothing.
+
+The range is two typed dates, `YYYY-MM-DD`. It starts as the 30 days ending
+today and stays as you left it when you open another account. It does not
+snap to budget or payday periods.
+
+| Key | Does |
+|---|---|
+| `f` | Edit the range: focus the `from` field |
+| `tab`, `shift+tab` | Move between `from`, `to` and the table |
+| `enter` in a field | Apply the typed range |
+| `escape` in a field | Put back the applied range and return to the table |
+| `[` | Shift the range back by its own length |
+| `]` | Shift the range forward by its own length |
+
+`[` and `]` move to the adjacent range of the same inclusive length: from
+`2026-03-01` to `2026-03-30`, `]` gives `2026-03-31` to `2026-04-29`. They step
+from the applied range, not from text you have typed but not applied.
+
+A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
+in the status line and nothing is queried. A range whose `to` is not after its
+`from` is refused with the message `kohle-cli entries-in-period` prints, so a
+one-day range is refused too, and the table is emptied until you apply a valid
+range or press `r`.
 
 ## Reader devices
 
