@@ -14,12 +14,26 @@ Layering per `AGENTS.md` stays `app -> use_cases -> services ->
 infrastructure/domain`. Only services touch a `Session`. Functions return
 `Result[T, E]`; domain errors are `Exception` subclasses used as values.
 
+**Revision (2026-12-06).** The first version of this design deleted the
+user's table editor and replaced it with declaration dataclasses checked by a
+test. That editor is `TableController`, its builders and build errors, the
+editing state machine and the in-place cell editor. The user rejected the
+deletion: "a generic type safe controller for all tables is useful". This
+version keeps that abstraction and adapts it to the spec (§3, with the
+old-to-new mapping in §3.6). What changed elsewhere follows from that:
+
+- the text editor is in place again, not a modal (§3.5);
+- `escape` and the gating of the global keys go through the state machine
+  (§2.6, §3.4);
+- the structural guards check that every table builds (§8.3).
+
+The rejected first version is recorded under Alternatives rejected (§10), so
+it is not proposed again.
+
 **Upstream state this design assumes.**
 
-- The spec is in `dev/specs/`, so it is treated as frozen. It and issues
-  153–161 are untracked, and the inbox brief shows as deleted. The working
-  branch is `main`; the implementer branches first (`git switch -c
-  tui-wiring`).
+- The spec is in `dev/specs/` and frozen. It, issues 153–161 and the test
+  sites (`f838889`) are committed on the `tui-wiring` branch.
 - Where the spec or the issues are silent, underspecified or contradict each
   other, §12 lists it. Each item says what this design assumes until the user
   answers. Nothing there is decided silently.
@@ -32,53 +46,65 @@ infrastructure/domain`. Only services touch a `Session`. Functions return
 
 | Concern | Decision | § |
 |---|---|---|
-| App structure | One `Shell` screen: header, `TabbedContent` with six views, status bar, footer. Modal screens for the cell editor, the fuzzy picker and the palette. Global keys live on `Shell`, not on the App, so a modal suppresses them. | 2 |
-| The one seam to the use cases | `KohleApp.read(thunk)` and `KohleApp.write(thunk, said)`. Each thunk is `UseCase(app.make_session()).execute(...)`. `write` checks the reader refusal first, shows errors, and reloads the current view. Nothing else in `kohle/app/tui/` calls `unwrap`. | 2.4 |
+| App structure | One `Shell` screen: header, `TabbedContent` with six views, status bar, footer. Modal screens for the fuzzy picker and the palette; the text editor is in place (§3.5). Global keys live on `Shell`, not on the App, so a modal suppresses them, and `check_action` does while a table is editing or filtering (§3.4). | 2 |
+| The one seam to the use cases | `KohleApp.read(thunk)` and `KohleApp.write(thunk, said)`. Each thunk is `UseCase(app.make_session()).execute(...)`. `write` checks the reader refusal first, shows errors, and reloads the current view. Nothing else opens a use case's `Result`. | 2.4 |
 | Startup | `startup() -> Result[KohleApp, Exception]` reads config, resolves and opens the ledger; `main()` prints `Error: <message>` and exits 1 on failure, exactly as the CLI prints it. | 2.1 |
-| Generic table layer | `TableSpec[R]` (row dataclass, key field, optional parent field), `Column[R]` (field, header, render, optional `CellEdit`), one widget `KohleTable(DataTable)` with vim keys, tree mode, `/` filter and cursor persistence. No controller class, no builders, no state machine, no serde. | 3 |
-| Edits | `CellEdit` binds a column to an edit use-case class (`execute(id, value) -> Result[Edited, E]`). The editor is a `ModalScreen` that stays open with the typed text on any refusal. Parent is chosen in a `FuzzyPicker` with a `(top level)` choice. IBAN clears through `ctrl+x`. | 3.3 |
+| Generic table layer | The user's table editor, kept and adapted. `TableController[R]` is generic over a frozen row dataclass. `TableControllerBuilder` builds it from `EditPolicyBuilder` and `ColumnEditorBuilder`, and returns every declaration mistake at once as `TableEditorBuildFailed`. One widget, `TableEditor[R]`, has vim keys, tree mode, a `/` filter, cursor persistence and a `navigation` / `filtering` / `editing` state machine. Views read; the controller renders and binds edits. No serde, no `RowAdder`. | 3 |
+| Edits | A `ColumnEditor` binds a column to an edit use-case class (`execute(id, value) -> Result[Edited, E]`). `TableController.request_edit` runs it as `UseCase(make_session()).execute(...)` through `KohleApp.write`. The text editor is the in-place `TableCellEditor`, which stays open with the typed text on any refusal. Parent is chosen in a modal `FuzzyPicker` with a `(top level)` choice. IBAN clears through `ctrl+x`. | 3.3–3.5 |
 | Row dataclasses | `ListAccount` returns `AccountRow`. `QueryJournalByPeriod` returns `StatementLine`. New `QueryAccountStatement(account_id, start, end)` returns `Statement`. Reports and `ListOperations` are unchanged; the two report views flatten into app-layer rows. | 4 |
 | Date ranges | Two typed fields (`RangeBar`), parsed by the shared `parse_date`. No calendar picker. Statement steps with `[` / `]` by its own inclusive length. Budget uses the CLI's defaults and validation through the shared `budget_range`. | 5.2, 5.4, 6.1 |
 | Import | A form: plugin `Select`, account `Input`s with suggestions, typed path. The orchestration moves to `kohle/app/importing.py` and the CLI calls it too. No file tree. | 5.5, 6.2 |
 | Shared app-layer modules | `kohle/app/parsing.py` (value parsers, range rules, the max-age default), `kohle/app/importing.py` (plugin then `ImportStatement`), `kohle/app/texts.py` (wording both frontends print). The CLI's existing helpers move there unchanged. | 6 |
 | Reader devices | `KohleApp.reader: DeviceIsReader \| None`, set once at startup. `write` refuses with it before calling the thunk. `e` refuses before opening an editor. | 7 |
 | Concurrency | Single-threaded: every use case runs synchronously on Textual's event loop. No workers. | 10 |
-| Tests | Textual pilot through `asyncio.run` (no new dependency), `time_machine` for today, the existing fixtures and write guard. Structural guards: imports, layering, `unwrap` placement, spec fields, reader completeness. A CLI output oracle captured before the first CLI change. | 8 |
+| Tests | Textual pilot through `asyncio.run` (no new dependency), `time_machine` for today, the existing fixtures and write guard. Structural guards: imports, layering, `unwrap` placement, every table builds, reader completeness. A CLI output oracle captured before the first CLI change. | 8 |
 | Migrations | None. | – |
 
 **New files**
 
 | File | Contents | Slice |
 |---|---|---|
-| `kohle/app/tui/table.py` | `Column`, `CellEdit`, `EditsById`, `TableSpec`, `KohleTable`, the two colour styles | 153, edits 159 |
-| `kohle/app/tui/editors.py` | `CellEditor`, `FuzzyPicker` | 159 |
-| `kohle/app/tui/range_bar.py` | `RangeBar` | 154 |
-| `kohle/app/tui/views/__init__.py` | `View` base | 153 |
-| `kohle/app/tui/views/accounts.py` | `AccountsView`, its `TableSpec` | 153, 159 |
-| `kohle/app/tui/views/statement.py` | `StatementView` | 154, 160 |
-| `kohle/app/tui/views/net_worth.py` | `NetWorthView`, `HoldingRow` | 155 |
-| `kohle/app/tui/views/budget.py` | `BudgetView`, `BudgetLine` | 156 |
+| `kohle/app/tui/widgets/table_editor/fuzzy_picker.py` | `FuzzyPicker` | 159 |
+| `kohle/app/tui/widgets/range_bar.py` | `RangeBar` | 154 |
+| `kohle/app/tui/colours.py` | the two colour styles (§2.8) | 153 |
+| `kohle/app/tui/views/__init__.py` | `View` base, with `TABLES` | 153 |
+| `kohle/app/tui/views/accounts.py` | `AccountsView`, `accounts_table` | 153, 159 |
+| `kohle/app/tui/views/statement.py` | `StatementView`, `statement_table` | 154, 160 |
+| `kohle/app/tui/views/net_worth.py` | `NetWorthView`, `HoldingRow`, `holdings_table`, `subtotals_table` | 155 |
+| `kohle/app/tui/views/budget.py` | `BudgetView`, `BudgetLine`, `budget_table` | 156 |
 | `kohle/app/tui/views/import_statement.py` | `ImportView` | 157 |
-| `kohle/app/tui/views/history.py` | `HistoryView` | 158 |
+| `kohle/app/tui/views/history.py` | `HistoryView`, `history_table` | 158 |
 | `kohle/app/parsing.py` | §6.1 | 154 (grows in 156, 157) |
 | `kohle/app/importing.py` | §6.2 | 157 |
 | `kohle/app/texts.py` | §6.3 | 155 (grows each slice) |
 | `docs/tui.md` | The guide's "Terminal interface" page | 153 (grows each slice) |
 | `tests/tui_helpers.py` | pilot runner and readers (§8.1) | 153 |
 | `tests/tui_wiring_baseline.py`, `tests/fixtures/tui_wiring_baseline.txt` | CLI output oracle, captured from pre-feature code (§8.4) | 153, second commit |
+| `tests/test_table_controller.py` | the builders, the controller and the state machine, without Textual (§8.2) | 153, grows in 159 |
 | `tests/test_tui_*.py`, `tests/test_parsing.py`, `tests/test_importing.py` | §8, §11 | per slice |
 
-**Deleted (153, first commit):** `kohle/infrastructure/model_serde.py`;
-`tests/test_model_serde.py`; `__get_policy__` and the `model_serde` import in
-`kohle/domain/models.py`; `SerializationFailed` in
-`kohle/infrastructure/infra_errors.py` (its only user is the old controller);
-`kohle/app/tui/provider.py`; `kohle/app/tui/screens/`;
-`kohle/app/tui/styles/`; `kohle/app/tui/widgets/` (dialog, tabbed pane, table
-editor, controller, builders, build errors, the three `DemoApp`s, the untracked
-stray `widgets/kohle.db`); the `AppPalleteCommands` copy in `tui.py`.
-`python-statemachine` stays a dependency: the Deutsche Bank plugin uses it.
+**Deleted (153, first commit):**
 
-**Changed:** `kohle/app/tui/tui.py` (rewritten); `kohle/app/cli/cli.py`
+- `kohle/infrastructure/model_serde.py` and `tests/test_model_serde.py`;
+- `__get_policy__` and the `model_serde` import in `kohle/domain/models.py`;
+- `SerializationFailed` in `kohle/infrastructure/infra_errors.py`, whose only
+  user is the old `populate_rows`;
+- `kohle/app/tui/provider.py`, `kohle/app/tui/screens/` and
+  `kohle/app/tui/styles/`;
+- `kohle/app/tui/widgets/dialog/` and `widgets/tabbed_pane/`: two `DemoApp`s
+  and an unused `ListDialog` (§12 G16);
+- in `widgets/table_editor/`: `row_adder.py`, the third `DemoApp`, and the
+  `DebitCategory` / `debit_categories` imports in `table_editor.py`;
+- the `AppPalleteCommands` copy in `tui.py`.
+
+The rest of `widgets/table_editor/` is kept and adapted (§3.6).
+`python-statemachine` stays a dependency: the Deutsche Bank plugin and
+`TableEditorStateMachine` use it.
+
+**Changed:** `kohle/app/tui/tui.py` (rewritten);
+`kohle/app/tui/widgets/table_editor/` (`table_controller.py`,
+`table_edit_policy.py`, `column_editor.py`, `table_editor_build_errors.py`,
+`table_editor.py`, all kept and adapted, §3.6); `kohle/app/cli/cli.py`
 (calls the shared modules; output unchanged); `kohle/use_cases/accounts.py`
 (`AccountRow`), `journal.py` (`StatementLine`, `Statement`,
 `QueryAccountStatement`); `kohle/domain/domain_errors.py`
@@ -103,6 +129,9 @@ becomes `line.unit`); `docs/mkdocs.yml`, `docs/getting-started.md`; `AGENTS.md`,
   `tests/pre_feature_baseline.py`, `tests/undo_baseline.py`).
 - **Registries that tests iterate**, like `test_reader.py`'s `_WRITE_ARGV`, so
   a new write path cannot slip past the guard (§8.3).
+- **The user's table editor** (`widgets/table_editor/`): builders that take
+  sub-builders' `Result`s, one controller per table, and a state machine for
+  the widget's modes (§3).
 
 ---
 
@@ -190,7 +219,10 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
   returns it.
 - **`View(Vertical)`** (`views/__init__.py`) is the base of the six views.
   Its one method, `reload()`, is what the shell calls when the view is shown,
-  on `r`, and after a write. Each view loads only through `app.read`.
+  on `r`, and after a write. Each view loads only through `app.read`, once
+  per reload, and passes rows to its tables. Its class attribute `TABLES`
+  lists the functions that declare its tables (§3.1), for the structural test
+  (§8.3).
 - **The name `VIEWS`**, not `SCREENS`: `App.SCREENS` is Textual's registry of
   installable screens.
 
@@ -219,7 +251,8 @@ class KohleApp(App):
 - **This is where every `Result` from a use case is opened.** Views receive a
   value or `None`; editors receive `None` or the error. A structural test
   (§8.3) holds `unwrap` and `unwrap_err` in `kohle/app/tui/` to `startup`,
-  `main`, `read` and `write`.
+  `main`, `read` and `write`, plus the two places the table layer opens its
+  own build `Result`s (§3.2, §3.4).
 - **The status text is the error's own `str`**, the same text the CLI puts
   after `Error: `. Nothing branches on the error's type. `LedgerBusy` and the
   wrapped unexpected exceptions from `DbTransaction` are shown the same way.
@@ -228,11 +261,14 @@ class KohleApp(App):
 - **After a successful write the current view reloads.** If that reload
   fails, the status shows `<said> — refresh failed: <error>`, so the user is
   not told the write failed when it did not.
-- **No controller class.** The old `TableController` existed to bridge serde
-  `Record`s and the builders; what remains of its job (call the use case, open
-  the `Result`) is these two methods. The spec's "the table controller never
-  opens a `UnitOfWork`" holds because nothing in `kohle/app/tui/` imports
-  `DbTransaction`, `DbTransactionContext` or a service (§8.3).
+- **The table controller binds; `read` and `write` open.** A
+  `TableController` builds an edit's use case,
+  `UseCase(make_session()).execute(id, value)`, and returns its `Result`
+  unopened. `TableEditor` passes that call to `write` as the thunk (§3.3). So
+  the reader refusal, the status bar and the reload have one home. The spec's
+  "the table controller never opens a `UnitOfWork`" holds because nothing in
+  `kohle/app/tui/` imports `DbTransaction`, `DbTransactionContext`,
+  `UnitOfWork` or a service (§8.3).
 
 ### 2.5 Freshness
 
@@ -261,7 +297,7 @@ survives reloads; only the rows are replaced.
 | `u` | undo the newest group in the ledger (History: the selected group) | 158 |
 | `ctrl+r` | redo | 158 |
 
-**In every table** (`KohleTable`, §3.2): `j`/`down`, `k`/`up`, `gg`/`home`,
+**In every table** (`TableEditor`, §3.4): `j`/`down`, `k`/`up`, `gg`/`home`,
 `G`/`end`, `/` filter, `enter` choose. Tree mode adds `h`/`left` (collapse, or
 go to the parent) and `l`/`right` (expand). Tables with several editable
 columns add `w` / `b` (next / previous column). `e` edits (159).
@@ -277,21 +313,24 @@ selected group.
 - **Why `w` / `b` for columns.** `h` / `l` belong to the tree; `tab` moves
   focus between a view's inputs and its table. `w` / `b` are vim's next and
   previous word.
-- **`gg`.** Textual has no key sequences. `KohleTable` binds `g` to set a
+- **`gg`.** Textual has no key sequences. `TableEditor` binds `g` to set a
   pending flag; a second `g` jumps to the top, and any other key clears it.
 - **`escape` goes back**, first match wins:
-  1. a modal (editor, picker, palette) closes, writing nothing;
-  2. an open `/` filter closes and clears;
-  3. focus in a text input returns to the view's table, discarding unapplied
+  1. a modal (picker, palette) closes, writing nothing;
+  2. a table that is not navigating sends `cancel` (§3.4): an open cell editor
+     closes, writing nothing, and an open `/` filter closes and clears;
+  3. focus in a range input returns to the view's table, discarding unapplied
      range text;
   4. otherwise the previous tab is shown. The shell keeps a stack of tabs: any
      switch pushes the tab left, `escape` pops. At the bottom of the stack
      `escape` does nothing; it never quits.
 - **`r` for refresh**, not `ctrl+l`: one stroke, and distinct enough from
   `ctrl+r` (redo) that a slip only refreshes.
-- **Undo and redo are on `Shell`, not on the App,** so `u` and `ctrl+r` typed
-  inside an editor or the picker never reach them. Textual keeps App bindings
-  active under a modal; Screen bindings it does not.
+- **Undo and redo are on `Shell`, not on the App.** Textual keeps App
+  bindings active under a modal and Screen bindings it does not. So under the
+  picker and the palette they are off by construction. Under the in-place
+  editor and the filter, `Shell.check_action` turns them off (§3.4). Either
+  way, `u` and `ctrl+r` typed during an edit never undo or redo.
 - **Key names** in Textual: `colon`, `slash`, `left_square_bracket`,
   `right_square_bracket`, `G`, `g` (checked against `textual.keys` 7.5.0).
 
@@ -307,7 +346,7 @@ through `write`, so the reader refusal applies to them too. Both old
 
 ### 2.8 Colour
 
-Two Rich styles, defined once in `table.py`: `ERROR = "red"` (errors,
+Two Rich styles, defined once in `kohle/app/tui/colours.py`: `ERROR = "red"` (errors,
 overshoot) and `ESTIMATE = "#ffbf00"` (amber: stale and estimated values).
 The History view dims groups that cannot be undone (`dim` is a weight, not a
 colour). Nothing else is coloured.
@@ -316,130 +355,389 @@ colour). Nothing else is coloured.
 
 ## 3. The generic table layer
 
-### 3.1 Declarations
+The user's table editor in `kohle/app/tui/widgets/table_editor/` is kept and
+adapted, not replaced (Revision; §3.6). Each table is one `TableController[R]`,
+generic over the frozen row dataclass `R` it shows. `TableControllerBuilder[R]`
+builds it from an `EditPolicyBuilder[R]` and one `ColumnEditorBuilder` per
+editable column. One widget, `TableEditor[R]`, shows any controller's rows.
+
+| Module (`widgets/table_editor/`) | Holds | Slice |
+|---|---|---|
+| `table_controller.py` | `TableController[R]`, `TableControllerBuilder[R]` | 153; `editor`, `request_edit` 159 |
+| `table_edit_policy.py` | `EditPolicy[R]`, `EditPolicyBuilder[R]` | 153 |
+| `column_editor.py` | `EditsById`, `ColumnEditor[R, V]`, `ColumnEditorBuilder[R, V]` | 159 |
+| `table_editor_build_errors.py` | the build errors and `TableEditorBuildFailed` | 153; the editor errors 159 |
+| `table_editor.py` | `TableEditor[R]`, `TableEditorStateMachine`, `TableCellEditor`, `CellGeometry`, `CellContext` | 153; editing 159 |
+| `fuzzy_picker.py` | `FuzzyPicker` | 159 |
+| `row_adder.py` | deleted (§3.6) | 153 |
+
+### 3.1 Declaring a table
+
+The accounts table as it stands after 159:
 
 ```python
-# kohle/app/tui/table.py
-@dataclass(frozen=True, slots=True)
-class Column[R]:
-    field: str                                          # a field of R: the column's key and edit target
-    header: str
-    render: Callable[[R], RenderableType] | None = None  # default: the field's value as text, None as "-"
-    edit: CellEdit[R] | None = None
-
-@dataclass(frozen=True, slots=True)
-class CellEdit[R]:
-    use_case: type[EditsById]       # RenameAccount, SetAccountIban, MoveAccount, SetEntryDescription
-    target: str                     # field of R holding the id the use case is keyed by
-    said: Callable[[R, Edited[Any], str], str]   # status text after Ok, from kohle/app/texts.py
-    clearable: bool = False         # ctrl+x submits None (SetAccountIban)
-    choices: Callable[[Sequence[R], R], list[tuple[str, object]]] | None = None  # set: a picker, not a text field
-
-class EditsById(Protocol):
-    def __init__(self, session: Session) -> None: ...
-    def execute(self, row_id: int, value: Any, /) -> Result[Edited[Any], Exception]: ...
-
-@dataclass(frozen=True, slots=True)
-class TableSpec[R]:
-    row: type[R]                    # a frozen dataclass
-    key: str                        # field naming the row (the DataTable row key)
-    columns: tuple[Column[R], ...]
-    parent: str | None = None       # tree mode: field holding the parent row's key
+# kohle/app/tui/views/accounts.py
+def accounts_table(make_session: Callable[[], Session]
+                   ) -> Result[TableController[AccountRow], TableEditorBuildFailed]:
+    return (
+        TableControllerBuilder.for_model(AccountRow, key="id")
+        .tree(parent="parent_id")
+        .edit_policy(
+            EditPolicyBuilder.for_model(AccountRow)
+            .visible(["name", "type", "iban", "parent_id"])
+            .headers({"name": "account", "iban": "IBAN", "parent_id": "parent"})
+            .render("type", lambda row: row.type.name)
+            .render("parent_id", lambda row: row.parent_name or "-")
+            .readonly(["type"])
+            .build()
+        )
+        .editor("name", ColumnEditorBuilder
+                .for_use_case(RenameAccount, AccountRow, key="id", said=renamed_said)
+                .build())
+        .editor("iban", ColumnEditorBuilder
+                .for_use_case(SetAccountIban, AccountRow, key="id", said=iban_said)
+                .clearable()
+                .build())
+        .editor("parent_id", ColumnEditorBuilder
+                .for_use_case(MoveAccount, AccountRow, key="id", said=moved_said)
+                .choices(parent_choices)
+                .build())
+        .build(make_session)
+    )
 ```
 
-- **Columns come from the dataclass fields.** Each column is keyed to one
-  field; `render` may read others (History's undo column reads `undoable` and
-  `undone_by`). A structural test checks every `field`, `key`, `parent` and
-  `target` against `dataclasses.fields(spec.row)` and that the row type is
-  frozen. That replaces the builders' runtime validation: a wrong declaration
-  is a programming error, so a test catches it and no `Result` path exists for
-  it.
-- **Edits are declared in the app layer and bound to use-case classes**:
-  `CellEdit.use_case` is the class, and the table builds it as
-  `use_case(app.make_session()).execute(row_id, value)` inside a `write`
-  thunk.
-- **`said` gets the shown text of the new value** (the typed text, or the
-  picked choice's label) because `MoveAccount`'s `Edited` holds ids and the
-  message names the parent.
+- **Each view module declares its tables as functions like this one.** Its
+  `View` class lists them in `TABLES`, which the structural test iterates
+  (§8.3). In 153 the accounts table has three columns (account, type, IBAN),
+  all read-only, and no editors. 159 adds the parent column (§12 G3) and the
+  editors, and shrinks `readonly` to `type`.
+- **Columns come from the dataclass fields.**
+  - `visible` names fields of `R` in display order.
+  - `headers` relabels some of them; the default header is the field name.
+  - `render` replaces the default rendering (the value as text, `None` as
+    `-`). It may read other fields: History's `undoable` column renders from
+    `undoable` and `undone_by`, and the statement's `is_debit` column renders
+    `dr` / `cr`.
+  - Colour is a render that returns a styled `Text` (§2.8).
+- **`readonly` stays explicit**, as in the user's builder. A visible column is
+  editable unless listed, and an editable column must have exactly one editor
+  (§3.2). So a read-only table lists its columns in both (§12 G17).
+- **Edits are declared in the app layer and bound to use-case classes.**
+  `ColumnEditorBuilder.for_use_case(cls, R, key=…, said=…)` takes:
+  - the class itself;
+  - `key`, the field of `R` holding the id its `execute(id, value)` is keyed
+    by (`id` for accounts, `entry_id` for statement lines);
+  - `said`, the status text after `Ok`, built from the CLI's sentences in
+    `kohle/app/texts.py`. It gets the row, the `Edited` and the shown text of
+    the new value: the typed text, or the picked choice's label, because
+    `MoveAccount`'s `Edited` holds ids and the message names the parent.
+
+  The optional settings are fluent: `clearable()` lets `ctrl+x` submit `None`,
+  and `choices(fn)` makes the editor a picker (§3.5). The required settings
+  are factory arguments, so they cannot be missing and need no build error for
+  it. The user's `.key()` step moves there.
 - **No `parse` hook.** Every field editable in this feature is text, stored as
   typed or trimmed by its use case (§12 G6). The first editable column whose
-  value is not text adds `parse: Callable[[str], Result[V, ParseError]]` here,
-  calling `kohle/app/parsing.py`.
-- **`EditsById` is typing only.** It states EU's contract (§14, Extension
-  points) so mypy checks the four bindings.
+  value is not text adds `ColumnEditorBuilder.parse(fn)`, where `fn` is a
+  `Callable[[str], Result[V, ParseError]]` from `kohle/app/parsing.py`.
 
-### 3.2 `KohleTable(DataTable)`
+### 3.2 The builders: every mistake, as a value
 
-One widget for all six tables. It holds no ledger knowledge.
+- **Every builder's `build()` returns `Result[X, TableEditorBuildFailed]`.**
+  `TableEditorBuildFailed(what, errors)` carries every mistake found, not the
+  first. Its `str` names the table or editor (`AccountRow table`,
+  `RenameAccount editor`) and lists the mistakes.
+- **`TableControllerBuilder` takes the sub-builders' `Result`s**, as the user's
+  builder did. `absorb` keeps the value, or extends the builder's error list
+  with the sub-builder's errors. It is the one place in the builders that
+  opens a `Result`.
+- **`build(make_session)` returns the controller or every error collected.**
+  It checks what is left, then either returns the controller, with the edit
+  policies passed to it, or returns all the errors at once.
+- **Slots are `X | None` attributes checked in `build`, not `Option`s.** The
+  spec's defect was `build()` unwrapping its options unconditionally. A
+  `None` check that appends an error makes that unrepresentable.
+- **Checks run in `build`, so the order of the fluent calls no longer
+  matters.** `EditPolicyBuildOrderConflict` goes. `visible` keeps the declared
+  order; the old builder collected it into a set.
+- **Building never calls `make_session`.** The structural test builds every
+  table with a factory that fails the test if called (§8.3).
 
-- **Rows in, rows shown.** `set_rows(rows: Sequence[R])` replaces the rows and
-  restores the cursor to the same key when it still exists, else to the same
-  index clamped. A rename that re-sorts the tree keeps the cursor on the
+| Error | Raised when | By | Fate |
+|---|---|---|---|
+| `NotAFrozenRowDataclass(row_type)` | `R` is not a frozen dataclass, or is an ORM mapped class | all three builders | new |
+| `UnknownColumnsRequested(columns, operation)` | a name is not a field of `R`: in `visible`, `headers`, `render` or `readonly`, the row key, the tree parent, an editor's column or an editor's key | all three | kept |
+| `NoVisibleColumns` | `visible` is empty or never called | `EditPolicyBuilder` | renamed from `NoEditableColumns`, since that is what it detected |
+| `MissingEditPolicy` | `edit_policy` is never given | `TableControllerBuilder` | replaces `MissingSerdePolicy` |
+| `MultipleEditPolicy` | `edit_policy` is given twice | `TableControllerBuilder` | kept; it was declared and never raised |
+| `MissingColumnEditor(column)` | an editable column has no editor | `TableControllerBuilder` | new, 159 |
+| `EditorOnReadonlyColumn(column)` | an editor is bound to a read-only or invisible column | `TableControllerBuilder` | new, 159 |
+| `MultipleColumnEditor(column)` | two editors are bound to one column | `TableControllerBuilder` | new, 159; the old builder overwrote silently |
+| `NotAnEditUseCase(use_case)` | `execute` does not take exactly an id and a value | `ColumnEditorBuilder` | new, 159; the user's `inspect.signature` check, kept |
+| `TableEditorBuildFailed(what, errors)` | the `Err` of every `build()` | – | new |
+
+Deleted with what they guarded:
+
+- `MultipleSerdePolicy` and `MissingSerdePolicy` go with serde.
+- `MultipleListUseCase` and `MissingListUseCase` go because the controller has
+  no lister (§3.3).
+- `MultipleAddUseCase`, `MissingAddUseCase` and `NotAllArgsBound` go with
+  `RowAdder`.
+- `EditPolicyBuildOrderConflict` goes because order no longer matters.
+- `UnknownArgument`, `NotAFunction` and `MappingFailed` go because there is no
+  argument binding any more: EU's `execute(id, value)` is positional.
+
+### 3.3 `TableController[R]`
+
+```python
+# table_controller.py
+class TableController[R: DataclassInstance]:
+    def populate_columns(self) -> tuple[EditPolicy[R], ...]:
+        """One per visible column, in declared order."""
+    def populate_rows(self, rows: Sequence[R]) -> list[tuple[str, list[RenderableType]]]:
+        """Each row's key and its cells, in the order given."""
+    def key_of(self, row: R) -> str: ...
+    def parent_of(self, row: R) -> str | None: ...            # tree mode only
+    def editor(self, column: str) -> ColumnEditor[R, Any] | None: ...
+    def request_edit[V](self, row: R, column: str, value: V) -> Result[Edited[V], Exception]:
+        return self.editors[column].invoke(self.make_session(), row, value)
+
+# column_editor.py
+class ColumnEditor[R, V]:
+    def invoke(self, session: Session, row: R, value: V) -> Result[Edited[V], Exception]:
+        return self.use_case(session).execute(getattr(row, self.key), value)
+```
+
+- **Generic over a frozen row dataclass.**
+  - `R` is bound to `_typeshed.DataclassInstance`, imported under
+    `TYPE_CHECKING`; PEP 695 bounds are evaluated lazily. So mypy rejects an
+    ORM class where the table is declared.
+  - The builder checks frozenness at build, and rejects mapped classes.
+  - `render` functions are `Callable[[R], RenderableType]`, so mypy checks
+    their attribute access.
+  - `Result` is invariant in `E`, so every seam that accepts any use case's
+    `Result` is generic in the error type too: `EditsById[V, E: Exception]`,
+    `KohleApp.read[T, E: Exception]` and `KohleApp.write[T, E: Exception]`.
+- **Edits take the typed row.** `request_edit` reads the id from the row's own
+  field, so the use case gets the `int` it is keyed by. The old path passed
+  the `DataTable`'s string row key as the id.
+- **One use case per action, built here and opened elsewhere.**
+  `request_edit` is `UseCase(make_session()).execute(id, value)`, once per
+  call. The controller never opens a `UnitOfWork` and never imports
+  `kohle.infrastructure.uow`. It also never opens the `Result` it returns:
+  `TableEditor` hands `request_edit` to `KohleApp.write` as the thunk. So the
+  reader refusal, the status bar and the reload keep one home (§2.4).
+- **`populate_columns` returns one `EditPolicy` per column.** That fixes the
+  spec's defect, one dict keyed to the last column. The entry is typed rather
+  than a `dict[str, str]`, so the widget reads `header` and `readonly` as
+  checked attributes (§12 G18).
+- **`populate_rows` renders the rows it is given. It does not read.**
+  - A view's one read can feed more than one table and a summary. Net worth's
+    holdings, subtotals and strip all come from one `ValuedNetWorth`. The
+    statement's heading and lines come from one `QueryAccountStatement`.
+  - A lister on each controller would either read twice per refresh, in two
+    transactions that can disagree, or pass the rest out by side effect.
+  - So each view reads once through `app.read` and passes rows to its tables
+    (§12 G15).
+  - With no `Result` in `populate_rows`, the old defect of wrapping it in
+    `Result.err` has nowhere to recur.
+- **Immutable after build.** The controller holds the row type, key, tree
+  parent, policies, editors and the factory. None of it changes, so a view
+  keeps its controller for the App's lifetime.
+- **Gone**: `request_add`, because adds stay CLI-only, and `request_delete`,
+  which raised `NotImplementedError` and is not a TUI action.
+
+### 3.4 `TableEditor[R]` and its state machine
+
+`TableEditor[R](Container)` is the one table widget. It holds no ledger
+knowledge. Its controller declares the table, its view gives it rows, and its
+edits go to `app.write`.
+
+```python
+class TableEditorStateMachine(StateMachine):
+    navigation = State(initial=True)
+    filtering = State()
+    editing = State()
+
+    edit = navigation.to(editing)
+    filter = navigation.to(filtering)
+    filtered = filtering.to(navigation)
+    committed = editing.to(navigation)
+    cancel = editing.to(navigation) | filtering.to(navigation)
+```
+
+| State | Entered by | Keys | Left by |
+|---|---|---|---|
+| `navigation` | start | the table keys (§2.6); the shell's global keys are live | `e` sends `edit`; `/` sends `filter` |
+| `filtering` | `/` | typing filters; the shell's keys are off | `enter` sends `filtered` and keeps the filter; `escape` sends `cancel` and clears it |
+| `editing` | `e` on an editable cell, not on a reader device | typing edits, or the picker's keys; the shell's keys are off | an `Ok` write sends `committed`; `escape` sends `cancel`. A refused write sends nothing, so the table stays in `editing` with the typed text |
+
+- **What changed from the user's machine.** `appending`, `ctrl_a`,
+  `submit_one` and `submit_append` go with adds. `filtering` is new: it is the
+  other mode in which an `Input` inside the table owns `enter` and `escape`.
+  `ctrl_e` becomes `edit`, because the key is now `e`.
+- **Transitions no longer call the controller.** The old `on_submit_edit`
+  committed inside the transition, which had already left `editing`. So a
+  refusal could not keep the editor open. Now the widget writes first and
+  sends `committed` only on `Ok`. The callbacks only show and hide:
+  - `on_enter_editing` shows the `TableCellEditor` or pushes the
+    `FuzzyPicker`;
+  - `on_exit_editing` hides it and refocuses the table;
+  - `on_enter_filtering` and `on_exit_filtering` do the same for the filter
+    input.
+- **The state gates the keys.**
+  - `TableEditor.check_action` enables `e`, `/` and the movement keys only in
+    `navigation`, and `escape` only outside it.
+  - `Shell.check_action` disables the global actions while the current view's
+    table is not navigating (`TableEditor.busy`). Those are tab switching,
+    `h` / `l`, `r`, back, `u` and `ctrl+r`.
+  - `KohleApp.check_action` does the same for the App's priority `ctrl+p`
+    palette binding.
+  - The focused `Input` already consumes printable keys. The gating covers
+    `ctrl+r`, `escape` and `ctrl+p`, which an `Input` does not consume.
+  - So the table can neither reload nor change tab under an open editor or
+    filter.
+- **An illegal event raises `TransitionNotAllowed`**, python-statemachine's
+  default. The keys are gated by the state, so only a TUI bug can send one,
+  and a bug is not a `Result` (§12 G8).
+
+The rest of the widget:
+
+- **Rows in, rows shown.** `show(rows: Sequence[R])` replaces the rows. It
+  restores the cursor to the same key when that row still exists, else to the
+  same index, clamped. A rename that re-sorts the tree keeps the cursor on the
   renamed account.
-- **Cursor**: a cell cursor when the spec has more than one editable column
-  (Accounts), else a row cursor. On a row cursor `e` edits the row's one
+- **Cursor**: a cell cursor when the table has more than one editable column
+  (Accounts), else a row cursor. On a row cursor, `e` edits the row's one
   editable column.
-- **Bindings**: `inherit_bindings=False`, declaring its own set (§2.6), so on
-  non-tree tables `left` / `right` reach the shell and switch tabs instead of
-  moving `DataTable`'s column cursor.
-- **Tree mode** (`spec.parent` set): rows are laid out depth first, siblings
-  in the order given (the accounts view passes them sorted by name, as
-  `list_accounts_service` already returns them). The first column is indented
-  two spaces per level with `▾` / `▸` on parents. A set of collapsed keys
-  survives reloads; everything starts expanded. `h` collapses a parent, or
-  moves to the parent from a leaf or a collapsed row; `l` expands.
-- **Filter** (`/`): a one-line input under the table. Rows whose rendered
-  cells contain the text, case-insensitively, stay; in tree mode their
-  ancestors stay too, expanded. `enter` keeps the filter and returns to the
-  table; `escape` clears it. The filter is reapplied on reload.
-- **`enter`** posts `KohleTable.RowChosen(row)`; the view decides what it
+- **Bindings**: the inner `DataTable` is declared with
+  `inherit_bindings=False`, and `TableEditor` declares every table key (§2.6).
+  So on non-tree tables `left` and `right` reach the shell and switch tabs,
+  instead of moving `DataTable`'s column cursor.
+- **Tree mode** (`.tree(parent=…)`):
+  - Rows are laid out depth first, siblings in the order given. The accounts
+    view passes them sorted by name, as `list_accounts_service` already
+    returns them.
+  - The first column is indented two spaces per level, with `▾` / `▸` on
+    parents.
+  - A set of collapsed keys survives reloads. Everything starts expanded.
+  - `h` collapses a parent, or moves to the parent from a leaf or a collapsed
+    row. `l` expands.
+- **Filter** (`/`): a one-line input under the table.
+  - Rows whose rendered cells contain the text, case-insensitively, stay. In
+    tree mode their ancestors stay too, expanded.
+  - `enter` keeps the filter and returns to the table. `escape` clears it.
+  - The filter is reapplied on reload.
+- **`enter`** posts `TableEditor.RowChosen(row)`. The view decides what it
   means.
-- **`e`**: refuses with the reader message when `app.reader` is set, before
-  any editor opens (§7). On a column with no `CellEdit` it says
-  `<header> cannot be edited`. Otherwise it opens the editor (§3.3).
+- **`e`**:
+  - On a reader device it refuses with the reader message before the state
+    changes (§7).
+  - On a read-only column it says `<header> cannot be edited`.
+  - On a table with no editable column it is disabled and absent from the
+    footer.
+  - Otherwise it records the row, column and cell geometry in a `CellContext`
+    and sends `edit`.
+- **A failed build is shown, not raised.** `TableEditor` takes the builder's
+  `Result`. On `Err` it shows `str(err)` in red in place of the rows, and
+  `show` does nothing; the TUI runs on. `TableEditor.__init__` and
+  `TableControllerBuilder.absorb` are the only places the table layer opens a
+  `Result` (§8.3).
 
-### 3.3 Editing
+### 3.5 Editing
 
-| Step | Text field (`CellEditor`) | Picker (`FuzzyPicker`) |
+| Step | Text (`TableCellEditor`, in place) | Picker (`FuzzyPicker`, modal) |
 |---|---|---|
-| Opens | docked at the bottom, titled with the column header, pre-filled with the current value (`""` for no IBAN) | filter input over an `OptionList` of `choices(rows, row)`; `(top level)` first |
-| Keys | `enter` save, `escape` cancel, `ctrl+x` clear (only when `clearable`) | type to filter, `up` / `down`, `enter` choose, `escape` cancel |
-| Submits | `write(lambda: use_case(mk()).execute(row_id, text), said)`; `ctrl+x` submits `None` | the same with the chosen value |
-| Err | the error under the input and in the status bar; the editor stays open with what was typed | the same; the filter text and highlight stay |
-| Ok, changed | dismiss; status `said(...)`; the view reloads | same |
-| Ok, no-op (`changed` false) | dismiss; status is the CLI's "…; nothing changed" sentence; nothing was written (EU §2.2) | same |
+| Opens | over the cursor cell, pre-filled with the row's field as text (`""` for no IBAN), not the rendered cell, which carries the tree indent and `▾` | a filter input over an `OptionList` of `choices(rows, row)`; `(top level)` first; the current parent highlighted |
+| Keys | `enter` saves, `escape` cancels, `ctrl+x` clears (only when `clearable`) | type to filter, `up` / `down`, `enter` chooses, `escape` cancels |
+| Submits | `app.write(lambda: controller.request_edit(row, column, text), said)`; `ctrl+x` submits `None` | the same with the chosen value |
+| Err | the error in the status bar; the table stays in `editing`; the input keeps the typed text and focus | the same; the picker stays open with its filter text and highlight |
+| Ok, changed | `committed`: the editor hides, the status shows `said(...)`, and the view has reloaded | the picker dismisses; the rest is the same |
+| Ok, no-op (`changed` false) | `committed`; the status is the CLI's "…; nothing changed" sentence; nothing was written (EU §2.2) | the same |
 
-- **A `ModalScreen`, not an `Input` floated over the cell.** The old editor
-  computed the cell's geometry by hand, which broke on scroll and wide
-  columns. A docked modal is robust, keeps the table visible above it, makes
-  "stays open on refusal" a matter of not dismissing, and suppresses the
-  shell's global keys while open (§2.6).
-- **The editing state machine is not kept.** Without adds only two states
-  remain, navigating and editing, and "editing" is exactly "a modal is on the
-  stack". The `python-statemachine` dependency stays for the Deutsche Bank
-  plugin.
+- **The text editor stays in place, as the user built it.**
+  - It keeps the user's `TableCellEditor`, and it gives the state machine its
+    job. With a modal, "editing" would also be "a modal is on the stack": two
+    records of one fact.
+  - The old editor's misplacement was a layout defect, not a reason to leave
+    the cell. The `Input` sat in the container's vertical flow below the
+    table, so its offset was measured from there.
+  - It is now `position: absolute` (Textual 7.5) on layer `above`, placed at
+    the cursor cell's region minus the scroll offset. The region comes from
+    the arithmetic in `_get_context`: the render widths of the columns to the
+    left, then the header height plus the row index. That is what
+    `DataTable._get_cell_region` computes for a table without row labels.
+  - The cursor cell is scrolled into view before the editor opens. The editor
+    re-anchors when the table scrolls or resizes.
+  - A pilot test checks the editor's region against the cursor cell after the
+    table has scrolled right and down. That catches drift on a Textual
+    upgrade.
+  - Its width is the column's, but at least 24 cells, so an IBAN typed into a
+    narrow column stays readable. It overlays the cells to its right.
+  - The accepted costs are the anchoring code and the shell gating by
+    `check_action` (§3.4), which a modal gives for free.
+- **The picker is a modal.** A choice among every account needs room for a
+  list. A list anchored at a cell would need flip-up logic near the bottom of
+  the table, and Textual's own fuzzy choice, the command palette, is a modal.
+  Being a screen, it also suppresses the shell's keys.
+  - The table stays in `editing` while the picker is open.
+  - The picker gets an `attempt(value, label) -> Exception | None` callback
+    and dismisses itself only when that returns `None`.
+  - Its dismiss result sends `committed` or `cancel`.
 - **The picker's choices come from the rows already loaded**: every account
   except the row itself, labelled by name, after `("(top level)", None)`.
-  Scoring uses Textual's `textual.fuzzy.Matcher`. A stale list is harmless:
-  `MoveAccount` re-validates by id and a vanished parent gives
-  `AccountIdNotFound`. Which parents are allowed is left to `MoveAccount`
-  (one definition of the tree rules, EU §8); the picker excludes only the
-  account itself.
-- **IBAN cleared by `ctrl+x`, not by an empty field.** The spec asks for an
-  explicit way, and an empty `IBAN` is refused by `SetAccountIban` as by the
-  CLI (`EmptyIBAN`). EU §14's note "the TUI maps an emptied cell to `None`" is
-  superseded (§10, Alternatives).
+  - Scoring uses Textual's `textual.fuzzy.Matcher`.
+  - A stale list is harmless: `MoveAccount` re-validates by id, and a vanished
+    parent gives `AccountIdNotFound`.
+  - Which parents are allowed is left to `MoveAccount`, so the tree rules keep
+    one definition (EU §8). The picker excludes only the account itself.
+- **IBAN cleared by `ctrl+x`, not by an empty field.**
+  - The spec asks for an explicit way. An empty IBAN is refused by
+    `SetAccountIban` (`EmptyIBAN`), as by the CLI. EU §14's note "the TUI maps
+    an emptied cell to `None`" is superseded (§10, Alternatives).
+  - `ctrl+x` is `Input`'s own cut binding, and the focused widget's bindings
+    are checked first. So `TableCellEditor` declares its clear binding with
+    `priority=True`. Its `check_action` enables it only when the column is
+    `clearable`; elsewhere `ctrl+x` still cuts.
+- **`TableCellEditor`'s messages.** It keeps `CellEdited(value: str | None)`,
+  sent on `enter`, or on `ctrl+x` with `None`. `CellEditCancelled` goes:
+  `escape` is now one `TableEditor` binding, gated by the state, that cancels
+  both editing and filtering. The old `on_key` handler let `escape` reach the
+  shell's back as well.
 
-### 3.4 What the old layer had and why it goes
+### 3.6 What became of the user's table editor
 
-| Old piece | Fate | Reason |
+| Old piece | Fate | What changed, and why |
 |---|---|---|
-| `TableController`, `TableControllerBuilder` | deleted | §2.4; the builder also dropped `edit_policies` and unwrapped unconditionally |
-| `EditPolicyBuilder`, `ColumnEditorBuilder`, `table_editor_build_errors.py` | deleted | declarations are frozen dataclasses checked by a test (§3.1) |
-| `RowAdder`, `RowAdderBuilder`, `ctrl+a`, `ctrl+d` | deleted | adds stay CLI-only; delete is not a TUI action |
-| `Record`, `Serializer`, `RecordFlattener`, `SerdePolicy` (`model_serde.py`) | deleted | rows are dataclasses; columns are their fields |
-| `TableEditorStateMachine` | deleted | §3.3 |
-| `TableCellEditor` (floating `Input`) | replaced by `CellEditor` | §3.3 |
+| `TableController[T, E]` | kept as `TableController[R]` | It is generic over the row dataclass. `populate_columns` returns one `EditPolicy` per column. `populate_rows` renders the rows given to it (§3.3). `request_edit` builds `UseCase(make_session())`. `with UnitOfWork(...)`, `list_use_case(uow)`, `request_add` and `request_delete` go. |
+| `TableControllerBuilder` | kept | `for_model(R, key)`, `tree`, `edit_policy`, `editor`, `absorb`, `build(make_session)`. `absorb` accumulates instead of stopping at the first error; `build` returns every error and passes `edit_policies` on. `serde`, `lister` and `adder` go. |
+| `EditPolicy`, `EditPolicyBuilder` | kept | Columns come from `dataclasses.fields(R)` instead of the serde policy. `visible` keeps order. `headers` and `render` are added and `readonly` is kept. The checks move to `build`. |
+| `ColumnEditor`, `ColumnEditorBuilder` | kept | `for_fn(fn)` becomes `for_use_case(cls, R, key, said)`. `invoke(session, row, value)` runs `cls(session).execute(<the row's key field>, value)`. `bind(source, dest)` goes, since EU's `execute(id, value)` is positional. `clearable` and `choices` are added. The `inspect.signature` check is kept as `NotAnEditUseCase`. |
+| `table_editor_build_errors.py` | kept, pruned and extended | §3.2 |
+| `TableEditorStateMachine` | kept, with states `navigation`, `filtering` and `editing` | §3.4 |
+| `TableCellEditor`, `CellGeometry`, `CellContext` | kept | The editor is absolutely positioned and pre-filled from the row. `CellContext` also carries the row and column being edited. `ctrl+x` clears. The table's `escape` binding replaces `CellEditCancelled`. |
+| `TableEditor` | kept and extended | Vim keys, tree mode, filter, cursor persistence and `RowChosen` are added, and it takes the build `Result`. The `ctrl+e`, `ctrl+a` and `ctrl+d` bindings go; `e` edits. |
+| `Option` in the builders | replaced by `X \| None` | §3.2 |
+| `logging.basicConfig(...)` at import, in `table_controller.py` and `table_editor.py` | deleted | It configures the root logger of every process that imports the module, tests included. Textual's `log` needs no setup. |
+| `RowAdder`, `RowAdderBuilder`, `AddArgumentBinding` (`row_adder.py`) | deleted | See below. |
+| `DemoApp`; the `DebitCategory` / `debit_categories` imports | deleted | spec |
+| `Record`, `Serializer`, `RecordFlattener`, `SerdePolicy` (`model_serde.py`), `SerializationFailed` | deleted | spec: rows are dataclasses, and columns are their fields |
+
+- **Why `RowAdder` does not survive.**
+  - Adds stay CLI-only (spec, Resolved Questions). It would have no caller and
+    no test, which is the half-finished code the global rules forbid.
+  - It is also built on what goes: `invoke(uow, record)` takes a serde
+    `Record` and a `UnitOfWork` as an argument.
+  - When adds come to the TUI, the pattern is here to follow (§10, Extension
+    points): an `adder` on the builder, from a `RowAdderBuilder` over the add
+    use-case class, plus an `appending` state and the old multi-column entry.
+- **Why the reversal.** The first version argued that the controller's
+  remaining job was `KohleApp.read` and `write`. That missed what the user
+  values: one typed object per table, which a widget can be generic over, and
+  declaration mistakes returned as values when the table is built. The
+  controller now does the per-table part: columns, rendering and edit
+  bindings. `read` and `write` keep the per-App part: the status bar, the
+  reader refusal and the reload.
 
 ---
 
@@ -491,30 +789,33 @@ without Textual.
 
 ### 5.1 Accounts (153; edits 159)
 
-- **Data**: `ListAccount`. **Spec**: `TableSpec(AccountRow, key="id",
-  parent="parent_id", columns=(name "account", type "type", iban "IBAN",
-  parent_id "parent"))`. `type` renders `type.name`, as the CLI does; `None`
-  renders `-`.
+- **Data**: `ListAccount`, read by the view. **Table**: `accounts_table`
+  (§3.1): key `id`, tree on `parent_id`. The columns are account (`name`),
+  type (`type`, rendered `type.name` as the CLI does), IBAN (`iban`) and
+  parent (`parent_id`, rendered from `parent_name`). `None` renders `-`.
 - **Keys**: tree keys; `enter` opens the account's statement (the shell
   switches to Statement and pushes Accounts on the back stack); `e` on name,
   IBAN or parent (159).
 - **Edits (159)**:
 
-  | Column | `CellEdit` | `said` (texts.py, the CLI's sentences) |
+  | Column | `ColumnEditor` | `said` (texts.py, the CLI's sentences) |
   |---|---|---|
-  | account (`name`) | `RenameAccount`, target `id` | `Renamed account A to B` / `Account B already has that name; nothing changed` |
-  | IBAN (`iban`) | `SetAccountIban`, target `id`, `clearable` | `Set the IBAN of A to X` / `Cleared the IBAN of A` / `A already has that IBAN; nothing changed` / `A has no IBAN; nothing changed` |
-  | parent (`parent_id`) | `MoveAccount`, target `id`, `choices` | `Moved A under P` / `Moved A to the top level` / `A is already under P; nothing changed` / `A is already at the top level; nothing changed` |
-  | type | none | `type cannot be edited` |
+  | account (`name`) | `RenameAccount`, key `id` | `Renamed account A to B` / `Account B already has that name; nothing changed` |
+  | IBAN (`iban`) | `SetAccountIban`, key `id`, `clearable` | `Set the IBAN of A to X` / `Cleared the IBAN of A` / `A already has that IBAN; nothing changed` / `A has no IBAN; nothing changed` |
+  | parent (`parent_id`) | `MoveAccount`, key `id`, `choices` | `Moved A under P` / `Moved A to the top level` / `A is already under P; nothing changed` / `A is already at the top level; nothing changed` |
+  | type | none (`readonly`) | `type cannot be edited` |
 
 ### 5.2 Statement (154; edit 160)
 
 - **Layout**: a heading (`Statement: <account>`), a `RangeBar` (from, to),
   the table. Before any account is opened the view shows `Open an account's
   statement with enter on the Accounts screen.` and loads nothing.
-- **Data**: `QueryAccountStatement(account_id, start, end)`.
-- **Columns**: date, description, side (`dr` / `cr`, §12 G2), quantity, unit.
-  Row cursor. Key `line_id`; the edit targets `entry_id`.
+- **Data**: `QueryAccountStatement(account_id, start, end)`. One read fills
+  both the heading and the table (§3.3).
+- **Columns** (`statement_table`): date (`entry_date`), description, side
+  (`is_debit`, rendered `dr` / `cr`, §12 G2), quantity, unit. Row cursor. The
+  row key is `line_id`; the editor's key is `entry_id`. Every column is
+  read-only until 160.
 - **Range**: two typed fields. `f` focuses `from`; `tab` moves to `to`;
   `enter` in either applies. Both are parsed by `parse_date("from", …)` /
   `parse_date("to", …)`; a parse error is shown in the status bar and nothing
@@ -526,10 +827,12 @@ without Textual.
   adjacent, never overlapping, never snapped. It steps from the applied
   range, not from unapplied text.
 - **Default range**: §12 G1. Opening another account keeps the current range.
-- **Edit (160)**: `CellEdit(SetEntryDescription, target="entry_id")`, `said`
-  `Set the description of entry N` / `Entry N already has that description;
-  nothing changed`. An imported entry is refused by the use case
-  (`ImportedEntryDescription`) and the editor stays open.
+- **Edit (160)**: `.editor("description",
+  ColumnEditorBuilder.for_use_case(SetEntryDescription, StatementLine,
+  key="entry_id", said=…))`. The `said` texts are `Set the description of
+  entry N` / `Entry N already has that description; nothing changed`. An
+  imported entry is refused by the use case (`ImportedEntryDescription`) and
+  the editor stays open.
 
 ### 5.3 Net worth (155)
 
@@ -548,6 +851,8 @@ without Textual.
   rows render `market_value` and `flag` amber.
 - **Subtotals table**: rows are `Subtotal` itself (currency, native, euro;
   already flat and frozen). Hidden when empty, as the CLI prints nothing then.
+- **One read feeds all three**: the strip, `holdings_table` and
+  `subtotals_table` are filled from the same `ValuedNetWorth` value (§3.3).
 - **Numbers**: base-currency amounts to 2 places as the CLI; a currency
   unit's price to 8 places as the CLI; quantities in full (`f"{q.normalize():f}"`),
   since a table column has no reason to round a fractional holding.
@@ -761,15 +1066,29 @@ no session made on plugin error, success through a fake plugin),
 `holding_rows`, `budget_lines`, the stepping arithmetic, and the use-case
 tests for `QueryAccountStatement` (§11, 154).
 
+`tests/test_table_controller.py` covers the table layer without Textual:
+
+- each build error;
+- several errors returned from one build;
+- the order of the fluent calls not mattering, and `visible` keeping its
+  order;
+- `populate_columns` giving one `EditPolicy` per visible column;
+- `populate_rows`' default and custom rendering;
+- `request_edit` constructing the bound use case once per call, with a fresh
+  session from the factory, and passing the row's typed id and the value (a
+  fake use case records them);
+- the state machine's transitions: a refusal leaves it in `editing`, and an
+  illegal event raises.
+
 ### 8.3 Structural guards (`tests/test_tui_structure.py`)
 
 | Guard | Holds | From |
 |---|---|---|
 | Every module under `kohle.app.tui` imports | the dead `debit_categories` imports cannot come back unnoticed | 153 |
 | `kohle.app.tui` imports nothing from `kohle.services`, `kohle.infrastructure.uow`, `kohle.infrastructure.transaction_context` | the layering, and "the controller never opens a `UnitOfWork`" | 153 |
-| `unwrap` / `unwrap_err` appear in `kohle/app/tui/` only in `startup`, `main`, `KohleApp.read`, `KohleApp.write` (AST scan) | "no `unwrap()` on an error path" | 153 |
-| Every `TableSpec`'s `key`, `parent`, column fields and edit targets are fields of its row type, which is a frozen dataclass and not an ORM class | §3.1 | 153 |
-| No binding anywhere in the TUI is `ctrl+d` or `ctrl+a` | delete and add are not TUI actions | 159 |
+| `unwrap` / `unwrap_err` appear in `kohle/app/tui/` only in `startup`, `main`, `KohleApp.read`, `KohleApp.write`, `TableControllerBuilder.absorb` and `TableEditor.__init__` (AST scan) | "no `unwrap()` on an error path": the first four open use-case `Result`s, and the last two open build `Result`s right after checking `is_err` | 153 |
+| Every table in every view's `TABLES` builds `Ok`, given a session factory that fails the test if called | the declarations are right, since the builder checks fields, frozenness, ORM classes and editors (§3.2); building opens no session | 153 |
+| No class under `kohle.app.tui` declares a `ctrl+d` or `ctrl+a` binding in its own `BINDINGS` | delete and add are not TUI actions. Inherited bindings are not scanned: Textual's `Input` binds `ctrl+a` (home) and `ctrl+d` (delete right) as text keys inside the cell editor | 159 |
 | The `UnitOfWork` subclasses referenced by `kohle.app.tui` and `kohle.app.importing` split into a read set and a write set, and the write set is exactly `{ImportStatement, Undo, Redo, RenameAccount, SetAccountIban, MoveAccount, SetEntryDescription}`, each driven by the reader test | a new write path cannot skip the reader test, as `_WRITE_ARGV` does for the CLI | 161 (the set grows per slice) |
 | Every footer-shown key (`show=True`) appears in `docs/tui.md` | the guide lists the keys | 161 |
 
@@ -845,8 +1164,9 @@ tests for `QueryAccountStatement` (§11, 154).
 - **A write and the reload after it are two transactions.** The write stands
   if the reload fails; the status says so (§2.4).
 - **TUI-only state is in memory and disposable**: tab stack, status text,
-  each view's range, filter, collapsed rows and cursor key. Nothing is
-  persisted, so nothing about it needs to be reversible or auditable.
+  each view's range, filter, collapsed rows, cursor key and table mode
+  (navigating, filtering, editing). Nothing is persisted, so nothing about it
+  needs to be reversible or auditable.
 - **Nothing to replay.** The TUI adds no persistent format.
 
 ### Error propagation
@@ -855,14 +1175,16 @@ tests for `QueryAccountStatement` (§11, 154).
 |---|---|---|
 | use case → `KohleApp.read` / `write` | `Result[T, E]` (domain errors, `LedgerBusy`, wrapped unexpected exceptions from `DbTransaction`) | `read` / `write` know only `is_err` and `str` |
 | `read` → view | `T \| None` | a view knows it got nothing, never why |
-| `write` → editor | `Exception \| None` | the editor shows `str(err)` and stays open; it never branches on the type |
+| `write` → `TableEditor` | `Exception \| None` | on an error the table stays in `editing` and the status bar shows `str(err)`; it never branches on the type |
+| builders → `TableEditor` | `Result[TableController[R], TableEditorBuildFailed]`, every mistake at once | the widget shows `str(err)` in place of its rows; nothing raises |
 | typed text → value | `ParseError` / `RangeError` from `kohle/app/parsing.py` | shown before any use case runs |
 | plugin → orchestration | the plugin's `ImportError` value, passed through unchanged | the TUI shows its `str`, as the CLI does |
 | startup → process | `Error: <str(err)>` on stderr, exit 1 | as click does |
 | raised exceptions (TUI bugs, a plugin breaking its contract, a broken plugin installation in `load_plugins`) | not caught; Textual exits with the traceback | PF precedent: a plugin that raises is a bug (§12 G8) |
 
-- **The TUI never builds an error from another error's type.** The one error
-  it constructs is `DeviceIsReader`, at startup.
+- **The TUI never builds an error from another error's type.** The errors it
+  constructs are `DeviceIsReader`, at startup, and the build errors, which
+  describe its own declarations.
 - **The CLI's messages are reused, not re-derived** (§6.3), so the "same text
   as the CLI" requirement has one definition per message.
 
@@ -876,11 +1198,19 @@ tests for `QueryAccountStatement` (§11, 154).
   `BUSY_TIMEOUT_SECONDS` (30 s) with the UI frozen, then shows `LedgerBusy`.
   Reports on a large ledger on a Pi 3 freeze the UI while they compute.
   Accepted for now; §10 Extension points says what a move to workers needs.
-- **Ownership**: `KohleApp` owns the session factory, the ledger path, the
-  reader refusal and the status text; `Shell` the tab stack; each view its
-  rows and range; `KohleTable` its collapse set, filter and pending `g`;
-  each modal its typed text. No state is shared between views; a view that
-  needs another's data reloads it through a use case.
+- **Ownership**:
+  - `KohleApp` owns the session factory, the ledger path, the reader refusal
+    and the status text.
+  - `Shell` owns the tab stack.
+  - Each view owns its range and its controllers.
+  - Each `TableEditor` owns its rows, collapse set, filter, pending `g`,
+    state machine and the `CellContext` of an open edit.
+  - A `TableController` holds nothing mutable.
+  - The cell editor and the picker own their typed text.
+
+  No state is shared between views. A view that needs another's data reloads
+  it through a use case. The state machine keeps a table from reloading or
+  losing its tab while it is not navigating (§3.4).
 - **Other processes** (the CLI, cron's `fetch-prices` on the Pi) write while
   the TUI runs. SQLite serialises them. The TUI's view can be stale until it
   is shown again or refreshed (spec: no watching). An edit on a stale row is
@@ -900,6 +1230,8 @@ tests for `QueryAccountStatement` (§11, 154).
   `DeviceIsReader`, `load_plugins`;
 - the CLI's parsers, defaults and sentences, moved to `kohle/app/` rather
   than copied;
+- the user's table editor in `widgets/table_editor/`, adapted (§3.6);
+  `python-statemachine`, already a dependency, for its state machine;
 - Textual: `DataTable`, `TabbedContent`, `Input` with `SuggestFromList`,
   `Select`, `OptionList`, `ModalScreen`, `Footer`, `SystemCommand`,
   `textual.fuzzy.Matcher`;
@@ -910,13 +1242,14 @@ tests for `QueryAccountStatement` (§11, 154).
 
 **Introduced for the next piece of work:**
 
-- **`KohleTable` and `TableSpec`**: `tui-graphs`' tabular companions, and the
-  candidate unclassified-lines screen (spec Non-Goal, named as a follow-up),
-  are a new `TableSpec` over a new row type.
+- **`TableController`, its builders and `TableEditor`**: `tui-graphs`'
+  tabular companions and the candidate unclassified-lines screen (a spec
+  Non-Goal, named as a follow-up) are each a new row type and one builder
+  chain.
 - **`KohleApp.read` / `write`**: every future screen and action gets error
   display, the reader refusal and reload by calling them.
-- **`CellEdit`**: any future editable field with EU's `execute(id, value)`
-  shape is one declaration.
+- **`ColumnEditor`**: any future editable field with EU's `execute(id, value)`
+  shape is one `.editor(...)` call.
 - **`kohle/app/parsing.py`, `texts.py`, `importing.py`**: new CLI commands and
   `cli-output-polish` use them instead of adding inline parsers and strings.
 - **`RangeBar` and `FuzzyPicker`**: any view with a typed range or a choice
@@ -927,8 +1260,10 @@ tests for `QueryAccountStatement` (§11, 154).
 | Extension | Seam | Contract |
 |---|---|---|
 | A new screen (`tui-graphs`, unclassified lines) | one `VIEWS` entry and a `View` subclass | implements `reload()`; reaches the ledger only through `app.read` / `app.write`; gets its tab, number key and palette command from the entry |
-| A new editable column | a `CellEdit` on a `Column` | the use case is `execute(id, value) -> Result[Edited, E]`, one group per call, a no-op writes nothing and never refuses (EU §2.2) |
-| A non-text editable value | `CellEdit.parse` (added then, §3.1) | parsers live in `kohle/app/parsing.py` and return `ParseError` naming the field |
+| A new table | a builder chain over a new frozen row dataclass, listed in its view's `TABLES` | the builder checks the declaration; the view reads and calls `show(rows)` |
+| A new editable column | `TableControllerBuilder.editor(column, ColumnEditorBuilder…)` | the use case is `execute(id, value) -> Result[Edited, E]`, one group per call, a no-op writes nothing and never refuses (EU §2.2) |
+| A non-text editable value | `ColumnEditorBuilder.parse` (added then, §3.1) | parsers live in `kohle/app/parsing.py` and return `ParseError` naming the field |
+| Adds in the TUI (a later feature) | `TableControllerBuilder.adder` and an `appending` state, re-added then (§3.6) | the add use case's arguments are bound to row fields and checked at build, as the old `RowAdderBuilder` did |
 | Another importer frontend or a batch import | `import_statement_file` | the caller loads plugins and passes a session factory; returns the count or the error as a value |
 | CLI wording changes (`cli-output-polish`, `cli-command-naming`) | `kohle/app/texts.py` | changing a sentence changes it in both frontends; docs follow |
 | Running use cases off the event loop | `KohleApp.read` / `write` | would need an action-in-flight guard so a second key cannot start a second action, and responses dropped for views that changed; nothing else depends on the calls being synchronous |
@@ -946,7 +1281,9 @@ tests for `QueryAccountStatement` (§11, 154).
 | Account name completion | **Buy**: `SuggestFromList` | – |
 | Date range entry | **Build**: two `Input`s | The spec builds a calendar only if typed fields prove unfriendly; Textual has none, and a third-party date picker was not evaluated for that reason. |
 | File choice | **Build**: a typed path with `~` expansion | Textual's `DirectoryTree` is available if the typed path proves a nuisance (spec). A path-completing suggester is a smaller step and also deferred. |
-| Editor state | **Build**: nothing; the modal is the state | `python-statemachine` for two states. |
+| Editor state | **Buy**: `python-statemachine`, already a dependency (the Deutsche Bank importer) | – |
+| In-place cell editing | **Build**: an absolutely positioned `Input` over the cell | Textual's `DataTable` has no edit mode. |
+| Declaration checking | **Build**: the builders, over `dataclasses.fields` | mypy cannot check field names given as strings, and the spec wants `build()` to return its errors. |
 | Async tests | **Build** `drive()` over `asyncio.run` | **pytest-asyncio** is a new dependency and a pyproject setting for what a five-line helper does with the existing synchronous fixtures. |
 | Visual regression | **None** | **pytest-textual-snapshot**: SVG snapshots break on Textual upgrades and on unrelated layout changes, and the spec's checks are about content and behaviour. |
 
@@ -961,39 +1298,53 @@ tests for `QueryAccountStatement` (§11, 154).
 | `import_statement_file` | The spec: the TUI reaches the CLI's sequence without copying it. |
 | `ParseError`, `RangeError`, the parsers, `budget_range`, `DEFAULT_MAX_AGE_DAYS` | The spec puts parsing in one module both frontends use; the budget messages must match the CLI's. |
 | `texts.py` functions | The TUI must say what the CLI says (§6.3). |
-| `TableSpec`, `Column`, `CellEdit`, `EditsById` | The spec: a generic table over row dataclasses, with edits declared in the app layer and bound to use-case classes. Six tables and four edits share one widget. |
-| `KohleTable` | Six tables need the same vim keys, filter, cursor persistence and reload behaviour; one needs tree mode. |
-| `CellEditor`, `FuzzyPicker` | The editor must stay open with the typed text on a refusal; the parent is chosen from names. |
+| `TableController[R]` | One typed object per table that the widget is generic over. It holds the row type, key, tree parent, columns, edit bindings, and the session factory edits are built from. The user's decision (§3.6), and the spec's edits declared in the app layer and bound to use-case classes. |
+| `TableControllerBuilder`, `EditPolicyBuilder`, `ColumnEditorBuilder` | Field names are strings that mypy cannot check. The builders check them against `R` when the table is built and return every mistake as a value (the spec's `build()` defect). |
+| `EditPolicy[R]` | Per column: the header, the render, and whether it is editable. It is what `populate_columns` returns. |
+| `ColumnEditor[R, V]`, `EditsById` | One edit's binding: the use-case class, the id field, the value entry and the status text. `EditsById` is typing only: it states EU's contract so mypy checks the four bindings. |
+| The build errors, `TableEditorBuildFailed` | The builders return their mistakes as values; the aggregate carries all of them at once. |
+| `TableEditor[R]` | Six tables need the same vim keys, filter, cursor persistence and reload behaviour; one needs tree mode; two need editing. |
+| `TableEditorStateMachine` | Three modes decide what `enter`, `escape`, `e` and `/` do and whether the shell's keys are live. An in-place editor has no screen stack to hold that. |
+| `TableCellEditor`, `FuzzyPicker` | The editor must stay open with the typed text on a refusal; the parent is chosen from names. |
 | `RangeBar` | Statement and Budget enter a typed range the same way (focus, apply, escape). |
 | `View` with `reload()` | The shell reloads whichever view is shown, uniformly. |
 | `VIEWS` | One list gives tabs, number keys and palette commands, so they cannot disagree. |
 | `KohleApp.read` / `write` | One place for the session factory, the `Result` opening, the status bar, the reader refusal and the reload. |
 | `startup()` | The pilot must run the App a real start builds, without `.run()`. |
 
-**Deliberately not introduced:** a table controller class (§2.4); builders
-and build-error types (§3.1); a `parse` hook with no caller (§3.1); a state
-machine; a tree widget separate from the table; a clock abstraction (tests
-use `time_machine`); a TUI error hierarchy; worker threads; a `Provider`
-subclass for the palette; a stylesheet file; row use cases for the reports
-(§4); a shared startup function with the CLI (§2.1).
+**Deliberately not introduced:** a lister on the controller (§3.3);
+`RowAdder` (§3.6); a modal text editor (§3.5); `Option` slots in the builders
+(§3.2); a `parse` hook with no caller (§3.1); a tree widget separate from the
+table; a clock abstraction (tests use `time_machine`); a TUI error hierarchy
+beyond the build errors; worker threads; a `Provider` subclass for the
+palette; a stylesheet file; row use cases for the reports (§4); a shared
+startup function with the CLI (§2.1).
 
 ### Alternatives rejected
 
 | Rejected | Why |
 |---|---|
 | One Textual `Screen` per tab, or App `MODES` | Each screen would recompose the header, status bar and footer and sync the tab bar by hand; the status text would have to be mirrored between screens. A `TabbedContent` in one shell gives the tab bar and switching for free. |
-| Global keys on the App | App bindings stay active under modals, so `ctrl+r` typed into an editor would redo. |
+| Global keys on the App | App bindings stay active under modals, so `ctrl+r` typed into the picker would redo. `Shell` bindings are off under a modal and gated by `check_action` under the in-place editor (§2.6, §3.4). |
 | Textual's `Tree` for accounts | No columns, no cell cursor (Build vs. buy). |
-| An `Input` floated over the cell | Hand-computed geometry broke on scroll; a modal is simpler and testable (§3.3). |
-| Keeping the state machine or the builders | Two implicit states; declarations validated by a test (§3.4). |
-| A `TableController` between widget and use cases | Its remaining job is `read` / `write`; a second object would hold the same factory and error display. |
+| Deleting the table editor for `TableSpec` / `Column` / `CellEdit` declarations checked only by a test, with a `ModalScreen` editor and no state machine (this design's first version) | Rejected by the user: "a generic type safe controller for all tables is useful". It also turned declaration mistakes into test failures instead of build-time values, against the spec's fix for `build()` (§3.6). |
+| A `ModalScreen` for the text editor | "Editing" would be recorded twice, in the screen stack and in the state machine. The in-place editor's defect was layout, fixed by `position: absolute` (§3.5). |
+| A picker anchored at the parent cell | It needs room for a list and flip logic near the bottom; a modal is Textual's idiom for a fuzzy choice (§3.5). |
+| A lister on the controller (`populate_rows` calling the list use case) | A view's one read feeds several tables and a strip. Per-table listers would read twice or leak the rest by side effect (§3.3, §12 G15). |
+| Keeping `RowAdder` for later | No caller and no test; built on `Record` and a `UnitOfWork` argument (§3.6). |
+| Committing inside the state machine's transition (the old `on_submit_edit`) | The transition has already left `editing`, so a refused edit cannot keep the editor open (§3.4). |
+| `absorb` stopping at the first error | The spec's fix: `build()` returns the accumulated errors (§3.2). |
+| `Option` slots with `unwrap` in `build` | That is the spec's defect. A `None` check that appends an error makes it unrepresentable (§3.2). |
+| Read-only unless an editor is bound (no `readonly`) | Keeps the user's explicit policy. A forgotten editor would silently make a column read-only instead of failing the build (§12 G17). |
+| `populate_columns` returning a `dict[str, str]` per column | The widget would read headers and editability by string key; a typed `EditPolicy` per column is checked (§12 G18). |
+| `ctrl+x` as a plain binding on the cell editor | `Input` binds `ctrl+x` to cut, and the focused widget's bindings win, so it must be a priority binding (§3.5). |
 | Name-keyed statement through `QueryJournalByPeriod` | Breaks after a rename; quotes typed text the TUI does not have (§4). |
 | Reshaping `QueryJournalByPeriod` to id and dates, resolving and parsing in the CLI | Changes `entries-in-period`'s error text for compact date input (§4). |
 | Row use cases for net worth and budget | Reports are not lists; the strips need the totals from the same transaction (§4). |
 | The import orchestration as a use case | A use case gets a session, not a factory, and the plugin must run outside the transaction (§6.2). |
 | Copying the orchestration into the TUI | Spec. |
 | `Select`s for the import accounts | Makes "an unknown account" unreachable; suggestions give most of the convenience (§5.5). |
-| An emptied IBAN cell clears it (EU §14's note) | The spec asks for an explicit way; an empty IBAN is refused, as by the CLI, so a mis-typed empty field never silently clears (§3.3). |
+| An emptied IBAN cell clears it (EU §14's note) | The spec asks for an explicit way; an empty IBAN is refused, as by the CLI, so a mis-typed empty field never silently clears (§3.5). |
 | `h` / `l` move columns, tabs on other keys | The spec gives `h` / `l` to the tree and to tab switching (§2.6). |
 | Escape at the bottom of the stack quits | The most-pressed key would end the session by accident; `q` and `ctrl+q` quit. |
 | Running use cases in worker threads | Adds in-flight and stale-response handling for operations that take milliseconds on a ledger of a few hundred KB; the extension point is recorded. |
@@ -1016,14 +1367,28 @@ oracle (§8.4) byte-identical.
 
 - **Commit 1, deletion only** (§1 Deleted), plus `tui.py` reduced to the
   static welcome so it still imports and the suite stays green.
+  `table_controller.py`, `table_edit_policy.py` and `table_editor.py` then
+  import a deleted module until the adaptation later in 153.
+  `table_editor.py` already fails today, on `DebitCategory`. Nothing imports
+  them, and the "every module imports" guard lands with the adaptation.
 - **Commit 2**: capture the oracle (§8.4) from the still untouched CLI.
 - **Then**: `startup` / `main`; `KohleApp` with `read` / `write` (write unused
   until 157, but the reader refusal is the same function and tested here
   through a test-only call); `Shell` with header, tabs, status bar, footer,
   tab stack, global keys (`1`, `h`/`l`, `r`, `escape`, `:`, `q`); the palette;
-  `View`; `table.py` (declarations, `KohleTable` read side: cursor, vim keys,
-  tree mode, filter, cursor persistence); `AccountsView`; `AccountRow` and
-  `ListAccount`'s new return type.
+  `View` with `TABLES`; `colours.py`.
+- **In `widgets/table_editor/`**, the read side, adapted from the user's code
+  (§3.6):
+  - `TableController` (columns, rendering, tree parent);
+  - `TableControllerBuilder` (`for_model`, `tree`, `edit_policy`, `absorb`,
+    `build`);
+  - `EditPolicy` and `EditPolicyBuilder`;
+  - the read-side build errors and `TableEditorBuildFailed`;
+  - `TableEditor`'s read side with the `navigation` and `filtering` states:
+    cursor, vim keys, tree mode, filter, cursor persistence, the
+    `check_action` gating on `Shell` and `KohleApp`.
+- **Accounts**: `AccountsView` and `accounts_table` with three read-only
+  columns; `AccountRow` and `ListAccount`'s new return type.
 - **`VIEWS` holds only Accounts.** Later slices add their entries; the footer
   and palette list only screens that exist.
 - **Tests**: `startup` against a ledger one revision behind gives the CLI's
@@ -1034,7 +1399,12 @@ oracle (§8.4) byte-identical.
   filter with ancestors; palette commands; a read use case monkeypatched to
   return an `Err` shows its text in the status bar, clears the table and the
   App keeps running; visiting the tab and pressing `r` leaves `ListOperations`
-  unchanged; the structural guards of §8.3 marked 153.
+  unchanged; while the filter is open, printable keys such as `1` type into
+  it, `escape` clears it rather than going back, and `ctrl+p` does nothing; the
+  structural guards of §8.3 marked 153; `tests/test_table_controller.py` for
+  the read-side builders (§8.2). The scaffolded
+  `test_table_specs_name_fields_of_frozen_row_types` becomes the "every table
+  builds" guard.
 - **Docs**: `docs/tui.md` (start, shell, keys, Accounts, reader, errors);
   nav; `getting-started.md`; `AGENTS.md`; the README bullet (§9).
 
@@ -1107,9 +1477,15 @@ oracle (§8.4) byte-identical.
 
 ### 159 — Edit an account's name, IBAN and parent
 
-- `CellEdit` and the edit half of `KohleTable` (`e`, `w` / `b`, cell cursor);
-  `editors.py`; the three account `CellEdit`s; the parent column; the edit
-  sentences moved to `texts.py`.
+- `column_editor.py` (`EditsById`, `ColumnEditor`, `ColumnEditorBuilder`).
+- `TableControllerBuilder.editor` and its errors: `MissingColumnEditor`,
+  `EditorOnReadonlyColumn`, `MultipleColumnEditor`, `NotAnEditUseCase`.
+- `TableController.request_edit`.
+- `TableEditor`'s edit half: the `editing` state, `e`, `w` / `b`, the cell
+  cursor, `TableCellEditor`'s anchoring and its `ctrl+x` priority binding.
+- `fuzzy_picker.py`.
+- The three account editors, with `readonly` shrinking to `type`; the parent
+  column; the edit sentences moved to `texts.py`.
 - **Tests**: rename, set IBAN, clear it with `ctrl+x`, move under a parent and
   to the top level, each with its status text and one group; renaming to a
   live name shows `DuplicateAccountName`, the editor stays open with the typed
@@ -1118,14 +1494,18 @@ oracle (§8.4) byte-identical.
   open; an empty IBAN shows `EmptyIBAN`; a no-op says nothing changed and
   adds no group; Groceris → Groceries, `u` shows Groceris, `ctrl+r` shows
   Groceries; on a reader `e` is refused before an editor opens; no `ctrl+d`
-  binding (§8.3).
+  binding (§8.3); the cell editor sits over the cursor cell after the table
+  has scrolled right and down; while it is open, `1` and `r` type into it
+  and `ctrl+r` and `ctrl+p` do nothing; `ctrl+x` cuts in the name editor and
+  clears only in the IBAN editor; the editor build errors (§8.2).
 - **Inherited**: the "text-to-value parsing in one shared module" criterion is
   met by 154's module (§12 G6 for the parse-failure criterion).
 
 ### 160 — Edit an entry's description in the statement view
 
-- The statement's `CellEdit` on `description`; `set_description_text` moved
-  to `texts.py`.
+- The statement table's editor on `description` (`SetEntryDescription`, key
+  `entry_id`); `readonly` drops `description`, so the row cursor edits it;
+  `set_description_text` moved to `texts.py`.
 - **Tests**: edit a recorded entry's description, with its status text and
   one group, undoable with `u`; an imported entry is refused with
   `ImportedEntryDescription`'s text and the editor stays open; a no-op says
@@ -1193,7 +1573,7 @@ the user answers.
 - **G6. Issue 159's "a value that does not parse is refused before any use
   case runs" has no reachable case in this feature.** Name, IBAN and
   description are text stored as typed or trimmed by their use cases, and the
-  parent comes from a picker. **Assumed: no parse hook on `CellEdit`** (a hook
+  parent comes from a picker. **Assumed: no parse hook on `ColumnEditor`** (a hook
   with no production caller fails the "no unnecessary abstractions" rule); the
   criterion is vacuous for 159 and 160, and the same behaviour is delivered
   and tested on the typed date ranges (154, 156), where a bad value is refused
@@ -1219,8 +1599,8 @@ the user answers.
   schemas. **Assumed: deletion covers live code only; migrations and their
   tests are untouched.** Also: `SerializationFailed` is deleted with its only
   user, though the spec does not list it; `kohle/core/resultify.py` (no
-  callers) and `kohle/core/option.py` (used only by `resultify`) are left,
-  since the spec does not list them.
+  callers) and `kohle/core/option.py` (used only by `resultify` once the
+  builders stop using it, §3.2) are left, since the spec does not list them.
 - **G10. A one-day statement is impossible. Note.** `entries-in-period`
   refuses `start >= end`, so `from` = `to` is refused in the TUI too, by the
   same use-case rule. Changing it would change the CLI. **Assumed: kept.**
@@ -1244,3 +1624,34 @@ the user answers.
   lands (the roadmap follows `dev/inbox/`), and the feature list mentions the
   TUI. Issue 161 lists the README; 153 can make the change when it removes
   "unwired" from `AGENTS.md`.
+- **G15. The controller does not call the list use case; each view reads.**
+  The user's `TableController` had a `list_use_case`, and the spec's defect
+  list names `populate_rows`, so a reader could expect `populate_rows` to
+  read. But a view's one read feeds several tables and a summary: net worth's
+  holdings, subtotals and strip come from one `ValuedNetWorth`, and the
+  statement's heading and lines from one `QueryAccountStatement`. **Assumed:
+  views read through `app.read` and pass rows to `TableEditor.show`, and
+  `populate_rows(rows)` only renders** (§3.3). The alternative gives a lister
+  to the controllers whose read is a plain list (Accounts, History), while the
+  other views push rows. That puts two loading paths in one widget.
+- **G16. `widgets/dialog/` and `widgets/tabbed_pane/` are still deleted.**
+  They are the user's prototypes too, like the table editor: a `ListDialog`
+  modal with add, edit and delete bindings (`ctrl+a`, `ctrl+e`, `ctrl+d`), in
+  two near-copies, each with a `DemoApp`. **Assumed: deleted.** The spec
+  deletes the `DemoApp`s, add and delete are not TUI actions, nothing else
+  uses `ListDialog`, and the shell uses Textual's `TabbedContent` directly.
+  The alternative keeps one `ListDialog` without the `DemoApp`s and the add and
+  delete bindings, unused until something needs it.
+- **G17. A read-only table lists its columns twice.** `readonly` stays
+  explicit, as in the user's `EditPolicyBuilder`, and every editable column
+  must have an editor. So the net-worth, budget, history and (until 160)
+  statement tables pass the same names to `visible` and `readonly`.
+  **Assumed: kept explicit**, because a forgotten editor is then a build
+  error, not a column that silently cannot be edited. The alternative derives
+  `readonly` from the bound editors and drops `MissingColumnEditor` and half of
+  `EditorOnReadonlyColumn`.
+- **G18. `populate_columns` returns one `EditPolicy` per column, not one dict.
+  Note.** The spec names the defect "one dict keyed to the last column instead
+  of one dict per column". **Assumed: one typed `EditPolicy[R]` per column**,
+  which fixes the defect and lets mypy check what the widget reads. A
+  `dict[str, str]` per column is the literal reading.
