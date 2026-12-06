@@ -9,8 +9,10 @@ from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
 from kohle.app.parsing import parse_date
+from kohle.app.texts import set_description_text
 from kohle.app.tui.views import View
 from kohle.app.tui.widgets.range_bar import RangeBar
+from kohle.app.tui.widgets.table_editor.column_editor import ColumnEditorBuilder
 from kohle.app.tui.widgets.table_editor.table_controller import (
     TableController,
     TableControllerBuilder,
@@ -21,7 +23,12 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
 from kohle.core.result import Result
-from kohle.use_cases.journal import QueryAccountStatement, StatementLine
+from kohle.use_cases.edits import Edited
+from kohle.use_cases.journal import (
+    QueryAccountStatement,
+    SetEntryDescription,
+    StatementLine,
+)
 
 NO_ACCOUNT = "Open an account's statement with enter on the Accounts screen."
 DEFAULT_DAYS = 30
@@ -40,6 +47,10 @@ def shifted(start: date, end: date, forward: bool) -> tuple[date, date]:
     return start - timedelta(days=1) - length, start - timedelta(days=1)
 
 
+def description_said(row: StatementLine, edited: Edited[str], shown: str) -> str:
+    return set_description_text(row.entry_id, edited)
+
+
 def statement_table(
     make_session: Callable[[], Session],
 ) -> Result[TableController[StatementLine], TableEditorBuildFailed]:
@@ -52,8 +63,12 @@ def statement_table(
             .headers({"entry_date": "date", "is_debit": "side"})
             .render("is_debit", lambda row: "dr" if row.is_debit else "cr")
             .render("quantity", lambda row: f"{row.quantity.normalize():f}")
-            .readonly(columns)
+            .readonly([c for c in columns if c != "description"])
             .build()
+        )
+        .editor(
+            "description",
+            ColumnEditorBuilder.for_use_case(SetEntryDescription, StatementLine, key="entry_id", said=description_said).build(),
         )
         .build(make_session)
     )

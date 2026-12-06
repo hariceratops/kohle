@@ -30,6 +30,7 @@ from kohle.app.texts import (
     moved_account_text,
     renamed_account_text,
     reverted_text,
+    set_description_text,
     set_iban_text,
     undo_status,
 )
@@ -871,10 +872,7 @@ def set_entry_description_cmd(make_session, entry: int, description: str):
     res = SetEntryDescription(make_session()).execute(entry, description)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    if not res.unwrap().changed:
-        click.echo(f"Entry {entry} already has that description; nothing changed")
-        return
-    click.echo(f"Set the description of entry {entry}")
+    click.echo(set_description_text(entry, res.unwrap()))
 
 
 @cli.command(writes=False)

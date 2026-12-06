@@ -2,9 +2,13 @@
 
 Issues 159 and 160."""
 
+import re
+from datetime import date
 from pathlib import Path
 
 import pytest
+import time_machine
+from sqlalchemy import select
 from textual.pilot import Pilot
 
 from kohle.app.tui.tui import KohleApp
@@ -15,7 +19,7 @@ from kohle.domain.domain_errors import (
     EmptyIBAN,
     ParentHasPostings,
 )
-from kohle.domain.models import Account, AccountType
+from kohle.domain.models import Account, AccountType, JournalEntry
 from kohle.use_cases.accounts import (
     PEOPLE_ROOT,
     FindAccountId,
@@ -353,9 +357,113 @@ def test_the_cell_editor_sits_over_the_cursor_cell_after_scrolling(session_facto
     drive(app, scenario, size=(24, 12))
 
 
-def test_description_edit_refused_on_imported_entries() -> None:
-    # TODO: 160, `SetEntryDescription` message
-    pytest.skip("slice 160")
+TODAY = date(2026, 3, 30)
+
+
+@pytest.fixture
+def statement(ledger):
+    assert cli(["add-account", "Groceries", "--type", "expense"], ledger).exit_code == 0
+    for day, description in (("2026-03-05", "market"), ("2026-03-10", "bakery")):
+        result = cli(["record", day, description, "12.50", "--from", "Checking", "--to", "Groceries"], ledger)
+        assert result.exit_code == 0, result.output
+    with ledger() as session:
+        bakery = session.scalars(select(JournalEntry).where(JournalEntry.description == "bakery")).one()
+        bakery.reference = "1:abc"
+        session.commit()
+    return ledger
+
+
+def _descriptions(app: KohleApp) -> list[str]:
+    return [row[1] for row in table_rows(app, "statement")]
+
+
+async def _open_statement(pilot: Pilot, app: KohleApp) -> None:
+    await _goto(pilot, app, "Checking")
+    await pilot.press("enter")
+    await pilot.pause()
+    assert _descriptions(app) == ["market", "bakery"]
+
+
+async def _edit_description(pilot: Pilot, app: KohleApp, row: int, text: str) -> None:
+    await pilot.press(*["j"] * row)
+    await pilot.press("e")
+    await pilot.pause()
+    await pilot.press("ctrl+u", *text, "enter")
+    await pilot.pause()
+
+
+def test_description_edit_is_one_undoable_group(statement) -> None:
+    app = _app(statement)
+    before = _groups(statement)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _open_statement(pilot, app)
+        await _edit_description(pilot, app, 0, "supermarket")
+        assert _descriptions(app) == ["supermarket", "bakery"]
+        assert re.fullmatch(r"Set the description of entry \d+", status(app))
+        assert not table(app, "statement").busy
+        assert _groups(statement) == before + 1
+        await pilot.press("u")
+        await pilot.pause()
+        assert _descriptions(app) == ["market", "bakery"]
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+    assert _groups(statement) == before + 2
+
+
+def test_description_edit_of_an_imported_entry_is_refused(statement) -> None:
+    app = _app(statement)
+    before = _groups(statement)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _open_statement(pilot, app)
+        await _edit_description(pilot, app, 1, "bread")
+        assert status(app).endswith("was imported: its description is the bank's and cannot be changed")
+        assert table(app, "statement").busy
+        assert _descriptions(app) == ["market", "bakery"]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not table(app, "statement").busy
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+    assert _groups(statement) == before
+
+
+def test_description_noop_says_nothing_changed(statement) -> None:
+    app = _app(statement)
+    before = _groups(statement)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _open_statement(pilot, app)
+        await _edit_description(pilot, app, 0, "market")
+        assert re.fullmatch(r"Entry \d+ already has that description; nothing changed", status(app))
+        assert not table(app, "statement").busy
+        await _edit_description(pilot, app, 1, "bakery")
+        assert re.fullmatch(r"Entry \d+ already has that description; nothing changed", status(app))
+        assert not table(app, "statement").busy
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+    assert _groups(statement) == before
+
+
+def test_description_edit_refused_on_a_reader_device(statement) -> None:
+    reader = DeviceIsReader(Path("config.toml"))
+    app = _app(statement, reader)
+    before = _groups(statement)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _open_statement(pilot, app)
+        await pilot.press("e")
+        await pilot.pause()
+        assert status(app) == str(reader)
+        assert not table(app, "statement").busy
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+    assert _groups(statement) == before
 
 
 def test_edits_refused_on_a_reader_device(ledger) -> None:

@@ -63,7 +63,7 @@ In every table:
 | `j` / `down`, `k` / `up` | Move down and up |
 | `gg` / `home`, `G` / `end` | Jump to the first and last row |
 | `/` | Filter the rows by what they show, ignoring case; `enter` keeps the filter and `escape` clears it |
-| `e` | Edit the cell under the cursor, where the table has an editable column; `w` / `b` move to the next and previous column first |
+| `e` | Edit the cell under the cursor (on the statement, the line's description), where the table has an editable column; `w` / `b` move to the next and previous column first |
 
 While the filter is open, every key types into it, and the keys above stay off
 until it closes.
@@ -159,6 +159,20 @@ in the status line and nothing is queried. A range whose `to` is not after its
 `from` is refused with the message `kohle-cli entries-in-period` prints, so a
 one-day range is refused too, and the table is emptied until you apply a valid
 range or press `r`.
+
+### Editing a description
+
+Press `e` on a line to change its entry's description. The edit is the same as
+`kohle-cli set-entry-description`: an input opens over the description holding
+the current text, `enter` saves, and `escape` closes it and writes nothing. It
+is one undo step, and the status line says `Set the description of entry 12`.
+
+An entry that was imported keeps the bank's description. The edit is refused
+with the message `kohle-cli` prints, the input stays open with what you typed,
+and nothing is written; press `escape` to close it. Typing the description the
+entry already has writes nothing and says `Entry 12 already has that
+description; nothing changed`, imported or not. On a reader device `e` is
+refused with the reader message before an input opens.
 
 ## Net worth
 

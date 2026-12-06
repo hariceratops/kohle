@@ -85,3 +85,9 @@ def moved_account_text(account: str, parent: str | None, changed: bool) -> str:
         held = "at the top level" if parent is None else place
         return f"{account} is already {held}; nothing changed"
     return f"Moved {account} {place}"
+
+
+def set_description_text(entry_id: int, edited: Edited[str]) -> str:
+    if not edited.changed:
+        return f"Entry {entry_id} already has that description; nothing changed"
+    return f"Set the description of entry {entry_id}"
