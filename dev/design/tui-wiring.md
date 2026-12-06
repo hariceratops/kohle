@@ -1712,3 +1712,15 @@ Discoveries made while building, recorded so the design matches the code.
 - **158: footer labels.** `u` and `ctrl+r` are labelled "Undo" and "Redo", both
   `show=True`. History reloads after every undo and keeps the cursor on the same
   group key, not the same row index.
+- **159: the `ctrl+x` clear binding sits on `TableEditor`, not
+  `TableCellEditor`.** A binding for `ctrl+x` on the Input subclass replaces
+  Input's own cut on that widget, so with `check_action` returning False
+  nothing was left to cut. `TableEditor` declares the `priority=True` binding,
+  and `check_action` enables it only while an editor is open and its column is
+  `clearable`. Everywhere else `ctrl+x` still reaches Input's cut.
+- **159: no explicit scroll-into-view** before the editor opens, since
+  `DataTable.move_cursor` already scrolls.
+- **159: order on success.** The write, the reload and then `committed` happen
+  while the table is still in `editing`; §3.5's "hides on committed" holds.
+- **159: parent column.** G3's fourth `parent` column was built, so anything that
+  assumed three account columns changed.
