@@ -21,6 +21,36 @@ class AccountNotFoundError(AccountError):
         return f"Account {self.name!r} not found"
 
 
+class AccountIdNotFound(AccountError):
+    def __init__(self, account_id: int) -> None:
+        super().__init__()
+        self.account_id = account_id
+
+    def __str__(self) -> str:
+        return f"No account with id {self.account_id}"
+
+
+class ReservedAccountName(AccountError):
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.name = name
+
+    def __str__(self) -> str:
+        return f"{self.name!r} is reserved: kohle finds its own account by that name"
+
+
+class KohleAccountFixed(AccountError):
+    """`change` is the past participle of what was refused, such as "renamed"."""
+
+    def __init__(self, name: str, change: str) -> None:
+        super().__init__()
+        self.name = name
+        self.change = change
+
+    def __str__(self) -> str:
+        return f"{self.name!r} is kohle's own account and cannot be {self.change}"
+
+
 class EmptyAccountName(AccountError):
     def __str__(self) -> str:
         return "Account name cannot be empty"
@@ -35,13 +65,25 @@ class DuplicateAccountName(AccountError):
         return f"Account {self.account_name} already exists"
 
 
+class EmptyIBAN(AccountError):
+    def __str__(self) -> str:
+        return "IBAN cannot be empty"
+
+
 class DuplicateIBAN(AccountError):
-    def __init__(self, iban: str) -> None:
+    """`held_as` and `holder` name the clash where the other account spells the
+    IBAN differently."""
+
+    def __init__(self, iban: str, held_as: str | None = None, holder: str | None = None) -> None:
         super().__init__()
         self.iban = iban
+        self.held_as = held_as
+        self.holder = holder
 
     def __str__(self) -> str:
-        return f"IBAN {self.iban} already exists"
+        if self.holder is None or self.held_as == self.iban:
+            return f"IBAN {self.iban} already exists"
+        return f"IBAN {self.iban} already exists as {self.held_as} on {self.holder}"
 
 
 class ParentAccountNotFound(AccountError):
@@ -66,6 +108,71 @@ class ParentHasPostings(AccountError):
             f"Account {self.parent_name!r} already has postings and cannot become a parent; "
             "its postings would be stranded on it"
         )
+
+
+class ParentIsRuleTarget(AccountError):
+    def __init__(self, parent_name: str) -> None:
+        super().__init__()
+        self.parent_name = parent_name
+
+    def __str__(self) -> str:
+        return (
+            f"Account {self.parent_name!r} is where a rule sends lines and cannot become a parent; "
+            "a rule must send lines to a leaf account"
+        )
+
+
+class ParentIsBucket(AccountError):
+    def __init__(self, parent_name: str) -> None:
+        super().__init__()
+        self.parent_name = parent_name
+
+    def __str__(self) -> str:
+        return f"Account {self.parent_name!r} is one of kohle's buckets and cannot have sub-accounts"
+
+
+class ParentInsideAccount(AccountError):
+    def __init__(self, account_name: str, parent_name: str) -> None:
+        super().__init__()
+        self.account_name = account_name
+        self.parent_name = parent_name
+
+    def __str__(self) -> str:
+        return f"Account {self.account_name!r} cannot go under {self.parent_name!r}, which is inside it"
+
+
+class MoveAcrossPeople(AccountError):
+    """`into` says which way the refused move crossed the People subtree."""
+
+    def __init__(self, account_name: str, into: bool) -> None:
+        super().__init__()
+        self.account_name = account_name
+        self.into = into
+
+    def __str__(self) -> str:
+        direction = "into" if self.into else "out of"
+        return (
+            f"Account {self.account_name!r} cannot move {direction} People: "
+            "People decides net worth for every past date"
+        )
+
+
+class PostingOnParent(AccountError):
+    def __init__(self, account_name: str) -> None:
+        super().__init__()
+        self.account_name = account_name
+
+    def __str__(self) -> str:
+        return f"Account {self.account_name!r} has sub-accounts and cannot hold postings"
+
+
+class RuleOnParent(AccountError):
+    def __init__(self, account_name: str) -> None:
+        super().__init__()
+        self.account_name = account_name
+
+    def __str__(self) -> str:
+        return f"Account {self.account_name!r} has sub-accounts, so no rule can send lines to it"
 
 
 class UnitError(Exception):
@@ -114,6 +221,15 @@ class NotASecurityUnit(UnitError):
         return f"Unit {self.identifier!r} is a {self.kind}, not a security"
 
 
+class UnitIdNotFound(UnitError):
+    def __init__(self, unit_id: int) -> None:
+        super().__init__()
+        self.unit_id = unit_id
+
+    def __str__(self) -> str:
+        return f"No unit with id {self.unit_id}"
+
+
 class DuplicateUnit(UnitError):
     def __init__(self, identifier: str) -> None:
         super().__init__()
@@ -130,6 +246,15 @@ class EmptyUnitIdentifier(UnitError):
 
 class JournalError(Exception):
     pass
+
+
+class ImportedEntryDescription(JournalError):
+    def __init__(self, entry_id: int) -> None:
+        super().__init__()
+        self.entry_id = entry_id
+
+    def __str__(self) -> str:
+        return f"Entry {self.entry_id} was imported: its description is the bank's and cannot be changed"
 
 
 class DuplicateJournalEntry(JournalError):
@@ -483,6 +608,15 @@ class SplitGroupNotFound(SplitError):
 
     def __str__(self) -> str:
         return f"Split group {self.name!r} not found"
+
+
+class SplitGroupIdNotFound(SplitError):
+    def __init__(self, group_id: int) -> None:
+        super().__init__()
+        self.group_id = group_id
+
+    def __str__(self) -> str:
+        return f"No split group with id {self.group_id}"
 
 
 class NoSplitForEntry(SplitError):
@@ -1100,6 +1234,7 @@ class BlockReason(Enum):
     uses_undone = "uses_undone"
     same_key = "same_key"
     lots = "lots"
+    tree = "tree"
 
 
 @dataclass(frozen=True, slots=True)
@@ -1149,6 +1284,10 @@ class UndoBlocked(OperationError):
             users = " and ".join(([named] if groups else []) + rows)
             who = f", {users} would fail" if users else ", the replay of the lots would fail"
             problem = f"{with_it}{who}: {self.detail}"
+        elif self.reason is BlockReason.tree:
+            users = " and ".join(([named] if groups else []) + rows)
+            because = f", because of {users}" if users else ""
+            problem = f"{self.detail}{because}"
         else:
             holders = [f"{'a row' if len(groups) == 1 else 'rows'} from {named}"] if groups else []
             holder = "holds the same unique key" if len(self.blockers) == 1 else "hold the same unique keys"

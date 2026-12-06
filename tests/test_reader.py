@@ -20,10 +20,15 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "migrate": ["migrate"],
     "set-setting": ["set-setting", "foo", "x"],
     "add-account": ["add-account", "Savings"],
+    "rename-account": ["rename-account", "Groceries", "Food"],
+    "set-account-iban": ["set-account-iban", "Groceries", "DE89370400440532013000"],
+    "move-account": ["move-account", "Groceries", "--top-level"],
     "add-unit": ["add-unit", "IE00B4L5Y983", "Core MSCI World"],
+    "rename-unit": ["rename-unit", "IE00B4L5Y983", "MSCI World"],
     "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],
     "record": ["record", "2026-03-02", "Rewe", "10", "--from", "Cash", "--to", "Groceries"],
     "record-split": ["record-split", "2026-03-02", "Rewe", "--line", "Cash:10:EUR:1:credit", "--line", "Groceries:10:EUR:1:debit"],
+    "set-entry-description": ["set-entry-description", "1", "Corner shop"],
     # click opens FILE before invoke runs, so it has to exist; the refusal
     # comes before the body ever reads it.
     "apply-rules": ["apply-rules", str(STATEMENT), "--yes"],
@@ -31,6 +36,7 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "classify-rules": ["classify-rules", "--yes"],
     "reclassify": ["reclassify", "1", "Groceries"],
     "add-group": ["add-group", "Flat"],
+    "rename-group": ["rename-group", "Flat", "House"],
     "split-line": ["split-line", "1", "--mine", "5", "--share", "Anna:5"],
     "unsplit-line": ["unsplit-line", "1"],
     "join-transfer": ["join-transfer", "2", "1"],

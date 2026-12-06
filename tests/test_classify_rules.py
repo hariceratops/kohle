@@ -30,6 +30,7 @@ from kohle.use_cases.classification import (
     PlanClassifyRules,
     Reclassify,
 )
+from tests.rule_helpers import add_child_below_the_use_case
 
 BUCKET = "Unclassified Expense"
 IBAN = "DE89370400440532013000"
@@ -314,7 +315,7 @@ def test_a_line_moved_between_preview_and_apply_gives_classify_plan_changed(ledg
 
 def test_a_target_that_gained_a_child_fails_at_plan_before_any_preview(ledger: _Ledger) -> None:
     _moves_ready(ledger)
-    assert AddAccount(ledger.sf()).execute("Food", AccountType.expense, None, "Groceries").is_ok
+    add_child_below_the_use_case(ledger.sf(), "Food", "Groceries")
 
     planned = PlanClassifyRules(ledger.sf()).execute()
     cli_result = ledger.cli("classify-rules", "--yes")

@@ -5,6 +5,7 @@ from kohle.domain.domain_errors import (
     DuplicateSplitGroup,
     NoSplitForEntry,
     SplitError,
+    SplitGroupIdNotFound,
     SplitGroupNotFound,
 )
 from kohle.domain.models import JournalEntry, JournalLine, Split, SplitGroup
@@ -123,6 +124,46 @@ def add_split_group_service(ctx: DbTransactionContext, name: str) -> Result[Spli
             DuplicateSplitGroup(name) if check_if_unique_constraint_failed(err, "split_groups.name")
             else SplitError(str(err))
         ))
+    )
+
+
+@crud_retrieve
+def split_group_by_id_service(ctx: DbTransactionContext, group_id: int) -> Result[SplitGroup, SplitError]:
+    # A filtered select, not session.get, which can answer with a soft-deleted
+    # row from the identity map without querying.
+    def op(session: Session) -> SplitGroup | None:
+        return session.query(SplitGroup).filter(SplitGroup.id == group_id).one_or_none()
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: SplitError(str(err)))
+        .and_then(lambda group:
+            Result.ok(group)
+            if group is not None
+            else Result.err(SplitGroupIdNotFound(group_id))
+        )
+    )
+
+
+@crud_update
+def rename_split_group_service(ctx: DbTransactionContext, group_id: int, name: str) -> Result[SplitGroup, SplitError]:
+    def op(session: Session) -> SplitGroup | None:
+        group = session.get(SplitGroup, group_id)
+        if group is not None:
+            group.name = name
+        return group
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: (
+            DuplicateSplitGroup(name) if check_if_unique_constraint_failed(err, "split_groups.name")
+            else SplitError(str(err))
+        ))
+        .and_then(lambda group:
+            Result.ok(group)
+            if group is not None
+            else Result.err(SplitGroupIdNotFound(group_id))
+        )
     )
 
 

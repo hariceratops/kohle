@@ -11,6 +11,7 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
+from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
 from kohle.domain.domain_errors import (
@@ -40,8 +41,12 @@ from kohle.plugin.plugin_manager import load_plugins, load_price_plugins
 from kohle.use_cases.accounts import (
     PENDING_REMITTANCES,
     AddAccount,
+    FindAccountId,
     ListAccount,
     ListChildAccounts,
+    MoveAccount,
+    RenameAccount,
+    SetAccountIban,
 )
 from kohle.use_cases.budgeting import EndCap, ListCaps, QueryBudget, SetCap
 from kohle.use_cases.bundesland import ListStates, MoveState
@@ -62,6 +67,7 @@ from kohle.use_cases.journal import (
     QueryJournalByPeriod,
     RecordSimpleEntry,
     RecordSplitEntry,
+    SetEntryDescription,
     Total,
 )
 from kohle.use_cases.ledger import init_ledger, validate_init_file
@@ -118,7 +124,9 @@ from kohle.use_cases.sampling import ListSamplingRules, Role, SetSamplingRules
 from kohle.use_cases.settings import ListSettings, SetSettings
 from kohle.use_cases.splitting import (
     AddSplitGroup,
+    FindSplitGroupId,
     PersonShare,
+    RenameSplitGroup,
     SettleUp,
     SplitImportedEntry,
     UnsplitEntry,
@@ -130,7 +138,7 @@ from kohle.use_cases.transfers import (
     ListUnmirroredTransfers,
     UnjoinTransfer,
 )
-from kohle.use_cases.units import AddUnit, ListUnits
+from kohle.use_cases.units import AddUnit, FindUnitId, ListUnits, RenameUnit
 
 
 class DecimalParamType(click.ParamType):
@@ -542,6 +550,74 @@ def add_account_cmd(make_session, name: str, account_type: str, iban: str | None
     click.echo(f"Added account {name} ({account_type}) with id {res.unwrap().id}")
 
 
+def _looked_up[E: Exception](found: Result[int, E]) -> int:
+    if found.is_err:
+        raise click.ClickException(str(found.unwrap_err()))
+    return found.unwrap()
+
+
+@cli.command(writes=True)
+@click.argument("old")
+@click.argument("new")
+@click.pass_obj
+def rename_account_cmd(make_session, old: str, new: str):
+    """Rename an account."""
+    account_id = _looked_up(FindAccountId(make_session()).execute(old))
+    res = RenameAccount(make_session()).execute(account_id, new)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Account {edited.after} already has that name; nothing changed")
+        return
+    click.echo(f"Renamed account {edited.before} to {edited.after}")
+
+
+@cli.command(writes=True)
+@click.argument("account")
+@click.argument("iban", required=False)
+@click.option("--clear", is_flag=True, help="Remove the IBAN")
+@click.pass_obj
+def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
+    """Set or clear an account's IBAN."""
+    if clear == (iban is not None):
+        raise click.BadParameter("give exactly one of IBAN and --clear")
+    account_id = _looked_up(FindAccountId(make_session()).execute(account))
+    res = SetAccountIban(make_session()).execute(account_id, iban)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        held = "has no IBAN" if edited.after is None else "already has that IBAN"
+        click.echo(f"{account} {held}; nothing changed")
+    elif edited.after is None:
+        click.echo(f"Cleared the IBAN of {account}")
+    else:
+        click.echo(f"Set the IBAN of {account} to {edited.after}")
+
+
+@cli.command(writes=True)
+@click.argument("account")
+@click.argument("parent", required=False)
+@click.option("--top-level", is_flag=True, help="Take the account out from under its parent")
+@click.pass_obj
+def move_account_cmd(make_session, account: str, parent: str | None, top_level: bool):
+    """Move an account under another parent, or to the top level."""
+    if top_level == (parent is not None):
+        raise click.BadParameter("give exactly one of PARENT and --top-level")
+    account_id = _looked_up(FindAccountId(make_session()).execute(account))
+    parent_id = None if parent is None else _looked_up(FindAccountId(make_session()).execute(parent))
+    res = MoveAccount(make_session()).execute(account_id, parent_id)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    place = "to the top level" if parent is None else f"under {parent}"
+    if not res.unwrap().changed:
+        held = "at the top level" if parent is None else place
+        click.echo(f"{account} is already {held}; nothing changed")
+        return
+    click.echo(f"Moved {account} {place}")
+
+
 @cli.command(writes=False)
 @click.argument("account", required=False)
 @click.pass_obj
@@ -588,6 +664,23 @@ def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     click.echo(f"Added unit {identifier} ({kind}) with id {res.unwrap().id}")
+
+
+@cli.command(writes=True)
+@click.argument("identifier")
+@click.argument("name")
+@click.pass_obj
+def rename_unit_cmd(make_session, identifier: str, name: str):
+    """Change a unit's display name."""
+    unit_id = _looked_up(FindUnitId(make_session()).execute(identifier))
+    res = RenameUnit(make_session()).execute(unit_id, name)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Unit {identifier} is already named {edited.after}; nothing changed")
+        return
+    click.echo(f"Renamed unit {identifier} to {edited.after}")
 
 
 @cli.command(writes=False)
@@ -771,6 +864,21 @@ def record_split_cmd(make_session, entry_date, description: str, lines: list[Lin
         raise click.ClickException(str(res.unwrap_err()))
     entry = res.unwrap()
     click.echo(f"Recorded entry with {len(entry.lines)} lines")
+
+
+@cli.command(writes=True)
+@click.argument("entry", type=int)
+@click.argument("description")
+@click.pass_obj
+def set_entry_description_cmd(make_session, entry: int, description: str):
+    """Change the description of an entry that was not imported."""
+    res = SetEntryDescription(make_session()).execute(entry, description)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    if not res.unwrap().changed:
+        click.echo(f"Entry {entry} already has that description; nothing changed")
+        return
+    click.echo(f"Set the description of entry {entry}")
 
 
 @cli.command(writes=False)
@@ -1273,6 +1381,23 @@ def add_group_cmd(make_session, name: str):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     click.echo(f"Added split group {name} with id {res.unwrap().id}")
+
+
+@cli.command(writes=True)
+@click.argument("old")
+@click.argument("new")
+@click.pass_obj
+def rename_group_cmd(make_session, old: str, new: str):
+    """Rename a split group."""
+    group_id = _looked_up(FindSplitGroupId(make_session()).execute(old))
+    res = RenameSplitGroup(make_session()).execute(group_id, new)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    edited = res.unwrap()
+    if not edited.changed:
+        click.echo(f"Group {edited.after} already has that name; nothing changed")
+        return
+    click.echo(f"Renamed group {edited.before} to {edited.after}")
 
 
 @cli.command(writes=True)

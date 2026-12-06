@@ -109,8 +109,9 @@ should work over flat frozen row dataclasses returned by use cases:
   and the TUI. They are separate from the lossless trail codec in
   `kohle/infrastructure/value_codec.py`, which must stay an exact persisted
   format.
-- Field-update use cases are the missing pieces: rename account, set IBAN, edit
-  unit name, change rule priority.
+- Field-update use cases exist since `edit-and-update` for account name, IBAN
+  and parent, unit name, split group name and entry description, each as
+  `execute(id, value)`. Rule priority has none and stays file-edited.
 
 The old machinery in `kohle/infrastructure/model_serde.py`, `__get_policy__` in
 `kohle/domain/models.py` (no callers), and the two known `Serializer` defects
@@ -123,3 +124,11 @@ Open questions:
 - Whether accounts stay a tree widget.
 - Whether rules are row-edited, or file-edited through `PlanRuleFile` and
   `ApplyRuleFile`.
+
+## Embedded text editor for complex objects (idea, 2026-12-05)
+
+Objects too complex to edit cell by cell, such as classification rules, could be
+edited in a text editor embedded in a frame inside the TUI, over the same text
+form as `edit-rules` and applied through `PlanRuleFile` / `ApplyRuleFile`. The
+user called this a fancy extra. It is not designed, and `edit-and-update` adds no
+rule-edit use cases, so "change rule priority" above stays file-edited.

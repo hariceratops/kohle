@@ -11,6 +11,7 @@ from kohle.domain.domain_errors import (
     BaseCurrencyAsCrossUnit,
     DuplicateReferenceInStatement,
     EndDatePrecedesStartDateError,
+    ImportedEntryDescription,
     ImportStatementError,
     InvalidDateError,
     JournalError,
@@ -47,8 +48,10 @@ from kohle.services.journal_services import (
     Counterparty,
     LineSpec,
     account_lines_service,
+    entry_by_id_service,
     existing_references_service,
     query_lines_by_period_service,
+    set_entry_description_service,
 )
 from kohle.services.unit_services import (
     get_unit_by_identifier_service,
@@ -60,6 +63,7 @@ from kohle.use_cases.accounts import (
     balance_sheet_accounts,
     get_or_create_account,
 )
+from kohle.use_cases.edits import Edited
 from kohle.use_cases.lots import line_costs
 from kohle.use_cases.posting import (
     _PRICE_SCALE,
@@ -97,6 +101,40 @@ def _optional_str(value: str | None) -> str | None:
 def _one_line(text: str) -> str:
     """A group label is one line, and a description may not be."""
     return " ".join(text.split())
+
+
+def import_reference(account_id: int, bank_reference: str) -> str:
+    """The reference of an imported row: the plugin's own, scoped by the cash
+    account (IP §4.4). The one place the form is written; is_imported reads it."""
+    return f"{account_id}:{bank_reference.strip()}"
+
+
+def is_imported(reference: str) -> bool:
+    account, colon, _ = reference.partition(":")
+    return bool(colon) and account.isdigit()
+
+
+class SetEntryDescription(UnitOfWork[Edited[str], JournalError]):
+    """An imported entry keeps the bank's description. Stored as typed, as
+    `record` stores it."""
+
+    def execute(self, entry_id: int, description: str) -> Result[Edited[str], JournalError]:
+        def use_case(ctx: DbTransactionContext) -> Result[Edited[str], JournalError]:
+            found = entry_by_id_service(ctx, entry_id)
+            if found.is_err:
+                return Result.err(found.unwrap_err())
+            entry = found.unwrap()
+            old = entry.description
+            if description == old:
+                return Result.ok(Edited(old, old))
+            if is_imported(entry.reference):
+                return Result.err(ImportedEntryDescription(entry_id))
+
+            before, after = (_one_line(text) or '""' for text in (old, description))
+            ctx.label = f"set-entry-description {entry_id}: {before} → {after}"
+            return set_entry_description_service(ctx, entry_id, description).map(lambda _: Edited(old, description))
+
+        return self._run(use_case)
 
 
 class RecordJournalEntry(UnitOfWork[JournalEntry, JournalError]):
@@ -408,7 +446,7 @@ class ImportStatement(UnitOfWork[int, ImportStatementError]):
             # The cash account scopes every row's reference, trades included:
             # it is the one account all rows touch, so re-importing a broker
             # file under another instrument account is still a no-op.
-            keyed = [(row, f"{account.id}:{row.reference.strip()}") for row in rows]
+            keyed = [(row, import_reference(account.id, row.reference)) for row in rows]
 
             existing_res = existing_references_service(ctx, [reference for _, reference in keyed])
             if existing_res.is_err:

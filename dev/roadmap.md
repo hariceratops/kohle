@@ -33,10 +33,19 @@ year.
     the audit trail; moved ahead of the rollout on 2026-11-27, before
     `cli-command-naming`'s renames.
 
+## Next, in this order
+
+Set on 2026-12-05; this replaces the earlier placing of these briefs. Whether
+all of them still have to land before 2026-12-31 is not decided.
+
+1. `edit-and-update` — per-field edit use cases; the TUI's tables need them.
+2. `tui-wiring` — the TUI over SSH on the Pi is the intended interactive use.
+3. `savings-targets`
+4. `cli-command-naming` — the short Q&A, now after the TUI.
+5. `expected-payments`
+
 ## Early 2027
 
-- `tui-wiring` — optional for December; the TUI over SSH on the Pi is the
-  intended interactive use.
 - `debts-and-liabilities` — planned last; needed only once debt appears.
 
 ## Basis for the estimate

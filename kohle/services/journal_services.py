@@ -13,7 +13,7 @@ from kohle.domain.domain_errors import (
     JournalError,
 )
 from kohle.domain.models import JournalEntry, JournalLine, Unit, UnitKind
-from kohle.infrastructure.crud import crud_create, crud_retrieve
+from kohle.infrastructure.crud import crud_create, crud_retrieve, crud_update
 from kohle.infrastructure.infra_errors import check_if_unique_constraint_failed
 from kohle.infrastructure.transaction_context import DbTransactionContext
 
@@ -112,6 +112,39 @@ def entry_by_id_service(ctx: DbTransactionContext, entry_id: int) -> Result[Jour
         .map_err(lambda err: JournalError(str(err)))
         .and_then(lambda entry: Result.ok(entry) if entry is not None else Result.err(JournalError(f"Entry {entry_id} not found")))
     )
+
+
+@crud_update
+def set_entry_description_service(
+    ctx: DbTransactionContext, entry_id: int, description: str
+) -> Result[JournalEntry, JournalError]:
+    def op(session: Session) -> JournalEntry | None:
+        entry = session.get(JournalEntry, entry_id)
+        if entry is not None:
+            entry.description = description
+        return entry
+
+    return (
+        ctx.run(op)
+        .map_err(lambda err: JournalError(str(err)))
+        .and_then(lambda entry: Result.ok(entry) if entry is not None else Result.err(JournalError(f"Entry {entry_id} not found")))
+    )
+
+
+@crud_retrieve
+def entry_account_ids_service(
+    ctx: DbTransactionContext, entry_ids: Iterable[int]
+) -> Result[set[int], JournalError]:
+    def op(session: Session) -> set[int]:
+        rows = (
+            session.query(JournalLine.account_id)
+            .filter(JournalLine.entry_id.in_(list(entry_ids)))
+            .distinct()
+            .all()
+        )
+        return {row[0] for row in rows}
+
+    return ctx.run(op).map_err(lambda err: JournalError(str(err)))
 
 
 @crud_retrieve

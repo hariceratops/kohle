@@ -42,6 +42,7 @@ from kohle.services.revert_services import (
     undone_targets_service,
     unique_conflicts_service,
 )
+from kohle.use_cases.accounts import revert_tree_break
 from kohle.use_cases.lots import replay_ledger
 
 
@@ -247,6 +248,34 @@ def _lots_blocked(
     )
 
 
+def _tree_blocked(
+    ctx: DbTransactionContext,
+    base_id: int,
+    label: str,
+    redo: bool,
+    live: frozenset[int],
+    restored: Collection[RowRef],
+    repointed: Mapping[RowRef, Collection[str]],
+) -> Result[None, OperationError]:
+    """Refuse when what the revert brought back breaks a tree or IBAN rule."""
+    broken_res = revert_tree_break(ctx, restored, repointed)
+    if broken_res.is_err:
+        return Result.err(OperationError(str(broken_res.unwrap_err())))
+    broken = broken_res.unwrap()
+    if broken is None:
+        return Result.ok(None)
+    # A row the revert itself wrote is not in the way: the revert is the problem.
+    written = {*restored, *repointed}
+    referrers = [Referrer(row, broken.column) for row in broken.rows if row not in written]
+    blockers: list[Blocker] = []
+    if referrers:
+        blockers_res = _writer_blockers(ctx, referrers, live)
+        if blockers_res.is_err:
+            return Result.err(blockers_res.unwrap_err())
+        blockers = blockers_res.unwrap()
+    return Result.err(UndoBlocked(base_id, label, redo, BlockReason.tree, tuple(blockers), str(broken.error)))
+
+
 def _revert_row(
     ctx: DbTransactionContext, row: RowRef, ops: Sequence[Operation]
 ) -> Result[list[RowRef], OperationError]:
@@ -384,6 +413,10 @@ def _revert(ctx: DbTransactionContext, target_id: int) -> Result[Reverted, Opera
         return Result.err(
             UndoBlocked(base_id, label, redo, BlockReason.uses_undone, tuple(blockers_res.unwrap()))
         )
+
+    tree_res = _tree_blocked(ctx, base_id, label, redo, live, restored, repointed)
+    if tree_res.is_err:
+        return Result.err(tree_res.unwrap_err())
 
     if removed.get("journal_entries") or any(row.table == "journal_entries" for row in restored):
         lots_res = _lots_blocked(ctx, base_id, label, redo, live, restored)
