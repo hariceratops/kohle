@@ -15,6 +15,7 @@ from kohle.app.tui.colours import ERROR
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
+from kohle.app.tui.views.import_statement import ImportView
 from kohle.app.tui.views.net_worth import NetWorthView
 from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
@@ -29,6 +30,7 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("statement", "Statement", "2", StatementView),
     ("net-worth", "Net worth", "3", NetWorthView),
     ("budget", "Budget", "4", BudgetView),
+    ("import", "Import", "5", ImportView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back"})

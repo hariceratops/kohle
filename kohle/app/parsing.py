@@ -6,6 +6,7 @@ storage for the trail; this module reads what people type, with messages."""
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from kohle.core.result import Result
 from kohle.domain.models import START
@@ -55,6 +56,13 @@ def parse_effective_from(field: str, text: str) -> Result[date, ParseError]:
     if parsed is None:
         return Result.err(ParseError(field, text, "start or a date YYYY-MM-DD"))
     return Result.ok(parsed)
+
+
+def parse_path(field: str, text: str) -> Result[str, ParseError]:
+    trimmed = text.strip()
+    if not trimmed:
+        return Result.err(ParseError(field, text, "a file path"))
+    return Result.ok(str(Path(trimmed).expanduser()))
 
 
 @dataclass(frozen=True, slots=True)

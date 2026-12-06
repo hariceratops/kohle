@@ -11,6 +11,7 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
+from kohle.app.importing import import_statement_file
 from kohle.app.parsing import (
     DEFAULT_MAX_AGE_DAYS,
     budget_range,
@@ -18,10 +19,12 @@ from kohle.app.parsing import (
     parse_effective_from,
 )
 from kohle.app.texts import (
+    NO_PLUGINS,
     OWN_ACCOUNTS,
     RECEIVABLES,
     budget_note,
     estimates_line,
+    import_done_text,
     market_status,
 )
 from kohle.core.result import Result
@@ -75,7 +78,6 @@ from kohle.use_cases.journal import (
     BASE_CURRENCY,
     CrossUnitLine,
     CurrencySide,
-    ImportStatement,
     LineInput,
     QueryJournalByPeriod,
     RecordSimpleEntry,
@@ -710,7 +712,7 @@ def list_importer_plugins():
     plugins = load_plugins()
 
     if not plugins:
-        click.echo("No plugins found")
+        click.echo(NO_PLUGINS)
         return
     for name in plugins:
         click.echo(name)
@@ -729,21 +731,17 @@ def import_statement(
     if len(instrument_account) > 1:
         raise click.BadParameter("at most one INSTRUMENT_ACCOUNT may be given", param_hint="INSTRUMENT_ACCOUNT")
 
-    plugins = load_plugins()
-    if plugin_name not in plugins:
-        raise click.ClickException("Plugin not found")
-
-    plugin = plugins[plugin_name]
-    statement_res = plugin.import_statement(statement_file)
-    if statement_res.is_err:
-        raise click.ClickException(str(statement_res.unwrap_err()))
-
-    rows = statement_res.unwrap()
-    import_use_case = ImportStatement(make_session())
-    res = import_use_case.execute(cash_account, rows, instrument_account[0] if instrument_account else None)
+    res = import_statement_file(
+        make_session,
+        load_plugins(),
+        plugin_name,
+        statement_file,
+        cash_account,
+        instrument_account[0] if instrument_account else None,
+    )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(f"Import succeeded, {res.unwrap()} entries imported")
+    click.echo(import_done_text(res.unwrap()))
 
 
 @cli.command(writes=True)

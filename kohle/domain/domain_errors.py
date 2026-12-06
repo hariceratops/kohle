@@ -845,6 +845,11 @@ class RateNotQuotedInEur(PriceError):
         return f"The rate of {self.identifier!r} is a price in EUR, so it cannot be quoted in {self.code!r}"
 
 
+class UnknownImporterPlugin(Exception):
+    def __str__(self) -> str:
+        return "Plugin not found"
+
+
 class UnknownPricePlugin(PriceError):
     def __init__(self, name: str, available: list[str]) -> None:
         super().__init__()

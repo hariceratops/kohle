@@ -48,7 +48,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3`, `4` | Show Accounts, Statement, Net worth, Budget |
+| `1`, `2`, `3`, `4`, `5` | Show Accounts, Statement, Net worth, Budget, Import |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
@@ -208,6 +208,50 @@ in the status line and nothing is queried. A `to` after today shows `to:
 2027-01-01 is after today`, and a `from` after the `to` shows `from:
 2026-12-10 is after the last date 2026-12-06`: the messages `kohle-cli budget`
 prints, with the field named. The table keeps the last applied range.
+
+## Import
+
+Imports a statement file through an installed importer plugin, as
+`kohle-cli import-statement` does: the plugin reads the file, then the same use
+case writes the entries as one operation group, which `kohle-cli
+list-operations` shows.
+
+```text
+ plugin
+ [kohle-deutsche-bank        v]
+ cash account
+ [Checking                    ]
+ instrument account (trades only)
+ [                            ]
+ file
+ [~/statements/march.csv      ]
+ [ Import ]
+```
+
+- `plugin` lists the installed importer plugins, the ones `kohle-cli
+  list-importer-plugins` prints. With none installed the status line says `No
+  plugins found` and the button is off.
+- `cash account` and `instrument account` are typed account names, exactly as
+  in the CLI, with suggestions from your accounts as you type (`right` accepts
+  one). Leave the instrument account empty unless the file holds trades: a
+  trades file imported without it is refused with the CLI's message.
+- `file` is a typed path. `~` is expanded and a relative path is relative to
+  the directory `kohle-tui` was started in. There is no file browser.
+
+| Key | Does |
+|---|---|
+| `tab`, `shift+tab` | Move between the fields and the button |
+| `enter` in `file`, or the `Import` button | Import |
+
+On success the status line says `Import succeeded, 4 entries imported`, the
+`file` field empties and the other fields stay for the next file.
+
+Any failure shows its message in red, writes nothing and leaves the screen as it
+was: a plugin error such as a file it cannot parse, a file that cannot be read,
+an account that does not exist, a statement that fails validation, or a failure
+part-way through the entries. These are the messages `kohle-cli
+import-statement` prints. The keys `1`-`6`, `h`, `l`, `r` and `q` type into a
+field while one has focus; `tab` to the button or press `escape` to leave.
 
 ## Reader devices
 

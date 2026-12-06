@@ -10,6 +10,7 @@ from kohle.app.parsing import (
     parse_date,
     parse_decimal,
     parse_effective_from,
+    parse_path,
 )
 from kohle.domain.models import START
 
@@ -46,3 +47,11 @@ def test_budget_range_defaults_and_refusals() -> None:
     reversed_ = budget_range(date(2026, 2, 2), date(2026, 2, 1), today).unwrap_err()
     assert (reversed_.field, reversed_.problem) == ("from", "2026-02-02 is after the last date 2026-02-01")
     assert str(reversed_) == "from: 2026-02-02 is after the last date 2026-02-01"
+
+
+def test_parse_path_trims_expands_and_refuses_empty(monkeypatch) -> None:
+    monkeypatch.setenv("HOME", "/home/someone")
+
+    assert parse_path("file", "  statement.csv ").unwrap() == "statement.csv"
+    assert parse_path("file", "~/s.csv").unwrap() == "/home/someone/s.csv"
+    assert str(parse_path("file", "  ").unwrap_err()) == "file: '  ' is not a file path"

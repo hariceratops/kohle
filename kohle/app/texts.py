@@ -8,6 +8,7 @@ from kohle.use_cases.reporting import EstimateSummary, ValuedRow
 
 OWN_ACCOUNTS = "Own accounts"
 RECEIVABLES = "Receivables (People)"
+NO_PLUGINS = "No plugins found"
 
 
 def market_status(row: ValuedRow) -> str | None:
@@ -38,3 +39,7 @@ def budget_note(row: BudgetRow) -> str | None:
         ([*(["over"] if row.is_over else []), *(["short"] if row.period.short else [])])
         + ([f"partial day {row.day} of {row.period.days}"] if row.day is not None else [])
     ) or None
+
+
+def import_done_text(count: int) -> str:
+    return f"Import succeeded, {count} entries imported"
