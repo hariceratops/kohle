@@ -333,9 +333,20 @@ nothing. Both keys are off while a filter is open.
 
 ## Reader devices
 
-On a device with `ledger.mode = "reader"` the ledger is opened read-only, and
-every action that would write, including every edit, is refused with the
-message `kohle-cli` prints, before anything runs.
+On a device with `ledger.mode = "reader"` the ledger is opened read-only and
+the header shows a `READER` badge. Browsing works as everywhere else: every
+screen, refresh, the statement range, filters and the History list.
+
+Every action that would write is refused with the message `kohle-cli` prints,
+shown in the status line before anything runs, so no plugin is called and
+nothing is written:
+
+- importing a statement, with the `Import` button or `enter` in `file`;
+- `u` and `ctrl+r` anywhere, `u` on History, and Undo and Redo in the command
+  palette;
+- `e` on an account's name, IBAN or parent, and on a statement line's
+  description. The refusal comes before an input opens, so you are not invited
+  to type an edit that cannot be saved.
 
 ## Errors
 

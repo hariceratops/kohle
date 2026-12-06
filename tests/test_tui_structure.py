@@ -8,9 +8,13 @@ import pkgutil
 from pathlib import Path
 
 import pytest
+from textual.binding import Binding
 
 import kohle.app.tui
+from kohle.app import importing
 from kohle.app.tui.tui import VIEWS
+from kohle.infrastructure.uow import UnitOfWork
+from tests.test_tui_guarantees import WRITE_DRIVERS
 
 TUI = Path(kohle.app.tui.__file__).parent
 FORBIDDEN_IMPORTS = ("kohle.services", "kohle.infrastructure.uow", "kohle.infrastructure.transaction_context")
@@ -108,11 +112,40 @@ def test_no_delete_or_add_bindings() -> None:
     assert [pair for pair in own if pair[1] in ("ctrl+d", "ctrl+a")] == []
 
 
+def _referenced_use_cases() -> set[str]:
+    """Every `UnitOfWork` subclass the TUI and the shared import orchestration name."""
+    found: set[str] = set()
+    for path in [*_modules(), Path(importing.__file__)]:
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("kohle.use_cases"):
+                module = importlib.import_module(node.module or "")
+                for alias in node.names:
+                    member = getattr(module, alias.name)
+                    if isinstance(member, type) and issubclass(member, UnitOfWork):
+                        found.add(alias.name)
+    return found
+
+
 def test_write_use_cases_are_exactly_the_covered_set() -> None:
-    # TODO: 161: ImportStatement, Undo, Redo, RenameAccount, SetAccountIban, MoveAccount, SetEntryDescription
-    pytest.skip("scaffold")
+    read = {"ListAccount", "ListOperations", "QueryAccountStatement", "QueryBudget", "ValuedNetWorth"}
+    write = _referenced_use_cases() - read
+
+    assert write == set(WRITE_DRIVERS)
+    assert write == {
+        "ImportStatement", "Undo", "Redo", "RenameAccount", "SetAccountIban", "MoveAccount", "SetEntryDescription"
+    }
 
 
 def test_footer_keys_appear_in_the_guide() -> None:
-    # TODO: 161: every `show=True` key is in `docs/tui.md`
-    pytest.skip("scaffold")
+    names = {"colon": ":", "slash": "/", "left_square_bracket": "[", "right_square_bracket": "]"}
+    guide = (Path(__file__).parent.parent / "docs" / "tui.md").read_text()
+    shown: set[str] = set()
+    for info in pkgutil.walk_packages(kohle.app.tui.__path__, "kohle.app.tui."):
+        module = importlib.import_module(info.name)
+        for cls in vars(module).values():
+            if isinstance(cls, type) and cls.__module__ == module.__name__ and "BINDINGS" in vars(cls):
+                shown |= {b.key for b in Binding.make_bindings(vars(cls)["BINDINGS"]) if b.show}
+
+    assert {"1", "u", "ctrl+r", "colon", "e", "slash"} <= shown
+    missing = [key for key in sorted(shown) if f"`{names.get(key, key)}`" not in guide]
+    assert missing == []
