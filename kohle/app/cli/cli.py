@@ -11,7 +11,8 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
-from kohle.app.parsing import parse_decimal, parse_effective_from
+from kohle.app.parsing import DEFAULT_MAX_AGE_DAYS, parse_decimal, parse_effective_from
+from kohle.app.texts import OWN_ACCOUNTS, RECEIVABLES, estimates_line, market_status
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
@@ -87,7 +88,6 @@ from kohle.use_cases.prices import (
     FetchOutcome,
     Fresh,
     ListPriceTargets,
-    NoClose,
     Priced,
     SetPriceSource,
     Stale,
@@ -101,7 +101,6 @@ from kohle.use_cases.remittances import (
     UncompleteRemittance,
 )
 from kohle.use_cases.reporting import (
-    EstimateSummary,
     NetWorthHistory,
     QueryPositions,
     QueryValuedBalance,
@@ -168,7 +167,7 @@ class EffectiveFromType(click.ParamType):
 EFFECTIVE_FROM = EffectiveFromType()
 
 MAX_AGE_DAYS = click.option(
-    "--max-age-days", type=click.IntRange(min=0), default=7, show_default=True,
+    "--max-age-days", type=click.IntRange(min=0), default=DEFAULT_MAX_AGE_DAYS, show_default=True,
     help="Days a close stays fresh; older closes are marked stale",
 )
 
@@ -954,7 +953,7 @@ def balance_cmd(make_session, account_name: str, max_age_days: int):
     summary = summarise(valued)
     if summary.holdings > 0:
         click.echo(f"\nMarket value: {at_market(valued):.2f}")
-        click.echo(_estimates_line(summary))
+        click.echo(estimates_line(summary))
 
 
 _CHANGE_VERBS = {"create": "created", "update": "updated", "delete": "deleted", "restore": "restored"}
@@ -1501,26 +1500,14 @@ def _print_who_owes_what_by_group(make_session):
 def _market_columns(row: ValuedRow) -> dict[str, object]:
     price: Decimal | None = None
     price_date: date | None = None
-    status: str | None
     match row.close:
         case Fresh(c) | Stale(c):
             price, price_date = c.price, c.price_date
-    match row.status:
-        case Fresh():
-            status = "fresh"
-        case Stale(c):
-            status = f"stale ({c.price_date.isoformat()})"
-        case NoClose():
-            status = "no price (at cost)"
-        case None:
-            status = None
-        case _:
-            assert_never(row.status)
     return {
         "price": price,
         "price date": price_date,
         "market value": row.market_value,
-        "status": status,
+        "status": market_status(row),
     }
 
 
@@ -1577,15 +1564,6 @@ def _net_worth_rows(section: str, rows: list[ValuedBalance]) -> list[dict]:
     ]
 
 
-def _estimates_line(summary: EstimateSummary) -> str:
-    if summary.estimated == 0:
-        return f"0 of {summary.holdings} holdings estimated"
-    return (
-        f"{summary.estimated} of {summary.holdings} holdings estimated "
-        f"({summary.stale} stale, {summary.no_price} at cost)"
-    )
-
-
 @cli.command(writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
@@ -1595,8 +1573,8 @@ def net_worth_cmd(make_session, max_age_days: int):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()
-    rows = _net_worth_rows("Own accounts", report.own) + _net_worth_rows(
-        "Receivables (People)", report.receivables
+    rows = _net_worth_rows(OWN_ACCOUNTS, report.own) + _net_worth_rows(
+        RECEIVABLES, report.receivables
     )
     click.echo(_market_table(rows, [*report.own, *report.receivables]))
     # The total folds receivables in rather than reporting them separately
@@ -1604,7 +1582,7 @@ def net_worth_cmd(make_session, max_age_days: int):
     # rather than a bare number the user has to trust.
     click.echo(f"\nNet worth (at cost): {report.at_cost.net_worth_at_cost:.2f}")
     click.echo(f"Net worth (at market): {report.net_worth_at_market:.2f}")
-    click.echo(_estimates_line(report.estimates))
+    click.echo(estimates_line(report.estimates))
     _echo_subtotals(report.subtotals)
 
 
@@ -1634,7 +1612,7 @@ def positions_cmd(make_session, max_age_days: int):
     click.echo(f"\nMarket value: {at_market(positions):.2f}")
     click.echo(f"FIFO cost: {fifo_cost(positions):.2f}")
     click.echo(f"Unrealised gain: {unrealised_gain(positions):.2f}")
-    click.echo(_estimates_line(summarise(positions)))
+    click.echo(estimates_line(summarise(positions)))
     _echo_subtotals(res.unwrap().subtotals)
 
 

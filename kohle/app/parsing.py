@@ -10,6 +10,8 @@ from decimal import Decimal, InvalidOperation
 from kohle.core.result import Result
 from kohle.domain.models import START
 
+DEFAULT_MAX_AGE_DAYS = 7
+
 
 @dataclass(frozen=True, slots=True)
 class ParseError(Exception):

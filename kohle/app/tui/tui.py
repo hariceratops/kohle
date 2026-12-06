@@ -14,6 +14,7 @@ from textual.widgets import Footer, Static, TabbedContent, TabPane
 from kohle.app.tui.colours import ERROR
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
+from kohle.app.tui.views.net_worth import NetWorthView
 from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 from kohle.core.result import Result
@@ -25,6 +26,7 @@ from kohle.infrastructure.device_config import load_device_config
 VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
     ("statement", "Statement", "2", StatementView),
+    ("net-worth", "Net worth", "3", NetWorthView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back"})

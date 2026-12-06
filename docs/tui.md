@@ -48,7 +48,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2` | Show Accounts, Statement |
+| `1`, `2`, `3` | Show Accounts, Statement, Net worth |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
@@ -125,6 +125,40 @@ in the status line and nothing is queried. A range whose `to` is not after its
 `from` is refused with the message `kohle-cli entries-in-period` prints, so a
 one-day range is refused too, and the table is emptied until you apply a valid
 range or press `r`.
+
+## Net worth
+
+A snapshot of net worth as of today, valued at the latest stored close, with the
+same figures as `kohle-cli net-worth`. There is no period control.
+
+```text
+ Net worth 1500.00 at market · 1450.00 at cost · as of 2026-03-30 · 1 of 2 holdings estimated (1 stale, 0 at cost)
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ section       unit  quantity  price  quoted in  price date  market value  at cost  flag       │
+│ Own accounts  EUR   1200      -      -          -           1200.00       1200.00  -          │
+│ Own accounts  ACME  10        12.00  EUR        2026-03-29  120.00        100.00   -          │
+│ Own accounts  OLDX  3         60.00  EUR        2026-02-28  180.00        150.00   stale (2026-02-28) │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────┐
+│ currency  market value  in EUR │
+│ EUR       1500.00       1500.00 │
+└──────────────────────────────┘
+```
+
+- The strip on top shows the total at market, the total at cost, the date, and
+  how many holdings are estimated, in the same words as the CLI.
+- The holdings table lists your own accounts and then receivables (People). The
+  `flag` column reads `stale (date)` when the latest close is older than seven
+  days and `no price (at cost)` when there is none, and `-` otherwise. Quantities
+  are shown in full.
+- Below it, per-currency subtotals. They are hidden when everything is in euros,
+  as the CLI prints nothing then.
+- Stale and estimated values are amber: the market value and flag of a flagged
+  holding, and the estimates line in the strip when any holding is estimated.
+  Nothing else on the screen is coloured.
+
+The screen reloads when shown and on `r`, so run `kohle-cli fetch-prices` and
+press `r` to see new closes.
 
 ## Reader devices
 

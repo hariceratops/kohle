@@ -1,0 +1,32 @@
+"""What both frontends say, defined once so a sentence changes in one place."""
+
+from typing import assert_never
+
+from kohle.use_cases.prices import Fresh, NoClose, Stale
+from kohle.use_cases.reporting import EstimateSummary, ValuedRow
+
+OWN_ACCOUNTS = "Own accounts"
+RECEIVABLES = "Receivables (People)"
+
+
+def market_status(row: ValuedRow) -> str | None:
+    match row.status:
+        case Fresh():
+            return "fresh"
+        case Stale(c):
+            return f"stale ({c.price_date.isoformat()})"
+        case NoClose():
+            return "no price (at cost)"
+        case None:
+            return None
+        case _:
+            assert_never(row.status)
+
+
+def estimates_line(summary: EstimateSummary) -> str:
+    if summary.estimated == 0:
+        return f"0 of {summary.holdings} holdings estimated"
+    return (
+        f"{summary.estimated} of {summary.holdings} holdings estimated "
+        f"({summary.stale} stale, {summary.no_price} at cost)"
+    )
