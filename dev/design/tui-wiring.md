@@ -1655,3 +1655,26 @@ the user answers.
   of one dict per column". **Assumed: one typed `EditPolicy[R]` per column**,
   which fixes the defect and lets mypy check what the widget reads. A
   `dict[str, str]` per column is the literal reading.
+
+---
+
+## 13. Implementation notes
+
+Discoveries made while building, recorded so the design matches the code.
+
+- **153: editors adapted early.** `column_editor.py` imported `UnitOfWork`,
+  which the layering guard forbids, so `ColumnEditorBuilder`, the editor build
+  errors and `TableController.request_edit` were adapted in 153 instead of 159.
+  The editing UI (`e`, the in-place editor, the picker) is still 159's.
+- **154: quantity format.** The statement shows quantities in full
+  (`f"{q.normalize():f}"`, the net-worth precedent in §5.3), not rounded to
+  cents as the CLI's tabulate output is. The match-the-CLI test compares
+  quantities numerically.
+- **154: refused range.** When the use case refuses a typed range (a reversed
+  one, say), the table empties, the status shows the error, the typed text stays
+  in the fields and the applied range is unchanged. `r` restores the applied
+  range and its rows.
+- **154: parse results without `unwrap`.** The statement view opens
+  `parse_date` results with `and_then` / `map` / `map_err`, so §8.3's `unwrap`
+  allow-list is unchanged. A `KohleApp` method that opens parse results would
+  be tidier and is a design change, left for the user.
