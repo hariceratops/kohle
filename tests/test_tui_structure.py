@@ -93,8 +93,19 @@ def test_table_specs_name_fields_of_frozen_row_types() -> None:
 
 
 def test_no_delete_or_add_bindings() -> None:
-    # TODO: 159: no `ctrl+d` or `ctrl+a`
-    pytest.skip("scaffold")
+    # Only a class's own BINDINGS: Textual's `Input` binds both as text keys, inherited into the cell editor.
+    own: list[tuple[str, str]] = []
+    for info in pkgutil.walk_packages(kohle.app.tui.__path__, "kohle.app.tui."):
+        module = importlib.import_module(info.name)
+        for name, cls in vars(module).items():
+            if not isinstance(cls, type) or cls.__module__ != module.__name__ or "BINDINGS" not in vars(cls):
+                continue
+            for binding in vars(cls)["BINDINGS"]:
+                keys = binding[0] if isinstance(binding, tuple) else binding.key
+                own += [(name, key) for key in keys.split(",")]
+
+    assert ("Shell", "u") in own and ("TableEditor", "e") in own
+    assert [pair for pair in own if pair[1] in ("ctrl+d", "ctrl+a")] == []
 
 
 def test_write_use_cases_are_exactly_the_covered_set() -> None:

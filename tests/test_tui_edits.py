@@ -2,39 +2,378 @@
 
 Issues 159 and 160."""
 
+from pathlib import Path
+
 import pytest
+from textual.pilot import Pilot
+
+from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.widgets.table_editor.fuzzy_picker import FuzzyPicker
+from kohle.domain.domain_errors import (
+    DeviceIsReader,
+    DuplicateAccountName,
+    EmptyIBAN,
+    ParentHasPostings,
+)
+from kohle.domain.models import Account, AccountType
+from kohle.use_cases.accounts import (
+    PEOPLE_ROOT,
+    FindAccountId,
+    ListAccount,
+    MoveAccount,
+)
+from kohle.use_cases.operations import ListOperations
+from tests.tui_helpers import cli, drive, status, table, table_rows
+
+IBAN = "DE89370400440532013000"
 
 
-def test_rename_then_undo_and_redo() -> None:
-    # TODO: Groceris to Groceries
-    pytest.skip("scaffold")
+@pytest.fixture
+def ledger(session_factory):
+    with session_factory() as session:
+        session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
+        session.commit()
+    assert cli(["add-account", "Checking", "--type", "asset"], session_factory).exit_code == 0
+    for name in ("Food", "Groceris", "Home"):
+        assert cli(["add-account", name], session_factory).exit_code == 0
+    return session_factory
 
 
-def test_refused_edit_keeps_the_editor_open_with_the_typed_text() -> None:
-    # TODO: duplicate name; nothing written
-    pytest.skip("scaffold")
+def _app(factory, reader: DeviceIsReader | None = None) -> KohleApp:
+    return KohleApp(factory, Path("test.db"), reader)
 
 
-def test_move_under_a_parent_with_postings_is_refused() -> None:
-    # TODO: `MoveAccount` message
-    pytest.skip("scaffold")
+def _groups(factory) -> int:
+    return len(ListOperations(factory()).execute().unwrap())
 
 
-def test_noop_edit_says_nothing_changed() -> None:
-    # TODO: no group
-    pytest.skip("scaffold")
+def _account(factory, name: str):
+    return next(a for a in ListAccount(factory()).execute().unwrap() if a.name == name)
 
 
-def test_iban_clear_and_parent_top_level_choice() -> None:
-    # TODO: explicit clear and top-level
-    pytest.skip("scaffold")
+def _names(app: KohleApp) -> list[str]:
+    return [row[0].strip(" ▾▸") for row in table_rows(app, "accounts")]
+
+
+async def _goto(pilot: Pilot, app: KohleApp, name: str, column: int = 0) -> None:
+    grid = table(app, "accounts").grid
+    for _ in range(grid.row_count):
+        if _names(app)[grid.cursor_row] == name:
+            break
+        await pilot.press("j")
+    assert _names(app)[grid.cursor_row] == name
+    while grid.cursor_column != column:
+        await pilot.press("w" if grid.cursor_column < column else "b")
+
+
+async def _edit(pilot: Pilot, app: KohleApp, name: str, column: int, text: str | None = None) -> None:
+    """Open the editor on a cell and replace what it holds with `text`."""
+    await _goto(pilot, app, name, column)
+    await pilot.press("e")
+    await pilot.pause()
+    if text is not None:
+        await pilot.press("ctrl+u", *text)
+
+
+def _editor(app: KohleApp):
+    return table(app, "accounts").cell_editor
+
+
+def _is_open(app: KohleApp) -> bool:
+    return _editor(app).display and table(app, "accounts").busy
+
+
+def test_rename_then_undo_and_redo(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "Groceries")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == "Renamed account Groceris to Groceries"
+        assert "Groceries" in _names(app) and "Groceris" not in _names(app)
+        assert not table(app, "accounts").busy
+        assert _groups(ledger) == before + 1
+        await pilot.press("u")
+        await pilot.pause()
+        assert "Groceris" in _names(app) and "Groceries" not in _names(app)
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        assert "Groceries" in _names(app) and "Groceris" not in _names(app)
+
+    drive(app, scenario)
+
+
+def test_the_cursor_stays_on_the_renamed_account(ledger) -> None:
+    app = _app(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "Zebra")
+        await pilot.press("enter")
+        await pilot.pause()
+        grid = table(app, "accounts").grid
+        assert _names(app)[grid.cursor_row] == "Zebra"
+        assert grid.cursor_column == 0
+
+    drive(app, scenario)
+
+
+def test_refused_edit_keeps_the_editor_open_with_the_typed_text(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "Food")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == str(DuplicateAccountName("Food"))
+        assert _is_open(app)
+        assert _editor(app).value == "Food"
+        assert _editor(app).has_focus
+        assert _groups(ledger) == before
+        # The TUI runs on: the typed text can be corrected and saved.
+        await pilot.press("ctrl+u", *"Groceries")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == "Renamed account Groceris to Groceries"
+        assert not _is_open(app)
+
+    drive(app, scenario)
+    assert _groups(ledger) == before + 1
+
+
+def test_a_refused_edit_can_be_cancelled(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "Food")
+        await pilot.press("enter")
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not _is_open(app)
+        assert "Groceris" in _names(app)
+
+    drive(app, scenario)
+    assert _groups(ledger) == before
+
+
+def test_move_under_a_parent_with_postings_is_refused(ledger) -> None:
+    assert (
+        cli(["record", "2026-03-05", "Corner shop", "80", "--from", "Checking", "--to", "Food"], ledger).exit_code == 0
+    )
+    app = _app(ledger)
+    before = _groups(ledger)
+    groceris = _account(ledger, "Groceris").id
+    expected = str(MoveAccount(ledger()).execute(groceris, _account(ledger, "Food").id).unwrap_err())
+    assert isinstance(MoveAccount(ledger()).execute(groceris, _account(ledger, "Food").id).unwrap_err(), ParentHasPostings)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 3)
+        assert isinstance(app.screen, FuzzyPicker)
+        await pilot.press(*"food", "enter")
+        await pilot.pause()
+        assert status(app) == expected
+        assert isinstance(app.screen, FuzzyPicker)
+        assert app.screen.filter.value == "food"
+        assert _groups(ledger) == before
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, FuzzyPicker)
+        assert not table(app, "accounts").busy
+
+    drive(app, scenario)
+    assert _groups(ledger) == before
+    assert _account(ledger, "Groceris").parent_id is None
+
+
+def test_noop_edit_says_nothing_changed(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == "Account Groceris already has that name; nothing changed"
+        assert not table(app, "accounts").busy
+        await _edit(pilot, app, "Groceris", 1 + 1)
+        await pilot.press("ctrl+x")
+        await pilot.pause()
+        assert status(app) == "Groceris has no IBAN; nothing changed"
+        await _goto(pilot, app, "Groceris", 3)
+        await pilot.press("e", "enter")
+        await pilot.pause()
+        assert status(app) == "Groceris is already at the top level; nothing changed"
+
+    drive(app, scenario)
+    assert _groups(ledger) == before
+
+
+def test_iban_clear_and_parent_top_level_choice(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 2, "")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == str(EmptyIBAN())
+        assert _is_open(app)
+        await pilot.press(*IBAN, "enter")
+        await pilot.pause()
+        assert status(app) == f"Set the IBAN of Groceris to {IBAN}"
+        assert _account(ledger, "Groceris").iban == IBAN
+        assert _groups(ledger) == before + 1
+
+        await _edit(pilot, app, "Groceris", 2)
+        assert _editor(app).value == IBAN
+        await pilot.press("ctrl+x")
+        await pilot.pause()
+        assert status(app) == "Cleared the IBAN of Groceris"
+        assert _account(ledger, "Groceris").iban is None
+        assert _groups(ledger) == before + 2
+
+        await _edit(pilot, app, "Groceris", 3)
+        await pilot.press(*"home", "enter")
+        await pilot.pause()
+        assert status(app) == "Moved Groceris under Home"
+        assert _account(ledger, "Groceris").parent_name == "Home"
+        assert _groups(ledger) == before + 3
+        assert table_rows(app, "accounts")[_names(app).index("Groceris")][3] == "Home"
+
+        await _edit(pilot, app, "Groceris", 3)
+        picker = app.screen
+        assert isinstance(picker, FuzzyPicker)
+        home = next(i for i, (_, v) in enumerate(picker.choices) if v == _account(ledger, "Home").id)
+        assert picker.options.highlighted == picker.shown.index(home)
+        await pilot.press(*"top", "enter")
+        await pilot.pause()
+        assert status(app) == "Moved Groceris to the top level"
+        assert _account(ledger, "Groceris").parent_id is None
+        assert _groups(ledger) == before + 4
+
+    drive(app, scenario)
+
+
+def test_ctrl_x_cuts_in_the_name_editor_and_clears_only_the_iban(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0)
+        await pilot.press("home", "shift+end", "ctrl+x")
+        await pilot.pause()
+        assert _editor(app).value == ""
+        assert _is_open(app)
+        assert _groups(ledger) == before
+
+    drive(app, scenario)
+
+
+def test_a_clearable_editor_is_the_only_one_that_binds_ctrl_x(ledger) -> None:
+    app = _app(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0)
+        assert table(app, "accounts").check_action("clear_cell", ()) is False
+        await pilot.press("escape")
+        await _edit(pilot, app, "Groceris", 2)
+        assert table(app, "accounts").check_action("clear_cell", ()) is True
+
+    drive(app, scenario)
+
+
+def test_the_global_keys_are_off_while_an_editor_is_open(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "")
+        await pilot.press("1", "r", "u")
+        assert _editor(app).value == "1ru"
+        await pilot.press("ctrl+r", "ctrl+p")
+        await pilot.pause()
+        assert app.screen is app.shell
+        assert _is_open(app)
+        assert status(app) == ""
+        assert _groups(ledger) == before
+
+    drive(app, scenario)
+
+
+def test_escape_closes_the_editor_and_writes_nothing(ledger) -> None:
+    app = _app(ledger)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _edit(pilot, app, "Groceris", 0, "Other")
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not _is_open(app)
+        assert "Groceris" in _names(app)
+        assert table(app, "accounts").grid.has_focus
+
+    drive(app, scenario)
+    assert _groups(ledger) == before
+
+
+def test_a_read_only_column_cannot_be_edited(ledger) -> None:
+    app = _app(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        await _goto(pilot, app, "Groceris", 1)
+        await pilot.press("e")
+        await pilot.pause()
+        assert status(app) == "type cannot be edited"
+        assert not table(app, "accounts").busy
+
+    drive(app, scenario)
+
+
+def test_the_cell_editor_sits_over_the_cursor_cell_after_scrolling(session_factory) -> None:
+    for i in range(30):
+        assert cli(["add-account", f"Account number {i:02d}", "--type", "asset"], session_factory).exit_code == 0
+    app = _app(session_factory)
+
+    async def scenario(pilot: Pilot) -> None:
+        await pilot.press("G")
+        await pilot.press("w", "w")
+        await pilot.pause()
+        grid = table(app, "accounts").grid
+        assert grid.scroll_y > 0 and grid.scroll_x > 0
+        await pilot.press("e")
+        await pilot.pause()
+        cell = grid._get_cell_region(grid.cursor_coordinate)
+        expected = grid.region.offset + cell.offset - grid.scroll_offset
+        assert (_editor(app).region.x, _editor(app).region.y) == (expected.x, expected.y)
+        assert _editor(app).region.width >= 24
+
+    drive(app, scenario, size=(24, 12))
 
 
 def test_description_edit_refused_on_imported_entries() -> None:
-    # TODO: `SetEntryDescription` message
-    pytest.skip("scaffold")
+    # TODO: 160, `SetEntryDescription` message
+    pytest.skip("slice 160")
 
 
-def test_edits_refused_on_a_reader_device() -> None:
-    # TODO: every edit
-    pytest.skip("scaffold")
+def test_edits_refused_on_a_reader_device(ledger) -> None:
+    reader = DeviceIsReader(Path("config.toml"))
+    app = _app(ledger, reader)
+    before = _groups(ledger)
+
+    async def scenario(pilot: Pilot) -> None:
+        for column in (0, 2, 3):
+            await _goto(pilot, app, "Groceris", column)
+            await pilot.press("e")
+            await pilot.pause()
+            assert status(app) == str(reader)
+            assert not table(app, "accounts").busy
+            assert not isinstance(app.screen, FuzzyPicker)
+            assert not _editor(app).display
+            app.shell.status_bar.show("")
+
+    drive(app, scenario)
+    assert _groups(ledger) == before
+    assert FindAccountId(ledger()).execute("Groceris").is_ok

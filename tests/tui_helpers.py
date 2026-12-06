@@ -17,11 +17,11 @@ from kohle.app.tui.tui import KohleApp
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 
 
-def drive[T](app: KohleApp, scenario: Callable[[Pilot], Awaitable[T]]) -> T:
+def drive[T](app: KohleApp, scenario: Callable[[Pilot], Awaitable[T]], size: tuple[int, int] = (140, 40)) -> T:
     """Run `scenario` against the running app, from an ordinary synchronous test."""
 
     async def run() -> T:
-        async with app.run_test(size=(140, 40)) as pilot:
+        async with app.run_test(size=size) as pilot:
             await pilot.pause()
             return await scenario(pilot)
 

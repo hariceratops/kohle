@@ -27,7 +27,10 @@ from kohle.app.texts import (
     group_time,
     import_done_text,
     market_status,
+    moved_account_text,
+    renamed_account_text,
     reverted_text,
+    set_iban_text,
     undo_status,
 )
 from kohle.core.result import Result
@@ -579,11 +582,7 @@ def rename_account_cmd(make_session, old: str, new: str):
     res = RenameAccount(make_session()).execute(account_id, new)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    edited = res.unwrap()
-    if not edited.changed:
-        click.echo(f"Account {edited.after} already has that name; nothing changed")
-        return
-    click.echo(f"Renamed account {edited.before} to {edited.after}")
+    click.echo(renamed_account_text(res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -599,14 +598,7 @@ def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bo
     res = SetAccountIban(make_session()).execute(account_id, iban)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    edited = res.unwrap()
-    if not edited.changed:
-        held = "has no IBAN" if edited.after is None else "already has that IBAN"
-        click.echo(f"{account} {held}; nothing changed")
-    elif edited.after is None:
-        click.echo(f"Cleared the IBAN of {account}")
-    else:
-        click.echo(f"Set the IBAN of {account} to {edited.after}")
+    click.echo(set_iban_text(account, res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -623,12 +615,7 @@ def move_account_cmd(make_session, account: str, parent: str | None, top_level: 
     res = MoveAccount(make_session()).execute(account_id, parent_id)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    place = "to the top level" if parent is None else f"under {parent}"
-    if not res.unwrap().changed:
-        held = "at the top level" if parent is None else place
-        click.echo(f"{account} is already {held}; nothing changed")
-        return
-    click.echo(f"Moved {account} {place}")
+    click.echo(moved_account_text(account, parent, res.unwrap().changed))
 
 
 @cli.command(writes=False)

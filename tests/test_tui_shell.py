@@ -54,9 +54,9 @@ def test_starts_and_shows_the_accounts_tree(ledger) -> None:
 
     async def scenario(pilot) -> None:
         assert table_rows(app, "accounts") == [
-            ["▾ Assets", "asset", "-"],
-            ["    Checking", "asset", "DE89370400440532013000"],
-            ["  People", "asset", "-"],
+            ["▾ Assets", "asset", "-", "-"],
+            ["    Checking", "asset", "DE89370400440532013000", "Assets"],
+            ["  People", "asset", "-", "-"],
         ]
 
     drive(app, scenario)

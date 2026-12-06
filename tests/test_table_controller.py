@@ -275,6 +275,39 @@ def test_request_edit_builds_the_use_case_once_per_call_with_a_fresh_session_and
     assert controller.editor("note") is None
 
 
+def test_an_editor_is_neither_clearable_nor_a_picker_until_declared() -> None:
+    def pick(rows, row):
+        return [("(top level)", None), *((r.name, r.id) for r in rows if r.id != row.id)]
+
+    plain = ColumnEditorBuilder.for_use_case(Rename, Row, key="id", said=_said).build().unwrap()
+    picker = ColumnEditorBuilder.for_use_case(Rename, Row, key="id", said=_said).choices(pick).build().unwrap()
+
+    assert not plain.clearable and plain.choices is None
+    assert picker.choices is pick
+    rows = [Row(1, "a", None), Row(2, "b", None)]
+    assert pick(rows, rows[0]) == [("(top level)", None), ("b", 2)]
+
+
+def test_a_refused_edit_comes_back_unopened() -> None:
+    class Refuses:
+        def __init__(self, session: object) -> None: ...
+
+        def execute(self, entity_id: int, value: str) -> Result[Edited[str], Exception]:
+            return Result.err(ValueError("no"))
+
+    controller = (
+        TableControllerBuilder.for_model(Row, key="id")
+        .edit_policy(_editable())
+        .editor("name", ColumnEditorBuilder.for_use_case(Refuses, Row, key="id", said=_said).build())
+        .build(lambda: "session")
+        .unwrap()
+    )
+
+    result = controller.request_edit(Row(1, "a", None), "name", "x")
+
+    assert result.is_err and str(result.unwrap_err()) == "no"
+
+
 def test_building_never_calls_the_session_factory() -> None:
     def never():
         pytest.fail("building must not open a session")
@@ -293,6 +326,19 @@ def test_the_state_machine_moves_between_navigation_filtering_and_editing() -> N
     assert machine.editing.is_active
     machine.send("committed")
     assert machine.navigation.is_active
+
+
+def test_the_editor_is_shown_on_entering_editing_and_hidden_on_leaving_it() -> None:
+    owner = _Owner()
+    machine = TableEditorStateMachine(owner=owner)
+
+    machine.send("edit")
+    assert (owner.opened, owner.closed) == (1, 0)
+    machine.send("cancel")
+    assert (owner.opened, owner.closed) == (1, 1)
+    machine.send("edit")
+    machine.send("committed")
+    assert (owner.opened, owner.closed) == (2, 2)
 
 
 def test_a_refused_write_sends_nothing_so_editing_stays() -> None:
@@ -324,10 +370,16 @@ def test_cancel_clears_the_filter_and_an_illegal_event_raises() -> None:
 
 class _Owner:
     def __init__(self) -> None:
-        self.cleared = self.shown = self.hidden = 0
+        self.cleared = self.shown = self.hidden = self.opened = self.closed = 0
 
     def clear_filter(self) -> None:
         self.cleared += 1
+
+    def show_editor(self) -> None:
+        self.opened += 1
+
+    def hide_editor(self) -> None:
+        self.closed += 1
 
     def show_filter(self) -> None:
         self.shown += 1

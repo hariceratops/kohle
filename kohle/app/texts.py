@@ -4,6 +4,7 @@ from datetime import UTC
 from typing import assert_never
 
 from kohle.use_cases.budgeting import BudgetRow
+from kohle.use_cases.edits import Edited
 from kohle.use_cases.operations import GroupView, Reverted
 from kohle.use_cases.prices import Fresh, NoClose, Stale
 from kohle.use_cases.reporting import EstimateSummary, ValuedRow
@@ -60,3 +61,27 @@ def undo_status(group: GroupView) -> str:
 def reverted_text(reverted: Reverted) -> str:
     verb = "Redid" if reverted.redo else "Undid"
     return f"{verb} group {reverted.base_group_id}: {reverted.label}"
+
+
+def renamed_account_text(edited: Edited[str]) -> str:
+    if not edited.changed:
+        return f"Account {edited.after} already has that name; nothing changed"
+    return f"Renamed account {edited.before} to {edited.after}"
+
+
+def set_iban_text(account: str, edited: Edited[str | None]) -> str:
+    if not edited.changed:
+        held = "has no IBAN" if edited.after is None else "already has that IBAN"
+        return f"{account} {held}; nothing changed"
+    if edited.after is None:
+        return f"Cleared the IBAN of {account}"
+    return f"Set the IBAN of {account} to {edited.after}"
+
+
+def moved_account_text(account: str, parent: str | None, changed: bool) -> str:
+    """`parent` is the new parent's name, or `None` for the top level."""
+    place = "to the top level" if parent is None else f"under {parent}"
+    if not changed:
+        held = "at the top level" if parent is None else place
+        return f"{account} is already {held}; nothing changed"
+    return f"Moved {account} {place}"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from rich.console import RenderableType
 from rich.text import Text
@@ -14,7 +14,9 @@ from textual.message import Message
 from textual.widgets import DataTable, Input, Static
 
 from kohle.app.tui.colours import ERROR
+from kohle.app.tui.widgets.table_editor.fuzzy_picker import FuzzyPicker
 from kohle.app.tui.widgets.table_editor.table_controller import TableController
+from kohle.app.tui.widgets.table_editor.table_edit_policy import EditPolicy
 from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
@@ -22,6 +24,11 @@ from kohle.core.result import Result
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
+
+    from kohle.app.tui.tui import KohleApp
+
+# Wide enough that an IBAN typed into a narrow column stays readable.
+MIN_EDITOR_WIDTH = 24
 
 
 @dataclass(slots=True)
@@ -36,37 +43,41 @@ class CellGeometry:
 class CellContext:
     geometry: CellGeometry
     value: str
+    row: Any
+    column: str
 
 
 class TableCellEditor(Input):
+    DEFAULT_CSS = """
+    TableCellEditor { position: absolute; layer: above; display: none; height: 1; border: none; padding: 0 1; }
+    """
+
     class CellEdited(Message):
-        def __init__(self, value: str) -> None:
+        def __init__(self, value: str | None) -> None:
             super().__init__()
             self.value = value
 
-    class CellEditCancelled(Message):
-        pass
+    def __init__(self) -> None:
+        super().__init__(id="cell-editor")
+        self.clearable = False
 
-    def show(self, context: CellContext) -> None:
-        g = context.geometry
-        self.styles.offset = (int(g.x), int(g.y))
-        self.styles.width = g.width
-        self.styles.height = g.height
+    def show(self, context: CellContext, clearable: bool) -> None:
+        self.clearable = clearable
+        self.place(context.geometry)
         self.styles.display = "block"
-        self.styles.layer = "above"
-        self.styles.border = "none"
         self.value = context.value
         self.focus()
+
+    def place(self, geometry: CellGeometry) -> None:
+        self.styles.offset = (int(geometry.x), int(geometry.y))
+        self.styles.width = max(geometry.width, MIN_EDITOR_WIDTH)
 
     def hide(self) -> None:
         self.styles.display = "none"
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
         self.post_message(self.CellEdited(event.value))
-
-    def on_key(self, event) -> None:
-        if event.key == "escape":
-            self.post_message(self.CellEditCancelled())
 
 
 class TableEditorStateMachine(StateMachine):
@@ -87,6 +98,12 @@ class TableEditorStateMachine(StateMachine):
     def before_cancel(self) -> None:
         if self.filtering.is_active:
             self.owner.clear_filter()
+
+    def on_enter_editing(self) -> None:
+        self.owner.show_editor()
+
+    def on_exit_editing(self) -> None:
+        self.owner.hide_editor()
 
     def on_enter_filtering(self) -> None:
         self.owner.show_filter()
@@ -121,7 +138,7 @@ def _plain(cell: RenderableType) -> str:
 
 class TableEditor[R: "DataclassInstance"](Container):
     DEFAULT_CSS = """
-    TableEditor { height: 1fr; }
+    TableEditor { height: 1fr; layers: base above; }
     TableEditor > _Grid { height: 1fr; }
     TableEditor > #filter { height: 1; border: none; padding: 0; display: none; }
     TableEditor > #build-error { height: auto; }
@@ -137,6 +154,12 @@ class TableEditor[R: "DataclassInstance"](Container):
         Binding("l,right", "expand", "Expand", show=False),
         Binding("w", "column_next", "Next column", show=False),
         Binding("b", "column_previous", "Previous column", show=False),
+        Binding("e", "edit", "Edit"),
+        # `ctrl+x` is `Input`'s own cut key, and a binding on the editor itself
+        # would replace it everywhere. Here a priority binding wins over the
+        # focused editor's, and `check_action` gives the key back to it unless
+        # the open editor's column is clearable.
+        Binding("ctrl+x", "clear_cell", "Clear", priority=True),
         Binding("slash", "filter", "Filter"),
         Binding("enter", "choose", "Choose", show=False),
         Binding("escape", "cancel", "Cancel", show=False),
@@ -164,6 +187,8 @@ class TableEditor[R: "DataclassInstance"](Container):
         self._pending_top = False
         self.grid = _Grid(cursor_type=self._cursor_type())
         self.filter_input = Input(placeholder="filter", id="filter")
+        self.cell_editor = TableCellEditor()
+        self.context: CellContext | None = None
 
     def _cursor_type(self) -> Any:
         # Several editable columns need a cell to say which one `e` edits.
@@ -179,6 +204,12 @@ class TableEditor[R: "DataclassInstance"](Container):
             self.grid.add_column(policy.header, key=policy.column)
         yield self.grid
         yield self.filter_input
+        yield self.cell_editor
+
+    def on_mount(self) -> None:
+        # The editor stays anchored to its cell when the table scrolls.
+        self.watch(self.grid, "scroll_x", self._anchor, init=False)
+        self.watch(self.grid, "scroll_y", self._anchor, init=False)
 
     @property
     def busy(self) -> bool:
@@ -194,6 +225,10 @@ class TableEditor[R: "DataclassInstance"](Container):
         navigating = self.machine.navigation.is_active
         if action == "cancel":
             return not navigating
+        if action == "clear_cell":
+            return self.machine.editing.is_active and self.cell_editor.clearable and self.cell_editor.display
+        if action == "edit":
+            return bool(self.controller.editable_columns)
         if action in ("collapse", "expand"):
             return navigating and self.controller.is_tree
         if action in ("column_next", "column_previous"):
@@ -201,6 +236,10 @@ class TableEditor[R: "DataclassInstance"](Container):
         if action in self._MOVES:
             return navigating
         return True
+
+    @property
+    def kohle(self) -> KohleApp:
+        return cast("KohleApp", self.app)
 
     # Rows
 
@@ -259,6 +298,7 @@ class TableEditor[R: "DataclassInstance"](Container):
             return
         previous_key = self._cursor_key()
         previous_row = self.grid.cursor_row
+        previous_column = self.grid.cursor_column
         self.grid.clear()
         by_key = {k: cells for k, cells in controller.populate_rows(self.rows)}
         lines = self._lines()
@@ -273,7 +313,7 @@ class TableEditor[R: "DataclassInstance"](Container):
         if lines:
             keys = [line.key for line in lines]
             target = keys.index(previous_key) if previous_key in keys else min(previous_row, len(keys) - 1)
-            self.grid.move_cursor(row=target)
+            self.grid.move_cursor(row=target, column=previous_column)
 
     def chosen_row(self) -> R | None:
         key = self._cursor_key()
@@ -340,11 +380,106 @@ class TableEditor[R: "DataclassInstance"](Container):
         if row is not None:
             self.post_message(self.RowChosen(row))
 
+    def action_edit(self) -> None:
+        controller = self.controller
+        row = self.chosen_row()
+        if controller is None or row is None:
+            return
+        reader = self.kohle.reader
+        if reader is not None:
+            self.kohle.say(str(reader), error=True)
+            return
+        if self.grid.cursor_type == "cell":
+            policy = controller.policies[self.grid.cursor_column]
+        else:
+            policy = next(p for p in controller.policies if not p.readonly)
+        if policy.readonly:
+            self.kohle.say(f"{policy.header} cannot be edited", error=True)
+            return
+        value = getattr(row, policy.column)
+        self.context = CellContext(self._geometry(policy.column), "" if value is None else str(value), row, policy.column)
+        self.machine.send("edit")
+
     def action_filter(self) -> None:
         self.machine.send("filter")
 
     def action_cancel(self) -> None:
         self.machine.send("cancel")
+
+    # Editing
+
+    def _geometry(self, column: str) -> CellGeometry:
+        index = [p.column for p in self.grid_policies()].index(column)
+        columns = list(self.grid.ordered_columns)
+        left = sum(c.get_render_width(self.grid) for c in columns[:index])
+        width = columns[index].get_render_width(self.grid)
+        top = self.grid.header_height if self.grid.show_header else 0
+        grid = self.grid.region.offset - self.region.offset
+        x = grid.x + left - int(self.grid.scroll_x)
+        y = grid.y + top + self.grid.cursor_row - int(self.grid.scroll_y)
+        return CellGeometry(x, y, width, 1)
+
+    def grid_policies(self) -> tuple[EditPolicy[R], ...]:
+        return () if self.controller is None else self.controller.policies
+
+    def _anchor(self, _: float) -> None:
+        if self.context is not None:
+            self.context.geometry = self._geometry(self.context.column)
+            self.cell_editor.place(self.context.geometry)
+
+    def on_resize(self) -> None:
+        self._anchor(0)
+
+    def show_editor(self) -> None:
+        context, controller = self.context, self.controller
+        if context is None or controller is None:
+            return
+        editor = controller.editors[context.column]
+        if editor.choices is None:
+            self.cell_editor.show(context, editor.clearable)
+            return
+        choices = editor.choices(self.rows, context.row)
+        picker = FuzzyPicker(
+            f"Choose {self._header(context.column)}",
+            choices,
+            getattr(context.row, context.column),
+            lambda value, label: self._submit(value, label),
+        )
+        self.app.push_screen(picker, self._picker_closed)
+
+    def _header(self, column: str) -> str:
+        return next(p.header for p in self.grid_policies() if p.column == column)
+
+    def hide_editor(self) -> None:
+        self.cell_editor.hide()
+        self.grid.focus()
+
+    def _picker_closed(self, committed: bool | None) -> None:
+        self.machine.send("committed" if committed else "cancel")
+        self.grid.focus()
+
+    def _submit(self, value: Any, label: str) -> Exception | None:
+        """One edit through `KohleApp.write`. A refusal returns its error and
+        leaves the editor open with what was typed."""
+        context, controller = self.context, self.controller
+        if context is None or controller is None:
+            return None
+        editor = controller.editors[context.column]
+        return self.kohle.write(
+            lambda: controller.request_edit(context.row, context.column, value),
+            lambda edited: editor.said(context.row, edited, label),
+        )
+
+    def on_table_cell_editor_cell_edited(self, event: TableCellEditor.CellEdited) -> None:
+        event.stop()
+        self._commit(event.value)
+
+    def action_clear_cell(self) -> None:
+        self._commit(None)
+
+    def _commit(self, value: str | None) -> None:
+        if self._submit(value, value or "") is None:
+            self.machine.send("committed")
 
     # Filter
 
@@ -362,11 +497,15 @@ class TableEditor[R: "DataclassInstance"](Container):
         self._refresh()
 
     def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input is not self.filter_input:
+            return
         event.stop()
         if event.value != self.filter_text:
             self.filter_text = event.value
             self._refresh()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
+        if event.input is not self.filter_input:
+            return
         event.stop()
         self.machine.send("filtered")

@@ -24,13 +24,13 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
  kohle  ~/.local/share/kohle/kohle.db                                   READER
  Accounts
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ account                 type       IBAN                                  │
-│ ▾ Assets                asset      -                                     │
-│     Checking            asset      DE89 3704 0044 0532 0130 00           │
-│ Groceries               expense    -                                     │
+│ account            type       IBAN                          parent        │
+│ ▾ Assets           asset      -                             -             │
+│     Checking       asset      DE89 3704 0044 0532 0130 00   Assets        │
+│ Groceries          expense    -                             -             │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
- 1 Accounts  r Refresh  / Filter  : Palette  q Quit
+ 1 Accounts  r Refresh  e Edit  / Filter  : Palette  q Quit
 ```
 
 - The header shows the ledger path, and a `READER` badge on a device whose
@@ -63,23 +63,56 @@ In every table:
 | `j` / `down`, `k` / `up` | Move down and up |
 | `gg` / `home`, `G` / `end` | Jump to the first and last row |
 | `/` | Filter the rows by what they show, ignoring case; `enter` keeps the filter and `escape` clears it |
+| `e` | Edit the cell under the cursor, where the table has an editable column; `w` / `b` move to the next and previous column first |
 
 While the filter is open, every key types into it, and the keys above stay off
 until it closes.
 
 ## Accounts
 
-The accounts tree shows each account with its type and IBAN, children indented
-under their parent. `-` means the account has no IBAN.
+The accounts tree shows each account with its type, IBAN and parent, children
+indented under their parent. `-` means the account has no IBAN, or no parent.
 
 | Key | Does |
 |---|---|
 | `h` / `left` | Collapse the account, or move to its parent |
 | `l` / `right` | Expand the account |
+| `w` / `b` | Move to the next and previous column |
 | `enter` | Open the account's statement |
+| `e` | Edit the cell: account, IBAN or parent (the type cannot be edited) |
 
 Collapsed accounts and the cursor position stay as they are across a refresh.
 An active filter keeps the parents of the accounts it matches.
+
+### Editing an account
+
+Press `e` on the cell to change. The edit is the same as the matching
+`kohle-cli` command, so it is one undo step, and the status line says what
+`kohle-cli` would say.
+
+| Cell | Command it matches | How |
+|---|---|---|
+| account | `rename-account` | An input opens over the cell holding the name. `enter` saves. |
+| IBAN | `set-account-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
+| parent | `move-account` | A picker lists every other account by name, with `(top level)` first. Type to filter, `up` and `down` to move, `enter` to choose. |
+| type | none | `type cannot be edited` |
+
+`escape` closes the input or the picker and writes nothing. While one is open
+every key types into it: `1` to `6`, `r`, `u` and `ctrl+r` do not switch
+screens, refresh, undo or redo, and `ctrl+p` does not open the palette.
+`ctrl+x` clears only in the IBAN input; in the account input it cuts selected
+text as usual.
+
+A refused edit stays open with what you typed, shows the message `kohle-cli`
+would print, and writes nothing, so you can correct it or press `escape`. Such
+refusals include a name another account already has, an empty IBAN, and a
+parent that already has postings. An edit that changes nothing writes nothing
+and says `nothing changed`. Undo it afterwards like any other change: renaming
+`Groceris` to `Groceries` and pressing `u` shows `Groceris` again, and
+`ctrl+r` shows `Groceries`.
+
+On a reader device `e` is refused with the reader message before an input
+opens.
 
 ## Statement
 
@@ -287,8 +320,8 @@ nothing. Both keys are off while a filter is open.
 ## Reader devices
 
 On a device with `ledger.mode = "reader"` the ledger is opened read-only, and
-every action that would write is refused with the message `kohle-cli` prints,
-before anything runs.
+every action that would write, including every edit, is refused with the
+message `kohle-cli` prints, before anything runs.
 
 ## Errors
 
