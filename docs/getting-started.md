@@ -16,7 +16,8 @@ kohle-cli
 
 kohle is a command line tool. `kohle-cli` is the entry point used throughout
 this guide, and every option of every command is listed in the
-[command reference](reference.md).
+[command reference](reference.md). `kohle-tui` is a terminal interface over
+the same ledger; see [Terminal interface](tui.md).
 
 ## Where the ledger lives
 

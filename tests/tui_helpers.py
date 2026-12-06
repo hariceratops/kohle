@@ -2,22 +2,48 @@
 
 Design `dev/design/tui-wiring.md` §8.1."""
 
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
 
-def drive(app, scenario):
-    # TODO: `drive(app, scenario)`: run `asyncio.run` around `app.run_test(size=(140, 40))` inside an ordinary test
-    raise NotImplementedError
+from click.testing import CliRunner
+from click.testing import Result as CliResult
+from rich.text import Text
+from textual.pilot import Pilot
+from textual.widgets import TabPane
+
+from kohle.app.cli.cli import cli as kohle_cli
+from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 
 
-def table_rows(app, view_id):
-    # TODO: plain text of every visible cell
-    raise NotImplementedError
+def drive[T](app: KohleApp, scenario: Callable[[Pilot], Awaitable[T]]) -> T:
+    """Run `scenario` against the running app, from an ordinary synchronous test."""
+
+    async def run() -> T:
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            return await scenario(pilot)
+
+    return asyncio.run(run())
 
 
-def status(app):
-    # TODO: the status bar text
-    raise NotImplementedError
+def table(app: KohleApp, view_id: str, index: int = 0) -> TableEditor[Any]:
+    return list(app.shell.query_one(f"#{view_id}", TabPane).query(TableEditor))[index]
 
 
-def cli(args, obj):
-    # TODO: `CliRunner().invoke(cli, args, obj=obj)` for side-by-side checks
-    raise NotImplementedError
+def table_rows(app: KohleApp, view_id: str, index: int = 0) -> list[list[str]]:
+    """The plain text of every row's cells."""
+    grid = table(app, view_id, index).grid
+    return [
+        [cell.plain if isinstance(cell, Text) else str(cell) for cell in grid.get_row_at(i)]
+        for i in range(grid.row_count)
+    ]
+
+
+def status(app: KohleApp) -> str:
+    return app.shell.status_bar.text
+
+
+def cli(args: list[str], obj: Any) -> CliResult:
+    return CliRunner().invoke(kohle_cli, args, obj=obj)

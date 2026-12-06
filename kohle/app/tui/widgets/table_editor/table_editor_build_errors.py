@@ -1,40 +1,23 @@
-
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeVar, Callable, List
-
-T = TypeVar("T")
-E = TypeVar("E")
 
 
 @dataclass
-class TableEditorBuildError(Exception): pass
+class TableEditorBuildError(Exception):
+    pass
 
 
 @dataclass
-class MultipleSerdePolicy(TableEditorBuildError): pass
+class NotAFrozenRowDataclass(TableEditorBuildError):
+    row_type: type
 
-
-@dataclass
-class MultipleEditPolicy(TableEditorBuildError): pass
-
-
-@dataclass
-class MultipleListUseCase(TableEditorBuildError): pass
-
-
-@dataclass
-class MultipleAddUseCase(TableEditorBuildError): pass
-
-
-@dataclass
-class NoEditableColumns(TableEditorBuildError):
     def __str__(self) -> str:
-        return f"No editable columns mentioned"
+        return f"{self.row_type.__name__} is not a frozen dataclass"
 
 
 @dataclass
 class UnknownColumnsRequested(TableEditorBuildError):
-    columns: List[str]
+    columns: list[str]
     operation: str
 
     def __str__(self) -> str:
@@ -42,56 +25,59 @@ class UnknownColumnsRequested(TableEditorBuildError):
 
 
 @dataclass
-class EditPolicyBuildOrderConflict(TableEditorBuildError):
-    first: str
-    second: str
+class NoVisibleColumns(TableEditorBuildError):
+    def __str__(self) -> str:
+        return "No visible columns mentioned"
+
+
+@dataclass
+class MissingEditPolicy(TableEditorBuildError):
+    def __str__(self) -> str:
+        return "No edit policy given"
+
+
+@dataclass
+class MultipleEditPolicy(TableEditorBuildError):
+    def __str__(self) -> str:
+        return "More than one edit policy given"
+
+
+@dataclass
+class MissingColumnEditor(TableEditorBuildError):
+    column: str
 
     def __str__(self) -> str:
-        return f"Operation {self.first} must precede {self.second}"
+        return f"Editable column {self.column} has no editor"
 
 
 @dataclass
-class UnknownArgument(TableEditorBuildError):
-    fn: Callable
-    argument: str
+class EditorOnReadonlyColumn(TableEditorBuildError):
+    column: str
 
     def __str__(self) -> str:
-        return f"Attempt to bind unknown argument {self.argument} for {self.fn.__name__}"
+        return f"Column {self.column} is read-only or not visible but has an editor"
 
 
 @dataclass
-class NotAFunction(TableEditorBuildError):
-    fn: Callable
+class MultipleColumnEditor(TableEditorBuildError):
+    column: str
 
     def __str__(self) -> str:
-        return f"{self.fn.__name__} is not callable"
+        return f"Column {self.column} has more than one editor"
 
 
 @dataclass
-class NotAllArgsBound(TableEditorBuildError):
-    fn: Callable
-    unbound_args: List[str]
+class NotAnEditUseCase(TableEditorBuildError):
+    use_case: Callable
 
     def __str__(self) -> str:
-        return f"Arguments {self.unbound_args} are unbound for {self.fn.__name__}"
+        return f"{self.use_case.__name__}.execute does not take exactly an id and a value"
 
 
 @dataclass
-class MappingFailed(TableEditorBuildError):
-    src: str
-    dst: str
+class TableEditorBuildFailed(TableEditorBuildError):
+    what: str
+    errors: list[TableEditorBuildError]
 
     def __str__(self) -> str:
-        return f"{self.src} is not bound to {self.dst}"
-
-
-@dataclass
-class MissingSerdePolicy(TableEditorBuildError): pass
-
-@dataclass
-class MissingAddUseCase(TableEditorBuildError): pass
-
-@dataclass
-class MissingListUseCase(TableEditorBuildError): pass
-
-
+        return f"{self.what}: " + "; ".join(str(e) for e in self.errors)

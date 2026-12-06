@@ -9,8 +9,10 @@ SQLite through SQLAlchemy 2.0, with Alembic managing the schema. Statements
 discovered from the `kohle.plugins` entry-point group, which return typed
 `CashRow` / `SecurityRow` values; rows are deduplicated by their native
 reference, scoped to the cash account. `kohle-cli` is the primary frontend;
-`kohle-tui` is a Textual application intended as a second frontend over the
-same use cases, and is currently unwired.
+`kohle-tui` is a Textual application over the same use cases: it browses
+accounts. Each user action is one use-case call through `KohleApp.read` or
+`KohleApp.write`, which refuses writes on a reader device. Code both
+frontends share lives in `kohle/app/`.
 
 The ledger lives at `KOHLE_DB`, else `ledger.path` in `config.toml`, else
 `$XDG_DATA_HOME/kohle/kohle.db`; its schema

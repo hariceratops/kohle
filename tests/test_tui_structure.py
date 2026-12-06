@@ -2,27 +2,94 @@
 
 Design §8.3."""
 
+import ast
+import importlib
+import pkgutil
+from pathlib import Path
+
 import pytest
+
+import kohle.app.tui
+from kohle.app.tui.tui import VIEWS
+
+TUI = Path(kohle.app.tui.__file__).parent
+FORBIDDEN_IMPORTS = ("kohle.services", "kohle.infrastructure.uow", "kohle.infrastructure.transaction_context")
+# Where a `Result` is opened: the use-case seam and the build `Result`s the table layer takes.
+UNWRAP_ALLOWED = {
+    "startup",
+    "main",
+    "KohleApp.read",
+    "KohleApp.write",
+    "TableControllerBuilder.absorb",
+    "TableEditor.__init__",
+}
+
+
+def _modules() -> list[Path]:
+    return sorted(p for p in TUI.rglob("*.py"))
 
 
 def test_every_tui_module_imports() -> None:
-    # TODO: 153
-    pytest.skip("scaffold")
+    names = [m.name for m in pkgutil.walk_packages(kohle.app.tui.__path__, "kohle.app.tui.")]
+
+    assert "kohle.app.tui.tui" in names
+    assert "kohle.app.tui.widgets.table_editor.table_editor" in names
+    for name in names:
+        importlib.import_module(name)
 
 
 def test_tui_imports_no_services_or_uow() -> None:
-    # TODO: 153
-    pytest.skip("scaffold")
+    found = []
+    for path in _modules():
+        for node in ast.walk(ast.parse(path.read_text())):
+            imported = (
+                [a.name for a in node.names] if isinstance(node, ast.Import)
+                else [node.module or ""] if isinstance(node, ast.ImportFrom)
+                else []
+            )
+            found += [f"{path.name}: {m}" for m in imported if m.startswith(FORBIDDEN_IMPORTS)]
+
+    assert found == []
+
+
+def _unwraps(path: Path) -> list[str]:
+    found: list[str] = []
+
+    def walk(node: ast.AST, scope: list[str]) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+                walk(child, [*scope, child.name])
+                continue
+            if (
+                isinstance(child, ast.Call)
+                and isinstance(child.func, ast.Attribute)
+                and child.func.attr in ("unwrap", "unwrap_err")
+            ):
+                found.append(".".join(scope))
+            walk(child, scope)
+
+    walk(ast.parse(path.read_text()), [])
+    return found
 
 
 def test_unwrap_only_where_allowed() -> None:
-    # TODO: 153: AST scan of `kohle/app/tui/`
-    pytest.skip("scaffold")
+    used = {scope for path in _modules() for scope in _unwraps(path)}
+
+    assert used <= UNWRAP_ALLOWED
+    # An allowance nothing uses has gone stale.
+    assert used == UNWRAP_ALLOWED
 
 
 def test_table_specs_name_fields_of_frozen_row_types() -> None:
-    # TODO: 153
-    pytest.skip("scaffold")
+    def never(*_: object) -> None:
+        pytest.fail("building a table must not open a session")
+
+    tables = [table for *_, view in VIEWS for table in view.TABLES]
+
+    assert tables
+    for table in tables:
+        built = table(never)
+        assert built.is_ok, str(built.unwrap_err()) if built.is_err else ""
 
 
 def test_no_delete_or_add_bindings() -> None:

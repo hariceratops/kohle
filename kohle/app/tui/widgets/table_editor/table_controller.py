@@ -1,143 +1,152 @@
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
+
+from rich.console import RenderableType
 from sqlalchemy.orm import Session
-from typing import Type, Callable, List, Dict, Any
-from kohle.core.result import Result
-from kohle.core.option import Option
-from kohle.infrastructure.infra_errors import SerializationFailed
-from kohle.infrastructure.model_serde import (
-    Record, 
-    Serializer, 
-    RecordFlattener, 
-    flattened_columns, 
-    SerdePolicy
-)
-from kohle.infrastructure.uow import UnitOfWork
-from kohle.app.tui.widgets.table_editor.table_edit_policy import EditPolicy
-from kohle.app.tui.widgets.table_editor.row_adder import RowAdder
+
 from kohle.app.tui.widgets.table_editor.column_editor import ColumnEditor
-from kohle.app.tui.widgets.table_editor.table_editor_build_errors import TableEditorBuildError
+from kohle.app.tui.widgets.table_editor.table_edit_policy import (
+    EditPolicy,
+    is_frozen_row_dataclass,
+    row_columns,
+)
+from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
+    EditorOnReadonlyColumn,
+    MissingColumnEditor,
+    MissingEditPolicy,
+    MultipleColumnEditor,
+    MultipleEditPolicy,
+    NotAFrozenRowDataclass,
+    TableEditorBuildError,
+    TableEditorBuildFailed,
+    UnknownColumnsRequested,
+)
+from kohle.core.result import Result
+from kohle.use_cases.edits import Edited
 
-from textual.logging import TextualHandler
-import logging
-logging.basicConfig(level="NOTSET", handlers=[TextualHandler()])
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
-class TableController[T, E]:
-    def __init__(self,
-                 model_cls: Type[T],
-                 serde_policy: SerdePolicy[T],
-                 list_use_case: Callable[[UnitOfWork], Result[list[T], E]],
-                 add_use_case: RowAdder,
-                 edit_use_case: Dict[str, ColumnEditor],
-                 make_session: Callable[[], Session]
-                ) \
-            -> None:
-        self.model_cls = model_cls
-        self.serde_policy = serde_policy
-        self.list_use_case = list_use_case
-        self.add_use_case = add_use_case
-        self.edit_use_case = edit_use_case
+
+class TableController[R: "DataclassInstance"]:
+    """One table: its columns, how its rows render and which edit each
+    editable column runs. Immutable after build; it never reads and never
+    opens the `Result` an edit returns."""
+
+    def __init__(
+        self,
+        row_type: type[R],
+        key: str,
+        parent: str | None,
+        policies: tuple[EditPolicy[R], ...],
+        editors: dict[str, ColumnEditor[R, Any]],
+        make_session: Callable[[], Session],
+    ) -> None:
+        self.row_type = row_type
+        self.key = key
+        self.parent = parent
+        self.policies = policies
+        self.editors = editors
         self.make_session = make_session
 
-    def populate_columns(self) -> List[dict[str, str]]:
-        cols_list = flattened_columns(self.model_cls, self.serde_policy)
-        return [{ "key": col for col in cols_list }]
+    @property
+    def is_tree(self) -> bool:
+        return self.parent is not None
 
-    def populate_rows(self) -> Result[list[Record], E]:
-        with UnitOfWork(self.make_session()) as uow:
-            rows = self.list_use_case(uow)
-            if rows.is_err:
-                return Result.err(rows)
-            serialized = [Serializer.serialize(t, self.serde_policy) for t in rows.unwrap()]
-            if any(x is None for x in serialized):
-                return Result.err(SerializationFailed)
-            return Result.ok([RecordFlattener.flatten(s) for s in serialized])
+    @property
+    def editable_columns(self) -> list[str]:
+        return [p.column for p in self.policies if not p.readonly]
 
-    def request_add(self, record: Record) -> Result[str, E]:
-        with UnitOfWork(self.make_session()) as uow:
-            res = self.add_use_case.invoke(uow, record)
-            if res.is_err:
-                return Result.err(res.unwrap_err())
-            # todo constraint kohle base to have an integer id of name id
-            pk_value = res.unwrap().id
-            return Result.ok(str(pk_value))
+    def populate_columns(self) -> tuple[EditPolicy[R], ...]:
+        return self.policies
 
-    def request_delete(self, _: str) -> Result[str, E]:
-        raise NotImplementedError()
+    def populate_rows(self, rows: Sequence[R]) -> list[tuple[str, list[RenderableType]]]:
+        return [(self.key_of(row), [p.render(row) for p in self.policies]) for row in rows]
 
-    def request_edit(self, row_key: str, column_key: str, value: str) -> Result[str, E]:
-        with UnitOfWork(self.make_session()) as uow:
-            res = self.edit_use_case[column_key].invoke(uow, row_key, value)
-            if res.is_err:
-                return Result.err(res.unwrap_err())
-            # todo better return value
-            return Result.ok(row_key)
+    def key_of(self, row: R) -> str:
+        return str(getattr(row, self.key))
+
+    def parent_of(self, row: R) -> str | None:
+        if self.parent is None:
+            return None
+        parent = getattr(row, self.parent)
+        return None if parent is None else str(parent)
+
+    def editor(self, column: str) -> ColumnEditor[R, Any] | None:
+        return self.editors.get(column)
+
+    def request_edit[V](self, row: R, column: str, value: V | None) -> Result[Edited[V], Any]:
+        return self.editors[column].invoke(self.make_session(), row, value)
 
 
-class TableControllerBuilder:
-    def __init__(self, model_cls: Type[Any]):
-        # todo check model class absence
-        self.model_cls = model_cls
-        self.serde_policy: Option[SerdePolicy] = Option()
-        self.edit_policies: Option[List[EditPolicy]] = Option()
-        self.row_adder: Option[RowAdder] = Option()
-        self.list_use_case: Option[Callable] = Option()
-        self.column_editors: Dict[str, ColumnEditor] = {}
-        self.error: Option[TableEditorBuildError] = Option()
+class TableControllerBuilder[R: "DataclassInstance"]:
+    def __init__(self, row_type: type[R], key: str) -> None:
+        self.row_type = row_type
+        self.key = key
+        self._parent: str | None = None
+        self._policies: list[EditPolicy[R]] = []
+        self._policy_calls = 0
+        self._editors: list[tuple[str, ColumnEditor[R, Any]]] = []
+        self._errors: list[TableEditorBuildError] = []
 
-    def absorb(self, result, attribute: str):
-        if self.error.is_some:
-            return self
-        if result.is_err:
-            self.error = Option.some(result.unwrap_err())
-            return self
-        if getattr(self, attribute).is_some:
-            # pass multiple set error
-            pass
-        setattr(self, attribute, Option.some(result.unwrap()))
-        return self
-    
     @classmethod
-    def for_model(cls, model_cls: Type[Any]) -> "TableControllerBuilder":
-        return cls(model_cls)
+    def for_model(cls, row_type: type[R], key: str) -> "TableControllerBuilder[R]":
+        return cls(row_type, key)
 
-    def serde(self, serde_policy: Result[SerdePolicy, TableEditorBuildError]) \
-            -> "TableControllerBuilder":
-        return self.absorb(serde_policy, "serde_policy")
-
-    def edit_policy(self, edit_policies: Result[List[EditPolicy], TableEditorBuildError]) \
-            -> "TableControllerBuilder":
-        return self.absorb(edit_policies, "edit_policies")
-
-    def lister(self, use_case: Callable[[UnitOfWork], Result[List[Any], TableEditorBuildError]]) \
-            -> "TableControllerBuilder":
-        if self.list_use_case.is_some:
-            # todo error
-            pass
-        self.list_use_case = Option.some(use_case)
+    def tree(self, parent: str) -> "TableControllerBuilder[R]":
+        self._parent = parent
         return self
 
-    def adder(self, use_case: Result[RowAdder, TableEditorBuildError]) \
-            -> "TableControllerBuilder":
-        return self.absorb(use_case, "row_adder")
+    def absorb[V](self, result: Result[V, TableEditorBuildFailed]) -> V | None:
+        """Keep a sub-builder's value, or take all of its errors."""
+        if result.is_err:
+            self._errors.extend(result.unwrap_err().errors)
+            return None
+        return result.unwrap()
 
-    def editor(self, column: str, use_case: Result[ColumnEditor, TableEditorBuildError]) \
-            -> "TableControllerBuilder":
-        if use_case.is_err:
-            self.error = Option.some(use_case.unwrap_err())
-            return self
-        self.column_editors[column] = use_case.unwrap()
+    def edit_policy(self, policies: Result[list[EditPolicy[R]], TableEditorBuildFailed]) -> "TableControllerBuilder[R]":
+        self._policy_calls += 1
+        built = self.absorb(policies)
+        if built is not None and self._policy_calls == 1:
+            self._policies = built
         return self
 
-    def build(self, make_session: Callable[[], Session]) -> Result[TableController, TableEditorBuildError]:
-        if self.error.is_some:
-            return Result.err(self.error.unwrap())
-        return Result.ok(
-            TableController(
-                self.model_cls,
-                self.serde_policy.unwrap(),
-                self.list_use_case.unwrap(),
-                self.row_adder.unwrap(),
-                self.column_editors,
-                make_session,
-            )
-        )
+    def editor(
+        self, column: str, editor: Result[ColumnEditor[R, Any], TableEditorBuildFailed]
+    ) -> "TableControllerBuilder[R]":
+        built = self.absorb(editor)
+        if built is not None:
+            self._editors.append((column, built))
+        return self
 
+    def build(self, make_session: Callable[[], Session]) -> Result[TableController[R], TableEditorBuildFailed]:
+        what = f"{self.row_type.__name__} table"
+        if not is_frozen_row_dataclass(self.row_type):
+            return Result.err(TableEditorBuildFailed(what, [*self._errors, NotAFrozenRowDataclass(self.row_type)]))
+        errors = list(self._errors)
+        known = set(row_columns(self.row_type))
+        for operation, named in (
+            ("setting the row key", [self.key]),
+            ("setting the tree parent", [] if self._parent is None else [self._parent]),
+            ("binding editors", [column for column, _ in self._editors]),
+        ):
+            unknown = [c for c in named if c not in known]
+            if unknown:
+                errors.append(UnknownColumnsRequested(unknown, operation))
+        if self._policy_calls == 0:
+            errors.append(MissingEditPolicy())
+        if self._policy_calls > 1:
+            errors.append(MultipleEditPolicy())
+        policies = tuple(self._policies)
+        by_column: dict[str, ColumnEditor[R, Any]] = {}
+        for column, editor in self._editors:
+            if column in by_column:
+                errors.append(MultipleColumnEditor(column))
+            by_column[column] = editor
+        if policies:
+            editable = [p.column for p in policies if not p.readonly]
+            errors += [MissingColumnEditor(c) for c in editable if c not in by_column]
+            errors += [EditorOnReadonlyColumn(c) for c in by_column if c not in editable]
+        if errors:
+            return Result.err(TableEditorBuildFailed(what, errors))
+        return Result.ok(TableController(self.row_type, self.key, self._parent, policies, by_column, make_session))
