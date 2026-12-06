@@ -1678,3 +1678,12 @@ Discoveries made while building, recorded so the design matches the code.
   `parse_date` results with `and_then` / `map` / `map_err`, so §8.3's `unwrap`
   allow-list is unchanged. A `KohleApp` method that opens parse results would
   be tidier and is a design change, left for the user.
+- **155: `HoldingRow` has two extra fields**, `key` (`section/unit`, a unique row
+  key, since EUR can appear in both sections) and `price_places` (2 versus 8
+  places). Both are internal to the view.
+- **155: Quoted-in column.** It shows on every ledger. The CLI hides it unless
+  some close is quoted outside euros.
+- **155: flag on fresh rows.** It is empty for a fresh close, so the table never
+  shows the CLI's "fresh" text.
+- **155: table ids.** `TableEditor.__init__` takes no `id`, so
+  `NetWorthView.compose` sets `.id` on its two tables before mounting them.
