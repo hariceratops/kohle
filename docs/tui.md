@@ -30,7 +30,7 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 │ Groceries          expense    -                             -             │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
- 1 Accounts  r Refresh  e Edit  / Filter  : Palette  q Quit
+ 1 Accounts  2 Statement  3 Net worth  4 Budget  5 Import  6 History  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
 ```
 
 - The header shows the ledger path, and a `READER` badge on a device whose
@@ -53,7 +53,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 | `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
 | `ctrl+r` | Redo: revert the newest undo |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
-| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Undo and Redo |
+| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Undo, Redo, Refresh, Keys and Quit |
 | `q`, `ctrl+q` | Quit |
 
 In every table:

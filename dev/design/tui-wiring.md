@@ -1730,3 +1730,4 @@ Discoveries made while building, recorded so the design matches the code.
 - **160: columns.** `readonly(...)` lists the read-only columns, so
   `description` is simply left out of it; §5.2's "read-only until 160" is that
   list.
+- **`_widened` in `importing.py`.** `ImportStatement` returns `Result[int, ImportStatementError]`, while `import_statement_file` also returns `UnknownImporterPlugin` and the plugin's error, so its error type is `Exception`. `_widened` is the identity that widens it for mypy, as the budget helpers do; widening `Result.map_err` itself would touch the core module.

@@ -89,7 +89,6 @@ def test_net_worth_matches_the_cli(session_factory) -> None:
             f"Net worth {cli_at_market} at market · {cli_at_cost} at cost"
             f" · as of {date.today().isoformat()} · {cli_estimates}"  # noqa: DTZ011
         )
-        # Only the estimates line is amber, and only because something is estimated.
         assert [(strip.plain[s.start : s.end], s.style) for s in strip.spans] == [(cli_estimates, ESTIMATE)]
 
         rows = table_rows(app, "net-worth", 0)
@@ -99,7 +98,6 @@ def test_net_worth_matches_the_cli(session_factory) -> None:
         assert shown == _statuses(lines)
         assert len(shown) == 2
 
-        # A flagged row's market value and flag are amber; every other cell has no colour.
         flagged_units = set(shown)
         grid = table(app, "net-worth", 0).grid
         for i in range(grid.row_count):
@@ -109,7 +107,6 @@ def test_net_worth_matches_the_cli(session_factory) -> None:
                 expected = ESTIMATE if str(row[1]) in flagged_units and column in ("market value", "flag") else ""
                 assert style == expected, (row[1], column)
 
-        # Subtotals are the CLI's, in the same order.
         cli_tail = lines[lines.index(next(line for line in lines if "in EUR" in line)) + 2 :]
         expected_subtotals = [re.split(r"\s{2,}", line.strip()) for line in cli_tail]
         assert table_rows(app, "net-worth", 1) == expected_subtotals
@@ -200,7 +197,6 @@ def test_budget_matches_the_cli(session_factory) -> None:
         assert spent > cap
         assert [(strip.plain[s.start : s.end], s.style) for s in strip.spans] == [(f"{spent:.2f}", ERROR)]
 
-        # Overshoot is red in over/under and note, and nowhere else.
         grid = table(app, "budget").grid
         headers = [str(c.label) for c in grid.columns.values()]
         for i in range(grid.row_count):
@@ -218,7 +214,6 @@ def test_budget_matches_the_cli(session_factory) -> None:
         assert table_rows(app, "budget") == explicit
         assert view.range == (date(2026, 1, 10), date(2026, 2, 5))
 
-        # Emptied fields mean the defaults.
         await pilot.press("f")
         view.bar.start_input.value = ""
         view.bar.end_input.value = ""

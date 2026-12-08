@@ -241,8 +241,6 @@ class TableEditor[R: "DataclassInstance"](Container):
     def kohle(self) -> KohleApp:
         return cast("KohleApp", self.app)
 
-    # Rows
-
     def show(self, rows: Sequence[R]) -> None:
         self.rows = list(rows)
         self._refresh()
@@ -320,8 +318,6 @@ class TableEditor[R: "DataclassInstance"](Container):
         if key is None or self.controller is None:
             return None
         return next((r for r in self.rows if self.controller.key_of(r) == key), None)
-
-    # Keys
 
     def on_key(self, event: Any) -> None:
         if event.key != "g":
@@ -406,8 +402,6 @@ class TableEditor[R: "DataclassInstance"](Container):
     def action_cancel(self) -> None:
         self.machine.send("cancel")
 
-    # Editing
-
     def _geometry(self, column: str) -> CellGeometry:
         index = [p.column for p in self.grid_policies()].index(column)
         columns = list(self.grid.ordered_columns)
@@ -480,8 +474,6 @@ class TableEditor[R: "DataclassInstance"](Container):
     def _commit(self, value: str | None) -> None:
         if self._submit(value, value or "") is None:
             self.machine.send("committed")
-
-    # Filter
 
     def show_filter(self) -> None:
         self.filter_input.display = True

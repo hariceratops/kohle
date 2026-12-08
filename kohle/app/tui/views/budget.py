@@ -101,7 +101,6 @@ def summary_strip(report: BudgetReport, start: date, end: date) -> Text:
 
 
 def _typed(field: str, text: str) -> Result[date | None, ParseError | RangeError]:
-    # An emptied field means its default.
     if not text.strip():
         return Result.ok(None)
     return parse_date(field, text.strip()).map(_as_optional).map_err(_as_refusal)

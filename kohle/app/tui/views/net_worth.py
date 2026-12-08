@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from textual.app import ComposeResult
 from textual.widgets import Static
 
-from kohle.app.parsing import DEFAULT_MAX_AGE_DAYS
 from kohle.app.texts import OWN_ACCOUNTS, RECEIVABLES, estimates_line, market_status
 from kohle.app.tui.colours import ESTIMATE
 from kohle.app.tui.views import View
@@ -26,6 +25,7 @@ from kohle.core.result import Result
 from kohle.domain.models import UnitKind
 from kohle.use_cases.prices import Fresh, Stale
 from kohle.use_cases.reporting import (
+    DEFAULT_MAX_AGE_DAYS,
     Subtotal,
     ValuedBalance,
     ValuedNetWorth,

@@ -271,6 +271,9 @@ def summarise(rows: Iterable[ValuedRow]) -> EstimateSummary:
     return EstimateSummary(holdings, stale, no_price)
 
 
+DEFAULT_MAX_AGE_DAYS = 7
+
+
 @dataclass(frozen=True, slots=True)
 class ValuedNetWorthReport:
     at_cost: NetWorthReport

@@ -13,7 +13,6 @@ from tabulate import tabulate
 
 from kohle.app.importing import import_statement_file
 from kohle.app.parsing import (
-    DEFAULT_MAX_AGE_DAYS,
     budget_range,
     parse_decimal,
     parse_effective_from,
@@ -120,6 +119,7 @@ from kohle.use_cases.remittances import (
     UncompleteRemittance,
 )
 from kohle.use_cases.reporting import (
+    DEFAULT_MAX_AGE_DAYS,
     NetWorthHistory,
     QueryPositions,
     QueryValuedBalance,
