@@ -1,0 +1,32 @@
+# Regenerate from the repository root: uv run vhs docs/demo/tui.tape
+# Needs the system tools vhs, ttyd and ffmpeg. Not Python dependencies.
+# The ledger is the dummy one from dev/beta-sandbox.sh, built in a temp dir.
+
+Output docs/demo/tui.gif
+
+Set Shell bash
+Set FontSize 15
+Set Width 1500
+Set Height 800
+Set WaitPattern /\$$/
+Set WaitTimeout 120s
+Set TypingSpeed 60ms
+
+Hide
+Type `PS1='$ '` Enter
+Type `D=$(mktemp -d); KOHLE_SANDBOX=$D dev/beta-sandbox.sh --no-tui >/dev/null` Enter
+Wait
+Type `export KOHLE_DB=$D/kohle.db XDG_CONFIG_HOME=$D/config; clear` Enter
+Sleep 1s
+Show
+
+Type "kohle-tui" Enter
+Sleep 2s
+Type "jjj" Sleep 1s
+Type "1" Sleep 1s
+Type "3" Sleep 3s
+Type "4" Sleep 3s
+Type "6" Sleep 3s
+Type "1" Sleep 1s
+Type "q"
+Sleep 1s
