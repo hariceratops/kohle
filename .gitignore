@@ -10,3 +10,6 @@ kohle.db.bak-*
 # Built documentation
 site/
 site-dev/
+
+# Beta-testing sandbox ledger
+.sandbox/

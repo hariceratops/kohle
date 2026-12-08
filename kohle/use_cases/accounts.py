@@ -199,10 +199,27 @@ class MoveAccount(UnitOfWork[Edited[int | None], AccountError]):
         return self._run(use_case)
 
 
-class ListAccount(UnitOfWork[list[Account], AccountError]):
-    def execute(self) -> Result[list[Account], AccountError]:
-        def use_case(ctx: DbTransactionContext) -> Result[list[Account], AccountError]:
-            return list_accounts_service(ctx)
+@dataclass(frozen=True, slots=True)
+class AccountRow:
+    id: int
+    name: str
+    type: AccountType
+    iban: str | None
+    parent_id: int | None
+    parent_name: str | None
+
+
+class ListAccount(UnitOfWork[list[AccountRow], AccountError]):
+    def execute(self) -> Result[list[AccountRow], AccountError]:
+        def use_case(ctx: DbTransactionContext) -> Result[list[AccountRow], AccountError]:
+            def rows(accounts: list[Account]) -> list[AccountRow]:
+                names: dict[int | None, str] = {a.id: a.name for a in accounts}
+                return [
+                    AccountRow(a.id, a.name, a.type, a.iban, a.parent_id, names.get(a.parent_id))
+                    for a in accounts
+                ]
+
+            return list_accounts_service(ctx).map(rows)
 
         return self._run(use_case)
 

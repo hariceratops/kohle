@@ -1,56 +1,231 @@
 import sys
-from textual.app import App
-from textual.widgets import Static, Footer
-from textual.containers import Vertical
-from textual.command import Hit, Hits, Provider
+from collections.abc import Callable, Iterable
 from functools import partial
+from pathlib import Path
+from typing import ClassVar
+
+from rich.text import Text
+from sqlalchemy.orm import Session, sessionmaker
+from textual.app import App, ComposeResult, SystemCommand
+from textual.binding import Binding, BindingType
+from textual.screen import Screen
+from textual.widgets import Footer, Static, TabbedContent, TabPane
+
+from kohle.app.texts import reverted_text
+from kohle.app.tui.colours import ERROR
+from kohle.app.tui.views import View
+from kohle.app.tui.views.accounts import AccountsView
+from kohle.app.tui.views.budget import BudgetView
+from kohle.app.tui.views.history import HistoryView
+from kohle.app.tui.views.import_statement import ImportView
+from kohle.app.tui.views.net_worth import NetWorthView
+from kohle.app.tui.views.statement import StatementView
+from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
+from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import open_ledger
+from kohle.domain.domain_errors import DeviceIsReader
 from kohle.infrastructure.device_config import load_device_config
-from kohle.app.tui.screens.category_screen import CategoriesScreen
+from kohle.use_cases.operations import Redo, Undo
 
-# from kohle.app.tui.provider import AppPalleteCommands
+VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
+    ("accounts", "Accounts", "1", AccountsView),
+    ("statement", "Statement", "2", StatementView),
+    ("net-worth", "Net worth", "3", NetWorthView),
+    ("budget", "Budget", "4", BudgetView),
+    ("import", "Import", "5", ImportView),
+    ("history", "History", "6", HistoryView),
+)
 
-class AppPalleteCommands(Provider):
-    async def search(self, query: str) -> Hits:
-        """Search for the command in the palette."""
-        matcher = self.matcher(query)
-        app = self.app
-        assert isinstance(app, KohleApp)
+_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo"})
 
-        command_name = "Manage Categories"
-        score = matcher.match(command_name)
-        if score > 0:
-            yield Hit(score, matcher.highlight(command_name), partial(app.push_screen, CategoriesScreen()), help="Open the categories management screen",)
+
+class StatusBar(Static):
+    DEFAULT_CSS = "StatusBar { height: auto; max-height: 3; }"
+
+    def __init__(self) -> None:
+        super().__init__("")
+        self.text = ""
+
+    def show(self, text: str, error: bool = False) -> None:
+        self.text = text
+        self.update(Text(text, style=ERROR if error else ""))
+
+
+class Shell(Screen):
+    BINDINGS: ClassVar[list[BindingType]] = [
+        *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS),
+        Binding("h,left", "tab(-1)", "Previous tab", show=False),
+        Binding("l,right", "tab(1)", "Next tab", show=False),
+        Binding("r", "refresh", "Refresh"),
+        Binding("escape", "back", "Back", show=False),
+        Binding("u", "undo", "Undo"),
+        Binding("ctrl+r", "redo", "Redo"),
+        Binding("colon", "app.command_palette", "Palette"),
+        Binding("q", "app.quit", "Quit"),
+    ]
+
+    DEFAULT_CSS = """
+    Shell #header { height: 1; dock: top; background: $boost; }
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.status_bar = StatusBar()
+        self._current = VIEWS[0][0]
+        self._back: list[str] = []
+
+    @property
+    def kohle(self) -> "KohleApp":
+        assert isinstance(self.app, KohleApp)
+        return self.app
+
+    def compose(self) -> ComposeResult:
+        header = Text.assemble("kohle  ", str(self.kohle.ledger))
+        if self.kohle.reader is not None:
+            header.append("  READER", style="bold reverse")
+        yield Static(header, id="header")
+        with TabbedContent(initial=self._current):
+            for view_id, title, _, view in VIEWS:
+                with TabPane(title, id=view_id):
+                    yield view(self.kohle.make_session)
+        yield self.status_bar
+        yield Footer()
+
+    def _tabs(self) -> TabbedContent:
+        return self.query_one(TabbedContent)
+
+    def current_view(self) -> View:
+        return self.query_one(f"#{self._current}", TabPane).query_one(View)
+
+    @property
+    def busy(self) -> bool:
+        return any(table.busy for table in self.current_view().query(TableEditor))
+
+    def reload_current(self) -> None:
+        self.current_view().reload()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return not (action in _GLOBAL_ACTIONS and self.busy)
+
+    def show_view(self, view_id: str) -> None:
+        self._tabs().active = view_id
+
+    def open_statement(self, account_id: int) -> None:
+        self.query_one(StatementView).open(account_id)
+        self.show_view("statement")
+
+    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        event.stop()
+        view_id = event.pane.id
+        assert view_id is not None
+        if view_id != self._current:
+            self._back.append(self._current)
+            self._current = view_id
+        self.reload_current()
+        self.current_view().focus_table()
+
+    def action_view(self, view_id: str) -> None:
+        self.show_view(view_id)
+
+    def action_tab(self, step: int) -> None:
+        ids = [view_id for view_id, *_ in VIEWS]
+        self.show_view(ids[(ids.index(self._current) + step) % len(ids)])
+
+    def action_refresh(self) -> None:
+        self.reload_current()
+
+    def action_undo(self) -> None:
+        self.kohle.write(lambda: Undo(self.kohle.make_session()).execute(), reverted_text)
+
+    def action_redo(self) -> None:
+        self.kohle.write(lambda: Redo(self.kohle.make_session()).execute(), reverted_text)
+
+    def action_back(self) -> None:
+        if not self._back:
+            return
+        target = self._back.pop()
+        self._current = target
+        self._tabs().active = target
 
 
 class KohleApp(App):
-    COMMANDS = App.COMMANDS | {AppPalleteCommands}
-
-    def __init__(self, make_session):
+    def __init__(self, make_session: sessionmaker[Session], ledger: Path, reader: DeviceIsReader | None) -> None:
         super().__init__()
         self.make_session = make_session
+        self.ledger = ledger
+        self.reader = reader
+        self.shell = Shell()
+        self._read_error: Exception | None = None
 
-    def compose(self):
-        with Vertical():
-            yield Static("Welcome to Kohle!", id="welcome", expand=True)
-            yield Footer()
+    def get_default_screen(self) -> Screen:
+        return self.shell
 
-    def on_mount(self):
-        pass
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return not (action == "command_palette" and self.shell.busy)
+
+    def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
+        for view_id, title, _, _ in VIEWS:
+            yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        yield SystemCommand("Undo", "Undo the newest change still in effect", self.shell.action_undo)
+        yield SystemCommand("Redo", "Revert the newest undo", self.shell.action_redo)
+        yield SystemCommand("Refresh", "Reload the current screen", self.shell.reload_current)
+        # Theming waits for a later release, and screenshots are not a ledger action.
+        yield from (c for c in super().get_system_commands(screen) if c.title in ("Keys", "Quit"))
+
+    def say(self, text: str, error: bool = False) -> None:
+        self.shell.status_bar.show(text, error)
+
+    def read[T, E: Exception](self, call: Callable[[], Result[T, E]]) -> T | None:
+        """Run one read use case. An error is shown in the status bar and
+        returned as None, so the caller clears what it showed."""
+        result = call()
+        if result.is_err:
+            self._read_error = result.unwrap_err()
+            self.say(str(self._read_error), error=True)
+            return None
+        return result.unwrap()
+
+    def write[T, E: Exception](self, call: Callable[[], Result[T, E]], said: Callable[[T], str]) -> Exception | None:
+        """Refuse on a reader before `call` runs. Otherwise run it, show
+        `said(value)` or the error, and on success reload the current view.
+        Returns the error, which an editor shows beside its input."""
+        if self.reader is not None:
+            self.say(str(self.reader), error=True)
+            return self.reader
+        result = call()
+        if result.is_err:
+            error = result.unwrap_err()
+            self.say(str(error), error=True)
+            return error
+        message = said(result.unwrap())
+        self.say(message)
+        self._read_error = None
+        self.shell.reload_current()
+        if self._read_error is not None:
+            self.say(f"{message} — refresh failed: {self._read_error}", error=True)
+        return None
 
 
-def main():
+def startup() -> Result[KohleApp, Exception]:
     loaded = load_device_config()
     if loaded.is_err:
-        sys.exit(str(loaded.unwrap_err()))
+        return Result.err(loaded.unwrap_err())
     config = loaded.unwrap()
-    opened = open_ledger(ledger_path(config), ledger_mode(config))
+    path, mode = ledger_path(config), ledger_mode(config)
+    opened = open_ledger(path, mode)
     if opened.is_err:
-        sys.exit(str(opened.unwrap_err()))
-    KohleApp(opened.unwrap()).run()
+        return Result.err(opened.unwrap_err())
+    reader = DeviceIsReader(config.path) if mode == "reader" else None
+    return Result.ok(KohleApp(opened.unwrap(), path, reader))
+
+
+def main() -> None:
+    started = startup()
+    if started.is_err:
+        sys.exit(f"Error: {started.unwrap_err()}")
+    started.unwrap().run()
 
 
 if __name__ == "__main__":
     main()
-

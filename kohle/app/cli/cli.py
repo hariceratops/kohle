@@ -2,7 +2,7 @@ import os
 import tempfile
 import tomllib
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
@@ -11,6 +11,28 @@ from typing import assert_never
 import click
 from tabulate import tabulate
 
+from kohle.app.importing import import_statement_file
+from kohle.app.parsing import (
+    budget_range,
+    parse_decimal,
+    parse_effective_from,
+)
+from kohle.app.texts import (
+    NO_PLUGINS,
+    OWN_ACCOUNTS,
+    RECEIVABLES,
+    budget_note,
+    estimates_line,
+    group_time,
+    import_done_text,
+    market_status,
+    moved_account_text,
+    renamed_account_text,
+    reverted_text,
+    set_description_text,
+    set_iban_text,
+    undo_status,
+)
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import migrate_ledger, open_ledger, snapshot_ledger
@@ -62,7 +84,6 @@ from kohle.use_cases.journal import (
     BASE_CURRENCY,
     CrossUnitLine,
     CurrencySide,
-    ImportStatement,
     LineInput,
     QueryJournalByPeriod,
     RecordSimpleEntry,
@@ -77,7 +98,6 @@ from kohle.use_cases.operations import (
     GroupView,
     ListOperations,
     Redo,
-    Reverted,
     Undo,
 )
 from kohle.use_cases.prices import (
@@ -86,7 +106,6 @@ from kohle.use_cases.prices import (
     FetchOutcome,
     Fresh,
     ListPriceTargets,
-    NoClose,
     Priced,
     SetPriceSource,
     Stale,
@@ -100,7 +119,7 @@ from kohle.use_cases.remittances import (
     UncompleteRemittance,
 )
 from kohle.use_cases.reporting import (
-    EstimateSummary,
+    DEFAULT_MAX_AGE_DAYS,
     NetWorthHistory,
     QueryPositions,
     QueryValuedBalance,
@@ -145,10 +164,10 @@ class DecimalParamType(click.ParamType):
     name = "decimal"
 
     def convert(self, value, param, ctx):
-        try:
-            return Decimal(value)
-        except InvalidOperation:
-            self.fail(f"{value!r} is not a valid decimal", param, ctx)
+        parsed = parse_decimal("value", value)
+        if parsed.is_err:
+            self.fail(parsed.unwrap_err().problem, param, ctx)
+        return parsed.unwrap()
 
 
 DECIMAL = DecimalParamType()
@@ -158,18 +177,16 @@ class EffectiveFromType(click.ParamType):
     name = "start|YYYY-MM-DD"
 
     def convert(self, value, param, ctx):
-        if value == "start":
-            return START
-        try:
-            return datetime.strptime(value, "%Y-%m-%d").date()  # noqa: DTZ007 - a calendar date, no zone
-        except ValueError:
-            self.fail(f"{value!r} is not start or a date YYYY-MM-DD", param, ctx)
+        parsed = parse_effective_from("from", value)
+        if parsed.is_err:
+            self.fail(parsed.unwrap_err().problem, param, ctx)
+        return parsed.unwrap()
 
 
 EFFECTIVE_FROM = EffectiveFromType()
 
 MAX_AGE_DAYS = click.option(
-    "--max-age-days", type=click.IntRange(min=0), default=7, show_default=True,
+    "--max-age-days", type=click.IntRange(min=0), default=DEFAULT_MAX_AGE_DAYS, show_default=True,
     help="Days a close stays fresh; older closes are marked stale",
 )
 
@@ -566,11 +583,7 @@ def rename_account_cmd(make_session, old: str, new: str):
     res = RenameAccount(make_session()).execute(account_id, new)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    edited = res.unwrap()
-    if not edited.changed:
-        click.echo(f"Account {edited.after} already has that name; nothing changed")
-        return
-    click.echo(f"Renamed account {edited.before} to {edited.after}")
+    click.echo(renamed_account_text(res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -586,14 +599,7 @@ def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bo
     res = SetAccountIban(make_session()).execute(account_id, iban)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    edited = res.unwrap()
-    if not edited.changed:
-        held = "has no IBAN" if edited.after is None else "already has that IBAN"
-        click.echo(f"{account} {held}; nothing changed")
-    elif edited.after is None:
-        click.echo(f"Cleared the IBAN of {account}")
-    else:
-        click.echo(f"Set the IBAN of {account} to {edited.after}")
+    click.echo(set_iban_text(account, res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -610,12 +616,7 @@ def move_account_cmd(make_session, account: str, parent: str | None, top_level: 
     res = MoveAccount(make_session()).execute(account_id, parent_id)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    place = "to the top level" if parent is None else f"under {parent}"
-    if not res.unwrap().changed:
-        held = "at the top level" if parent is None else place
-        click.echo(f"{account} is already {held}; nothing changed")
-        return
-    click.echo(f"Moved {account} {place}")
+    click.echo(moved_account_text(account, parent, res.unwrap().changed))
 
 
 @cli.command(writes=False)
@@ -701,7 +702,7 @@ def list_importer_plugins():
     plugins = load_plugins()
 
     if not plugins:
-        click.echo("No plugins found")
+        click.echo(NO_PLUGINS)
         return
     for name in plugins:
         click.echo(name)
@@ -720,21 +721,17 @@ def import_statement(
     if len(instrument_account) > 1:
         raise click.BadParameter("at most one INSTRUMENT_ACCOUNT may be given", param_hint="INSTRUMENT_ACCOUNT")
 
-    plugins = load_plugins()
-    if plugin_name not in plugins:
-        raise click.ClickException("Plugin not found")
-
-    plugin = plugins[plugin_name]
-    statement_res = plugin.import_statement(statement_file)
-    if statement_res.is_err:
-        raise click.ClickException(str(statement_res.unwrap_err()))
-
-    rows = statement_res.unwrap()
-    import_use_case = ImportStatement(make_session())
-    res = import_use_case.execute(cash_account, rows, instrument_account[0] if instrument_account else None)
+    res = import_statement_file(
+        make_session,
+        load_plugins(),
+        plugin_name,
+        statement_file,
+        cash_account,
+        instrument_account[0] if instrument_account else None,
+    )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(f"Import succeeded, {res.unwrap()} entries imported")
+    click.echo(import_done_text(res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -875,10 +872,7 @@ def set_entry_description_cmd(make_session, entry: int, description: str):
     res = SetEntryDescription(make_session()).execute(entry, description)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    if not res.unwrap().changed:
-        click.echo(f"Entry {entry} already has that description; nothing changed")
-        return
-    click.echo(f"Set the description of entry {entry}")
+    click.echo(set_description_text(entry, res.unwrap()))
 
 
 @cli.command(writes=False)
@@ -900,15 +894,15 @@ def entries_in_period(make_session, account_name, start, end):
             # handle onto the line, and entries-in-period is otherwise the
             # only place a classified-away line's id can be read at all
             # (design §4.1).
-            "entry_id": line.entry.id,
-            "date": line.entry.entry_date,
-            "description": line.entry.description,
-            "counterparty": line.entry.counterparty_name or "-",
+            "entry_id": line.entry_id,
+            "date": line.entry_date,
+            "description": line.description,
+            "counterparty": line.counterparty or "-",
             "side": "dr" if line.is_debit else "cr",
             "quantity": line.quantity,
-            "unit": line.unit.identifier,
+            "unit": line.unit,
             "value": line.value,
-            **({"priced in": line.price_unit.identifier if line.price_unit else BASE_CURRENCY} if priced else {}),
+            **({"priced in": line.price_unit or BASE_CURRENCY} if priced else {}),
         }
         for line in lines
     ]
@@ -955,7 +949,7 @@ def balance_cmd(make_session, account_name: str, max_age_days: int):
     summary = summarise(valued)
     if summary.holdings > 0:
         click.echo(f"\nMarket value: {at_market(valued):.2f}")
-        click.echo(_estimates_line(summary))
+        click.echo(estimates_line(summary))
 
 
 _CHANGE_VERBS = {"create": "created", "update": "updated", "delete": "deleted", "restore": "restored"}
@@ -980,20 +974,13 @@ def _change_text(change: Change) -> str:
     return f"{change.entity_type} {change.entity_id} {_CHANGE_VERBS[change.action]}"
 
 
-def _undo_status(group: GroupView) -> str:
-    if not group.undoable:
-        return "not undoable"
-    return "" if group.undone_by is None else f"undone by {group.undone_by}"
-
-
 def _operation_rows(group: GroupView) -> list[dict]:
     """One row per change, with the group's own columns on its first row only."""
-    local = group.created_at.replace(tzinfo=UTC).astimezone()
     heading = {
         "group": group.group_id,
-        "time": local.strftime("%Y-%m-%d %H:%M"),
+        "time": group_time(group),
         "label": group.label or "",
-        "undo": _undo_status(group),
+        "undo": undo_status(group),
     }
     # None, not "": an empty string would turn the numeric group column into
     # text and cost it its right alignment.
@@ -1018,11 +1005,6 @@ def list_operations_cmd(make_session):
     click.echo(tabulate(rows, headers="keys"))
 
 
-def _reverted_text(reverted: Reverted) -> str:
-    verb = "Redid" if reverted.redo else "Undid"
-    return f"{verb} group {reverted.base_group_id}: {reverted.label}"
-
-
 @cli.command(writes=True)
 @click.argument("group", type=click.IntRange(min=1), required=False)
 @click.pass_obj
@@ -1031,7 +1013,7 @@ def undo_cmd(make_session, group: int | None):
     res = Undo(make_session()).execute(group)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(_reverted_text(res.unwrap()))
+    click.echo(reverted_text(res.unwrap()))
 
 
 @cli.command(writes=True)
@@ -1041,7 +1023,7 @@ def redo_cmd(make_session):
     res = Redo(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(_reverted_text(res.unwrap()))
+    click.echo(reverted_text(res.unwrap()))
 
 
 @cli.command(writes=False)
@@ -1502,26 +1484,14 @@ def _print_who_owes_what_by_group(make_session):
 def _market_columns(row: ValuedRow) -> dict[str, object]:
     price: Decimal | None = None
     price_date: date | None = None
-    status: str | None
     match row.close:
         case Fresh(c) | Stale(c):
             price, price_date = c.price, c.price_date
-    match row.status:
-        case Fresh():
-            status = "fresh"
-        case Stale(c):
-            status = f"stale ({c.price_date.isoformat()})"
-        case NoClose():
-            status = "no price (at cost)"
-        case None:
-            status = None
-        case _:
-            assert_never(row.status)
     return {
         "price": price,
         "price date": price_date,
         "market value": row.market_value,
-        "status": status,
+        "status": market_status(row),
     }
 
 
@@ -1578,15 +1548,6 @@ def _net_worth_rows(section: str, rows: list[ValuedBalance]) -> list[dict]:
     ]
 
 
-def _estimates_line(summary: EstimateSummary) -> str:
-    if summary.estimated == 0:
-        return f"0 of {summary.holdings} holdings estimated"
-    return (
-        f"{summary.estimated} of {summary.holdings} holdings estimated "
-        f"({summary.stale} stale, {summary.no_price} at cost)"
-    )
-
-
 @cli.command(writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
@@ -1596,8 +1557,8 @@ def net_worth_cmd(make_session, max_age_days: int):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()
-    rows = _net_worth_rows("Own accounts", report.own) + _net_worth_rows(
-        "Receivables (People)", report.receivables
+    rows = _net_worth_rows(OWN_ACCOUNTS, report.own) + _net_worth_rows(
+        RECEIVABLES, report.receivables
     )
     click.echo(_market_table(rows, [*report.own, *report.receivables]))
     # The total folds receivables in rather than reporting them separately
@@ -1605,7 +1566,7 @@ def net_worth_cmd(make_session, max_age_days: int):
     # rather than a bare number the user has to trust.
     click.echo(f"\nNet worth (at cost): {report.at_cost.net_worth_at_cost:.2f}")
     click.echo(f"Net worth (at market): {report.net_worth_at_market:.2f}")
-    click.echo(_estimates_line(report.estimates))
+    click.echo(estimates_line(report.estimates))
     _echo_subtotals(report.subtotals)
 
 
@@ -1635,7 +1596,7 @@ def positions_cmd(make_session, max_age_days: int):
     click.echo(f"\nMarket value: {at_market(positions):.2f}")
     click.echo(f"FIFO cost: {fifo_cost(positions):.2f}")
     click.echo(f"Unrealised gain: {unrealised_gain(positions):.2f}")
-    click.echo(_estimates_line(summarise(positions)))
+    click.echo(estimates_line(summarise(positions)))
     _echo_subtotals(res.unwrap().subtotals)
 
 
@@ -1870,14 +1831,11 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
 def budget_cmd(make_session, start, end):
     """Show spending against caps for each period."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
-    end_date = end.date() if end is not None else today
-    start_date = start.date() if start is not None else date(end_date.year, 1, 1)
-    if end_date > today:
-        raise click.BadParameter(f"{end_date.isoformat()} is after today", param_hint="--to")
-    if start_date > end_date:
-        raise click.BadParameter(
-            f"{start_date.isoformat()} is after the last date {end_date.isoformat()}", param_hint="--from"
-        )
+    window = budget_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
     res = QueryBudget(make_session()).execute(start_date, end_date, today)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
@@ -1890,10 +1848,7 @@ def budget_cmd(make_session, start, end):
             "cap": r.period.cap,
             "spent": r.spent,
             "over/under": r.over,
-            "note": ", ".join(
-                ([*(["over"] if r.is_over else []), *(["short"] if r.period.short else [])])
-                + ([f"partial day {r.day} of {r.period.days}"] if r.day is not None else [])
-            ) or None,
+            "note": budget_note(r),
         }
         for r in report.rows
     ]

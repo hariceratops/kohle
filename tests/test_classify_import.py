@@ -26,7 +26,6 @@ from kohle.use_cases.accounts import AddAccount
 from kohle.use_cases.journal import (
     ImportStatement,
     LineInput,
-    QueryJournalByPeriod,
     RecordSimpleEntry,
     RecordSplitEntry,
     _optional_str,
@@ -40,8 +39,8 @@ def _ledger(session: Session) -> None:
 
 
 def _entries(session: Session) -> dict:
-    lines = QueryJournalByPeriod(session).execute("Checking", "2026-02-01", "2026-04-01").unwrap()
-    return {line.entry.description: line.entry for line in lines}
+    # StatementLine carries the counterparty name but not its IBAN.
+    return {entry.description: entry for entry in session.query(JournalEntry).all()}
 
 
 def test_import_stores_the_counterparty(session: Session, cash_rows, statement_row) -> None:

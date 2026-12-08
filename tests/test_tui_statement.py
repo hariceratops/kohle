@@ -1,0 +1,253 @@
+"""Statement view.
+
+Issue 154."""
+
+import re
+from datetime import date
+from pathlib import Path
+
+import time_machine
+from click.testing import CliRunner
+
+from kohle.app.cli.cli import cli as kohle_cli
+from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.views import statement as statement_module
+from kohle.app.tui.views.statement import StatementView, default_range, shifted
+from kohle.domain.domain_errors import EndDatePrecedesStartDateError
+from kohle.domain.models import AccountType
+from kohle.use_cases.accounts import AddAccount
+from tests.tui_helpers import cli, drive, status, table_rows
+
+TODAY = date(2026, 3, 30)
+
+
+def _seed(session_factory) -> KohleApp:
+    AddAccount(session_factory()).execute("Checking", AccountType.asset).unwrap()
+    AddAccount(session_factory()).execute("Groceries", AccountType.expense).unwrap()
+    for day, description, amount in (
+        ("2026-02-10", "old rent", "700"),
+        ("2026-03-05", "market", "12.50"),
+        ("2026-03-10", "bakery", "4"),
+    ):
+        result = cli(["record", day, description, amount, "--from", "Checking", "--to", "Groceries"], session_factory)
+        assert result.exit_code == 0, result.output
+    return KohleApp(session_factory, Path("test.db"), None)
+
+
+def _cli_cells(session_factory, start: str, end: str) -> list[list[str]]:
+    """The CLI's rows as date, description, side, quantity, unit."""
+    output = cli(["entries-in-period", "Checking", start, end], session_factory).output
+    rows = [re.split(r"\s{2,}", line.strip()) for line in output.splitlines()[2:]]
+    return [[row[1], row[2], row[4], row[5], row[6]] for row in rows]
+
+
+def _same_cells(shown: list[list[str]], expected: list[list[str]]) -> None:
+    # The CLI rounds quantities to cents; the view shows them in full.
+    assert [[*r[:3], float(r[3]), r[4]] for r in shown] == [[*r[:3], float(r[3]), r[4]] for r in expected]
+
+
+def _range(app: KohleApp) -> tuple[str, str]:
+    bar = app.shell.query_one(StatementView).bar
+    return bar.start_input.value, bar.end_input.value
+
+
+def test_statement_matches_entries_in_period(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        shown = table_rows(app, "statement")
+        assert [row[:2] for row in shown] == [["2026-03-05", "market"], ["2026-03-10", "bakery"]]
+        _same_cells(shown, _cli_cells(session_factory, "2026-03-01", "2026-03-30"))
+        assert str(app.shell.query_one(StatementView).heading.content) == "Statement: Checking"
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_escape_returns_to_accounts(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.shell._current == "statement"
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.shell._current == "accounts"
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_statement_before_an_account_is_opened(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("2")
+        await pilot.pause()
+        assert str(app.shell.query_one(StatementView).heading.content) == statement_module.NO_ACCOUNT
+        assert table_rows(app, "statement") == []
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_default_range_is_the_thirty_days_ending_today() -> None:
+    assert default_range(date(2026, 3, 30)) == (date(2026, 3, 1), date(2026, 3, 30))
+    # The 1st of January is still a valid, non-empty range.
+    assert default_range(date(2026, 1, 1)) == (date(2025, 12, 3), date(2026, 1, 1))
+
+
+def test_shifted_moves_by_the_ranges_own_inclusive_length() -> None:
+    start, end = date(2026, 3, 1), date(2026, 3, 30)
+
+    assert shifted(start, end, forward=True) == (date(2026, 3, 31), date(2026, 4, 29))
+    assert shifted(start, end, forward=False) == (date(2026, 1, 30), date(2026, 2, 28))
+    assert shifted(date(2026, 3, 1), date(2026, 3, 31), forward=True) == (date(2026, 4, 1), date(2026, 5, 1))
+
+
+def test_bracket_keys_shift_the_range(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("left_square_bracket")
+        await pilot.pause()
+        assert _range(app) == ("2026-01-30", "2026-02-28")
+        _same_cells(table_rows(app, "statement"), _cli_cells(session_factory, "2026-01-30", "2026-02-28"))
+        await pilot.press("right_square_bracket", "right_square_bracket")
+        await pilot.pause()
+        assert _range(app) == ("2026-03-31", "2026-04-29")
+        assert table_rows(app, "statement") == []
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_brackets_step_from_the_applied_range_not_typed_text(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        app.shell.query_one(StatementView).bar.start_input.value = "1999-01-01"
+        await pilot.press("right_square_bracket")
+        await pilot.pause()
+        assert _range(app) == ("2026-03-31", "2026-04-29")
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_a_typed_range_is_applied_with_enter(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("f")
+        bar = app.shell.query_one(StatementView).bar
+        assert app.focused is bar.start_input
+        bar.start_input.value = "2026-02-01"
+        bar.end_input.value = "2026-02-28"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert [row[:2] for row in table_rows(app, "statement")] == [["2026-02-10", "old rent"]]
+        assert app.focused is not bar.start_input
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_escape_in_a_range_field_restores_the_applied_range(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("f")
+        bar = app.shell.query_one(StatementView).bar
+        bar.start_input.value = "2026-02-01"
+        await pilot.press("escape")
+        await pilot.pause()
+        assert _range(app) == ("2026-03-01", "2026-03-30")
+        assert app.shell._current == "statement"
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_invalid_date_shows_a_message(session_factory, monkeypatch) -> None:
+    app = _seed(session_factory)
+    queries: list[object] = []
+    real = statement_module.QueryAccountStatement
+
+    def counting(session):
+        queries.append(session)
+        return real(session)
+
+    monkeypatch.setattr(statement_module, "QueryAccountStatement", counting)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        before = table_rows(app, "statement")
+        queried = len(queries)
+        await pilot.press("f")
+        app.shell.query_one(StatementView).bar.start_input.value = "2026-13-01"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == "from: '2026-13-01' is not a date YYYY-MM-DD"
+        assert len(queries) == queried
+        assert table_rows(app, "statement") == before
+        app.shell.query_one(StatementView).bar.start_input.value = "2026-03-01"
+        app.shell.query_one(StatementView).bar.end_input.value = "soon"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert status(app) == "to: 'soon' is not a date YYYY-MM-DD"
+        assert len(queries) == queried
+        assert app.is_running
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_a_reversed_range_shows_the_clis_message(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("f")
+        bar = app.shell.query_one(StatementView).bar
+        bar.start_input.value = "2026-03-30"
+        bar.end_input.value = "2026-03-01"
+        await pilot.press("enter")
+        await pilot.pause()
+        refused = cli(["entries-in-period", "Checking", "2026-03-30", "2026-03-01"], session_factory)
+        assert refused.output == f"Error: {status(app)}\n"
+        assert status(app) == str(EndDatePrecedesStartDateError("2026-03-30", "2026-03-01"))
+        assert table_rows(app, "statement") == []
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_a_rename_shows_in_the_heading_after_refresh(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("enter")
+        await pilot.pause()
+        result = CliRunner().invoke(kohle_cli, ["rename-account", "Checking", "Current"], obj=session_factory)
+        assert result.exit_code == 0, result.output
+        await pilot.press("r")
+        await pilot.pause()
+        assert str(app.shell.query_one(StatementView).heading.content) == "Statement: Current"
+        assert len(table_rows(app, "statement")) == 2
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)

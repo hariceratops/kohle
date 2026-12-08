@@ -27,6 +27,10 @@ reads the same books.
   back.
 - **Budgets that are estimates.** Caps per category and period, compared with
   what was spent, with overshoots shown and never enforced.
+- **A terminal interface.** `kohle-tui` browses accounts, statements, net
+  worth and the budget, imports statements, edits names, IBANs, parents and
+  descriptions, and undoes and redoes, on the same use cases as the command
+  line.
 - **Plugins for the edges.** Statement importers and price sources are plugins,
   and new ones need no change to the core.
 - **Yours, on your machines.** A single SQLite file, upgraded safely, with
@@ -84,8 +88,7 @@ Planned, in no particular order:
 
 - Consistent, guessable command names, grouped by concept, before more
   commands are added.
-- A terminal interface (the TUI, which is not wired up yet) over the same use
-  cases as the command line, for tables and graphs.
+- Charts in the terminal interface.
 - Debts and liabilities such as mortgages and credit cards, with each payment
   split between what is spent and what is repaid.
 - Savings targets per period, and where contributions fell short of them.
