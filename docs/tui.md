@@ -4,6 +4,8 @@
 cases as `kohle-cli`. This page lists what it shows and the keys it answers
 to. It starts with the Accounts screen.
 
+![kohle-tui tour](demo/tui.gif)
+
 ## Starting
 
 ```sh
