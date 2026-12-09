@@ -1581,3 +1581,19 @@ Discoveries made while building go here, slice by slice, as in TW §13.
 - **163: the repo is not `ruff format`-clean**, and mypy runs from
   `~/.local/bin` rather than the venv, so it needs `--python-executable
   .venv/bin/python`.
+
+### 164
+
+- **164: a chart region is two cells narrower than the terminal.** The tab
+  pane pads the view, so tests that resize "through 120, 80, 60, 50 and 40"
+  resize the terminal to those widths plus 2 to get a chart region of exactly
+  those widths.
+- **164: `typed_range` and `shifted` moved in this slice** (§8.2 lists them
+  under 165), because the Budget view's range handling is rewritten here.
+  `statement.py` and `budget.py` import them from `kohle/app/tui/ranges.py`.
+- **164: `Shell.run_view_command` finds the view by id**, not through
+  `current_view()`: `_current` changes only when `TabActivated` is handled, so
+  right after `show_view` it still names the old tab.
+- **164: `BudgetView.charted` is read at `compose`** for the switcher's initial
+  pane and by `focus_table`, so the mode survives tab switches without a second
+  source of truth.

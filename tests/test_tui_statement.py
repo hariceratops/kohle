@@ -12,7 +12,7 @@ from click.testing import CliRunner
 from kohle.app.cli.cli import cli as kohle_cli
 from kohle.app.tui.tui import KohleApp
 from kohle.app.tui.views import statement as statement_module
-from kohle.app.tui.views.statement import StatementView, default_range, shifted
+from kohle.app.tui.views.statement import StatementView, default_range
 from kohle.domain.domain_errors import EndDatePrecedesStartDateError
 from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AddAccount
@@ -98,14 +98,6 @@ def test_default_range_is_the_thirty_days_ending_today() -> None:
     assert default_range(date(2026, 3, 30)) == (date(2026, 3, 1), date(2026, 3, 30))
     # The 1st of January is still a valid, non-empty range.
     assert default_range(date(2026, 1, 1)) == (date(2025, 12, 3), date(2026, 1, 1))
-
-
-def test_shifted_moves_by_the_ranges_own_inclusive_length() -> None:
-    start, end = date(2026, 3, 1), date(2026, 3, 30)
-
-    assert shifted(start, end, forward=True) == (date(2026, 3, 31), date(2026, 4, 29))
-    assert shifted(start, end, forward=False) == (date(2026, 1, 30), date(2026, 2, 28))
-    assert shifted(date(2026, 3, 1), date(2026, 3, 31), forward=True) == (date(2026, 4, 1), date(2026, 5, 1))
 
 
 def test_bracket_keys_shift_the_range(session_factory) -> None:

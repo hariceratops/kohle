@@ -14,6 +14,7 @@ from textual.widgets import TabPane
 
 from kohle.app.cli.cli import cli as kohle_cli
 from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.widgets.charts.bar_chart import BarChart
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 
 
@@ -47,3 +48,8 @@ def status(app: KohleApp) -> str:
 
 def cli(args: list[str], obj: Any) -> CliResult:
     return CliRunner().invoke(kohle_cli, args, obj=obj)
+
+
+def chart_text(app: KohleApp, view_id: str) -> str:
+    """The plain text of the view's bar chart as it renders at its current size."""
+    return app.shell.query_one(f"#{view_id}", TabPane).query_one(BarChart).render().plain

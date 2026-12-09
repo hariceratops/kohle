@@ -111,6 +111,10 @@ class Shell(Screen):
     def show_view(self, view_id: str) -> None:
         self._tabs().active = view_id
 
+    def run_view_command(self, view_id: str, action: str) -> None:
+        self.show_view(view_id)
+        getattr(self.query_one(f"#{view_id}", TabPane).query_one(View), f"action_{action}")()
+
     def open_statement(self, account_id: int) -> None:
         self.query_one(StatementView).open(account_id)
         self.show_view("statement")
@@ -167,6 +171,9 @@ class KohleApp(App):
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
         for view_id, title, _, _ in VIEWS:
             yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        for view_id, _, _, view in VIEWS:
+            for title, helptext, action in view.COMMANDS:
+                yield SystemCommand(title, helptext, partial(self.shell.run_view_command, view_id, action))
         yield SystemCommand("Undo", "Undo the newest change still in effect", self.shell.action_undo)
         yield SystemCommand("Redo", "Revert the newest undo", self.shell.action_redo)
         yield SystemCommand("Refresh", "Reload the current screen", self.shell.reload_current)

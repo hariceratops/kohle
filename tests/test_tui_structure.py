@@ -149,3 +149,18 @@ def test_footer_keys_appear_in_the_guide() -> None:
     assert {"1", "u", "ctrl+r", "colon", "e", "slash"} <= shown
     missing = [key for key in sorted(shown) if f"`{names.get(key, key)}`" not in guide]
     assert missing == []
+
+
+def test_view_commands_are_footer_bindings_of_their_view() -> None:
+    commanded = 0
+    for *_, view in VIEWS:
+        shown = {b.action for b in Binding.make_bindings(view.BINDINGS) if b.show}
+        for title, helptext, action in view.COMMANDS:
+            commanded += 1
+            assert title and helptext
+            assert callable(getattr(view, f"action_{action}", None)), (title, action)
+            assert action in shown, (title, action)
+        toggles = {b.action for b in Binding.make_bindings(view.BINDINGS) if b.action in ("show_chart", "show_table", "cycle_role")}
+        assert toggles <= {action for _, _, action in view.COMMANDS}, view.__name__
+
+    assert commanded >= 2

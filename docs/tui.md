@@ -50,12 +50,13 @@ ledger file, so a change made elsewhere shows after the next refresh.
 | Key | Does |
 |---|---|
 | `1`, `2`, `3`, `4`, `5`, `6` | Show Accounts, Statement, Net worth, Budget, Import, History |
+| `v` | On Budget: switch between the table and the bars |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
 | `ctrl+r` | Redo: revert the newest undo |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
-| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Undo, Redo, Refresh, Keys and Quit |
+| `:`, `ctrl+p` | Open the command palette, which lists the same screens, the chart and table switches, Undo, Redo, Refresh, Keys and Quit |
 | `q`, `ctrl+q` | Quit |
 
 In every table:
@@ -248,16 +249,53 @@ Spending against caps over a date range, with the same rows as
 
 | Key | Does |
 |---|---|
+| `v` | Switch between the table and the bars; the footer shows `Chart` or `Table`, whichever `v` leads to |
 | `f` | Edit the range: focus the `from` field |
-| `tab`, `shift+tab` | Move between `from`, `to` and the table |
+| `tab`, `shift+tab` | Move between `from`, `to` and the table or the bars |
 | `enter` in a field | Apply the typed range |
-| `escape` in a field | Put back the applied range and return to the table |
+| `escape` in a field | Put back the applied range and return to the table or the bars |
 
 A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
 in the status line and nothing is queried. A `to` after today shows `to:
 2027-01-01 is after today`, and a `from` after the `to` shows `from:
 2026-12-10 is after the last date 2026-12-06`: the messages `kohle-cli budget`
-prints, with the field named. The table keeps the last applied range.
+prints, with the field named. The table and the bars keep the last applied
+range.
+
+### Budget bars
+
+`v` replaces the table with one bar per cap-period row, grouped by account and
+labelled by the period's start. The strip and the range fields stay above, and
+the range keys work in either view. The table keeps its rows, filter and cursor
+while the bars are shown, and `v` brings it back unchanged. The view you left
+on is the one you find when you return to Budget, until you quit. The palette
+has `Budget chart` and `Budget table` for the same switch.
+
+```text
+ Spent 1400.00 of 1100.00 capped, 2026-01-01 to 2026-02-12
+ from [2026-01-01] to [2026-02-12]
+              0                                  cap          150%
+ Food
+   2026-01-01 ████▌                              │      100.00 / 300.00
+   2026-02-01 ██████████████████████████████████████████████» 950.00 / 300.00 +650.00 day 12 of 28
+ Unclassified Expense 7.00 · (uncapped) 0.00
+```
+
+- Each bar is scaled to its own cap, so a 50 cap and a 1000 cap compare. The
+  axis runs from 0 to 150 % of the cap, with the cap marked `│` at the same
+  column on every row.
+- The label is `spent / cap`, and the running period adds `day N of M`.
+- Red appears only on a period over its cap: the part of the bar past the cap
+  mark and the overshoot amount, such as `+650.00`, in its own column. A bar
+  more than 50 % past its cap fills to the end and finishes in `»`, so the
+  amount is what says how far.
+- `Unclassified Expense` and `(uncapped)` are not bars: their totals are the
+  line under the chart.
+- With no cap period in the range the chart says `No cap periods in this
+  range`. When the read fails the status line shows the error and the bars
+  are emptied, as the table is.
+- Use `j` / `down`, `k` / `up`, `gg` / `home` and `G` / `end` to move the
+  selected row when there are more rows than fit.
 
 ## Import
 
@@ -355,3 +393,19 @@ nothing is written:
 A failed read shows its message in the status line and empties the screen it
 was loading, rather than leaving old rows that look current. The terminal
 interface keeps running; `r` tries again.
+
+## Narrow terminals
+
+A chart needs a region of at least 40 columns by 10 rows, the space the chart
+itself gets, which is smaller than the terminal. Below that it shows a message
+instead of bars, naming the terminal size that would fit and pointing back to
+the table, for example:
+
+```text
+Too small for the chart: make the terminal at least 52x21 (it is 45x18). v shows the table.
+```
+
+Resize the terminal and the chart returns. Above the minimum, a narrow chart
+drops detail in this order: the axis line, then the `spent / cap` label, then
+the `day N of M` note. The overshoot amount of an over-cap row is kept at every
+width from the minimum up.

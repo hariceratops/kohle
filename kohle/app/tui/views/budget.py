@@ -9,12 +9,15 @@ from rich.text import Text
 from sqlalchemy.orm import Session
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.widgets import Static
+from textual.containers import Vertical
+from textual.widgets import ContentSwitcher, Static
 
-from kohle.app.parsing import ParseError, RangeError, budget_range, parse_date
+from kohle.app.parsing import budget_range
 from kohle.app.texts import budget_note
 from kohle.app.tui.colours import ERROR
+from kohle.app.tui.ranges import typed_range
 from kohle.app.tui.views import View
+from kohle.app.tui.widgets.charts.bar_chart import BarChart, BarRow, Tick
 from kohle.app.tui.widgets.range_bar import RangeBar
 from kohle.app.tui.widgets.table_editor.table_controller import (
     TableController,
@@ -26,7 +29,7 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
 from kohle.core.result import Result
-from kohle.use_cases.budgeting import BudgetReport, QueryBudget
+from kohle.use_cases.budgeting import BudgetReport, BudgetRow, QueryBudget
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,43 +103,94 @@ def summary_strip(report: BudgetReport, start: date, end: date) -> Text:
     return strip
 
 
-def _typed(field: str, text: str) -> Result[date | None, ParseError | RangeError]:
-    if not text.strip():
-        return Result.ok(None)
-    return parse_date(field, text.strip()).map(_as_optional).map_err(_as_refusal)
+OVERSHOOT_TOP = Decimal("1.5")
+TICKS = (Tick(Decimal(0), "0"), Tick(Decimal(1), "cap"), Tick(OVERSHOOT_TOP, "150%"))
 
 
-def _window(start: date | None, end: date | None, today: date) -> Result[tuple[date, date], ParseError | RangeError]:
-    return budget_range(start, end, today).map_err(_as_refusal)
+def budget_bars(report: BudgetReport) -> list[BarRow]:
+    def value(row: BudgetRow) -> Decimal:
+        if row.period.cap == 0:
+            return OVERSHOOT_TOP + 1 if row.spent > 0 else Decimal(0)
+        return row.spent / row.period.cap
+
+    return [
+        BarRow(
+            key=f"{row.account}/{row.period.start.isoformat()}",
+            name=row.period.start.isoformat(),
+            value=value(row),
+            label=Text(f"{row.spent:.2f} / {row.period.cap:.2f}"),
+            mark=Decimal(1),
+            overshoot=f"+{row.over:.2f}" if row.is_over else None,
+            note=None if row.day is None else f"day {row.day} of {row.period.days}",
+            group=row.account,
+        )
+        for row in report.rows
+    ]
 
 
-def _as_optional(day: date) -> date | None:
-    return day
-
-
-def _as_refusal(err: ParseError | RangeError) -> ParseError | RangeError:
-    return err
+def budget_totals(report: BudgetReport) -> Text:
+    return Text(f"Unclassified Expense {report.unclassified:.2f} · (uncapped) {report.uncapped:.2f}")
 
 
 class BudgetView(View):
     TABLES = (budget_table,)
 
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("f", "edit_range", "Range")]
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("f", "edit_range", "Range"),
+        Binding("v", "show_chart", "Chart"),
+        Binding("v", "show_table", "Table"),
+    ]
 
-    DEFAULT_CSS = "BudgetView #strip { height: auto; }"
+    COMMANDS: ClassVar[tuple[tuple[str, str, str], ...]] = (
+        ("Budget chart", "Show the budget as bars", "show_chart"),
+        ("Budget table", "Show the budget as a table", "show_table"),
+    )
+
+    DEFAULT_CSS = """
+    BudgetView #strip { height: auto; }
+    BudgetView ContentSwitcher { height: 1fr; }
+    BudgetView #budget-totals { height: auto; }
+    """
 
     def __init__(self, make_session: Callable[[], Session]) -> None:
         super().__init__(make_session)
         # None until first loaded: "today" is read then, not at import.
         self.range: tuple[date, date] | None = None
+        self.charted = False
 
     def compose(self) -> ComposeResult:
         self.strip = Static("", id="strip")
         self.bar = RangeBar()
         self.table = TableEditor(budget_table(self.make_session))
+        self.table.id = "budget-table"
+        self.chart = BarChart(hint="v shows the table.")
+        self.totals = Static("", id="budget-totals")
         yield self.strip
         yield self.bar
-        yield self.table
+        with ContentSwitcher(initial="budget-chart" if self.charted else "budget-table"):
+            yield self.table
+            with Vertical(id="budget-chart"):
+                yield self.chart
+                yield self.totals
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "show_chart":
+            return not self.charted
+        if action == "show_table":
+            return self.charted
+        return True
+
+    def action_show_chart(self) -> None:
+        self._switch(True)
+
+    def action_show_table(self) -> None:
+        self._switch(False)
+
+    def _switch(self, charted: bool) -> None:
+        self.charted = charted
+        self.query_one(ContentSwitcher).current = "budget-chart" if charted else "budget-table"
+        self.refresh_bindings()
+        self.focus_table()
 
     def _today(self) -> date:
         return date.today()  # noqa: DTZ011 - the user's local date, by design
@@ -152,9 +206,13 @@ class BudgetView(View):
         if report is None:
             self.strip.update("Budget")
             self.table.show([])
+            self.chart.show([], OVERSHOOT_TOP, TICKS, "")
+            self.totals.update("")
             return False
         self.strip.update(summary_strip(report, start, end))
         self.table.show(budget_lines(report, start, end))
+        self.chart.show(budget_bars(report), OVERSHOOT_TOP, TICKS, "No cap periods in this range")
+        self.totals.update(budget_totals(report))
         return True
 
     def reload(self) -> None:
@@ -163,7 +221,10 @@ class BudgetView(View):
         self._query(start, end)
 
     def focus_table(self) -> None:
-        self.table.focus_table()
+        if self.charted:
+            self.chart.focus()
+        else:
+            self.table.focus_table()
 
     def action_edit_range(self) -> None:
         self.bar.focus_start()
@@ -172,9 +233,7 @@ class BudgetView(View):
         event.stop()
         # The Results are chained, not opened: only `KohleApp` opens a Result.
         (
-            _typed("from", event.start)
-            .and_then(lambda start: _typed("to", event.end).map(lambda end: (start, end)))
-            .and_then(lambda span: _window(*span, self._today()))
+            typed_range(event.start, event.end, lambda start, end: budget_range(start, end, self._today()))
             .map(self._apply)
             .map_err(lambda err: self.kohle.say(str(err), error=True))
         )
@@ -183,9 +242,9 @@ class BudgetView(View):
         if self._query(*span):
             self.range = span
         self.bar.show(*span)
-        self.table.focus_table()
+        self.focus_table()
 
     def on_range_bar_cancelled(self, event: RangeBar.Cancelled) -> None:
         event.stop()
         self.bar.show(*self._applied())
-        self.table.focus_table()
+        self.focus_table()
