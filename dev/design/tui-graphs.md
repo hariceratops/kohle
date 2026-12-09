@@ -1537,3 +1537,23 @@ that resolution (§3.2, §4.2).
 ## 14. Implementation notes
 
 Discoveries made while building go here, slice by slice, as in TW §13.
+
+### 162
+
+- **162: fixtures post to leaves only.** A parent account refuses postings, so
+  fixtures for "a cap on a parent with children" put the spending on the
+  children (`Groceries`, `Bakery` under `Food`).
+- **162: Click's refusal text is unquoted.** `click.BadParameter(err.problem,
+  param_hint="--to")` prints `Error: Invalid value for --to: <problem>`, with no
+  quotes around the option. Tests match that.
+- **162: the CLI's today in tests** is pinned by monkeypatching
+  `kohle.app.cli.cli.date` with a `date` subclass, as `test_budgeting_cli.py`
+  does, not with `time_machine`.
+- **162: Unclassified Expense is a top-level row only when that account
+  exists.** `spending_rows` takes it from `partition.accounts` by name, so
+  before the first import there is no such row. Its own children are rows under
+  it.
+- **162: `share` is `None`** when `spent < 0`, or when no row at the level is
+  positive (so a zero row at an all-zero level also has none). A zero row at a
+  level with a positive total has share `0.0%`.
+

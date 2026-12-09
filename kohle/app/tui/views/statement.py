@@ -8,7 +8,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
-from kohle.app.parsing import parse_date
+from kohle.app.parsing import DEFAULT_DAYS, parse_date
 from kohle.app.texts import set_description_text
 from kohle.app.tui.views import View
 from kohle.app.tui.widgets.range_bar import RangeBar
@@ -31,7 +31,6 @@ from kohle.use_cases.journal import (
 )
 
 NO_ACCOUNT = "Open an account's statement with enter on the Accounts screen."
-DEFAULT_DAYS = 30
 
 
 def default_range(today: date) -> tuple[date, date]:

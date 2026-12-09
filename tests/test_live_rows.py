@@ -71,6 +71,7 @@ _READ_ARGV: list[list[str]] = [
     ["list-states"],
     ["list-caps"],
     ["budget", "--from", "2026-01-01"],
+    ["spending", "--from", "2026-01-01", "--to", "2026-01-31"],
     ["list-accounts"],
     ["list-child-accounts", "Savings"],
     ["list-units"],

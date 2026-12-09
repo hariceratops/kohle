@@ -11,6 +11,7 @@ from kohle.app.parsing import (
     parse_decimal,
     parse_effective_from,
     parse_path,
+    spending_range,
 )
 from kohle.domain.models import START
 
@@ -55,3 +56,20 @@ def test_parse_path_trims_expands_and_refuses_empty(monkeypatch) -> None:
     assert parse_path("file", "  statement.csv ").unwrap() == "statement.csv"
     assert parse_path("file", "~/s.csv").unwrap() == "/home/someone/s.csv"
     assert str(parse_path("file", "  ").unwrap_err()) == "file: '  ' is not a file path"
+
+
+def test_spending_range_defaults_to_thirty_days_ending_the_end() -> None:
+    today = date(2026, 2, 12)
+    assert spending_range(None, None, today).unwrap() == (date(2026, 1, 14), today)
+    assert spending_range(None, date(2026, 1, 31), today).unwrap() == (date(2026, 1, 2), date(2026, 1, 31))
+    assert spending_range(date(2025, 12, 15), None, today).unwrap() == (date(2025, 12, 15), today)
+    assert spending_range(today, today, today).unwrap() == (today, today)
+
+
+def test_spending_range_refusals_are_budgets() -> None:
+    today = date(2026, 2, 12)
+    future = spending_range(None, date(2026, 2, 13), today).unwrap_err()
+    assert (future.field, future.problem) == ("to", "2026-02-13 is after today")
+    reversed_ = spending_range(date(2026, 2, 2), date(2026, 2, 1), today).unwrap_err()
+    assert (reversed_.field, reversed_.problem) == ("from", "2026-02-02 is after the last date 2026-02-01")
+    assert budget_range(None, date(2026, 2, 13), today).unwrap_err() == future

@@ -1,6 +1,7 @@
 """What both frontends say, defined once so a sentence changes in one place."""
 
-from datetime import UTC
+from datetime import UTC, date
+from decimal import Decimal
 from typing import assert_never
 
 from kohle.use_cases.budgeting import BudgetRow
@@ -12,6 +13,7 @@ from kohle.use_cases.reporting import EstimateSummary, ValuedRow
 OWN_ACCOUNTS = "Own accounts"
 RECEIVABLES = "Receivables (People)"
 NO_PLUGINS = "No plugins found"
+NO_SPENDING = "No spending in this range"
 
 
 def market_status(row: ValuedRow) -> str | None:
@@ -91,3 +93,11 @@ def set_description_text(entry_id: int, edited: Edited[str]) -> str:
     if not edited.changed:
         return f"Entry {entry_id} already has that description; nothing changed"
     return f"Set the description of entry {entry_id}"
+
+
+def share_text(share: Decimal | None) -> str | None:
+    return None if share is None else f"{share * 100:.1f}%"
+
+
+def net_spending_text(total: Decimal, start: date, end: date) -> str:
+    return f"Net spending {total:.2f}, {start.isoformat()} to {end.isoformat()}"
