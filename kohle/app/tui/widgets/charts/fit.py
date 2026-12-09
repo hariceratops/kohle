@@ -31,7 +31,6 @@ def clip(text: Text, width: int) -> Text:
 
 
 def wrapped(text: Text, size: Size) -> list[Text]:
-    """`text` folded to the width and cut to the height."""
     if size.width <= 0:
         return []
     return [clip(line, size.width) for line in text.wrap(_console, size.width, overflow="fold")][: size.height]

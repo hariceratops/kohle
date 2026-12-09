@@ -40,6 +40,8 @@ all of them still have to land before 2026-12-31 is not decided.
 
 1. `edit-and-update` — per-field edit use cases; the TUI's tables need them.
 2. `tui-wiring` — the TUI over SSH on the Pi is the intended interactive use.
+   Done 2026-12-09, with `tui-graphs` (net-worth line, budget and spending bars,
+   spending report): the user ruled the graphs part of the TUI, ahead of naming.
 3. `savings-targets`
 4. `cli-command-naming` — the short Q&A, now after the TUI.
 5. `expected-payments`

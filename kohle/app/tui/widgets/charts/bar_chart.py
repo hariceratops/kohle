@@ -83,7 +83,6 @@ def bar_layout(rows: Sequence[BarRow], ticks: Sequence[Tick], width: int) -> Bar
 
 
 def _items(rows: Sequence[BarRow], grouped: bool) -> list[int | str]:
-    """Row indices in order, each group's first row preceded by its heading."""
     items: list[int | str] = []
     previous: str | None = None
     for i, row in enumerate(rows):

@@ -16,8 +16,6 @@ class View(Vertical):
     # The functions declaring this view's tables, for the structural test.
     TABLES: ClassVar[tuple[Callable[..., Any], ...]] = ()
 
-    # The palette entries for this view's toggles: (title, help, action), each
-    # an `action_` method bound to a footer key of the view.
     COMMANDS: ClassVar[tuple[tuple[str, str, str], ...]] = ()
 
     def __init__(self, make_session: Callable[[], Session]) -> None:

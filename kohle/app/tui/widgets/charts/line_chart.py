@@ -40,7 +40,6 @@ class _Cell:
 
 
 def _dots(a: tuple[int, int], b: tuple[int, int]) -> list[tuple[int, int]]:
-    """Bresenham's line between two dots, both ends included."""
     (x0, y0), (x1, y1) = a, b
     dx, dy = abs(x1 - x0), -abs(y1 - y0)
     step_x, step_y = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
