@@ -32,7 +32,7 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 │ Groceries          expense    -                             -             │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
- 1 Accounts  2 Statement  3 Net worth  4 Budget  5 Import  6 History  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
+ 1 Accounts  2 Statement  3 Net worth  4 Budget  5 Import  6 History  7 Spending  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
 ```
 
 - The header shows the ledger path, and a `READER` badge on a device whose
@@ -49,7 +49,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3`, `4`, `5`, `6` | Show Accounts, Statement, Net worth, Budget, Import, History |
+| `1`, `2`, `3`, `4`, `5`, `6`, `7` | Show Accounts, Statement, Net worth, Budget, Import, History, Spending |
 | `v` | On Budget: switch between the table and the bars |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
@@ -101,7 +101,7 @@ Press `e` on the cell to change. The edit is the same as the matching
 | type | none | `type cannot be edited` |
 
 `escape` closes the input or the picker and writes nothing. While one is open
-every key types into it: `1` to `6`, `r`, `u` and `ctrl+r` do not switch
+every key types into it: `1` to `7`, `r`, `u` and `ctrl+r` do not switch
 screens, refresh, undo or redo, and `ctrl+p` does not open the palette.
 `ctrl+x` clears only in the IBAN input; in the account input it cuts selected
 text as usual.
@@ -338,7 +338,7 @@ Any failure shows its message in red, writes nothing and leaves the screen as it
 was: a plugin error such as a file it cannot parse, a file that cannot be read,
 an account that does not exist, a statement that fails validation, or a failure
 part-way through the entries. These are the messages `kohle-cli
-import-statement` prints. The keys `1`-`6`, `h`, `l`, `r` and `q` type into a
+import-statement` prints. The keys `1`-`7`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to leave.
 
 ## History
@@ -370,6 +370,80 @@ confirmation. The status line says `Undid group 5: <label>` or `Redid group 5:
 <label>`, and the current screen reloads. An undo or redo that cannot be done
 shows the message `kohle-cli` prints, naming the groups in the way, and writes
 nothing. Both keys are off while a filter is open.
+
+## Spending
+
+Net spending per expense category over a date range, as bars, with the same
+rows and amounts as `kohle-cli spending` for the same range. Press `7` to open
+it.
+
+```text
+ Net spending 1214.56, 2026-06-01 to 2026-06-30 · all categories
+ from [2026-06-01] to [2026-06-30]
+                      0                                        600.00
+ Food/                ████████████████████████████████████████ 600.00  49.0%
+ Rent                 ████████████████████████████████████████ 600.00  49.0%
+ Unclassified Expense █▌                                        24.56   2.0%
+ Below zero: Gifts -10.00
+```
+
+- One bar per category, largest first, labelled with its amount and its share
+  of the categories above zero. All bars share one money scale, so their
+  lengths compare. A name ending in `/` has sub-accounts.
+- The range is two typed dates, `YYYY-MM-DD`, and starts as the 30 days ending
+  today, as `kohle-cli spending` does. An emptied field means its default: an
+  empty `to` is today, an empty `from` is 29 days before the `to`. The range
+  stays as you applied it until you change it.
+- Categories that net below zero, because refunds outweigh spending, are not
+  bars. They are listed as text under the chart: `Below zero: Gifts -10.00`.
+- The strip on top shows the net spending of the level you are looking at,
+  the range, and where you are: `all categories`, or a path such as `Food ›
+  Groceries`.
+- Colour is not used: the bars and labels are plain.
+
+| Key | Does |
+|---|---|
+| `j` / `down`, `k` / `up` | Move the selected category; `gg` / `home` and `G` / `end` jump to the first and last. The rows scroll when there are more than fit |
+| `enter` | Show the selected category's sub-accounts over the same range |
+| `escape` | Go up one level; at the top level, go back to the previous tab |
+| `f` | Edit the range: focus the `from` field |
+| `tab`, `shift+tab` | Move between `from`, `to` and the bars |
+| `enter` in a field | Apply the typed range |
+| `escape` in a field | Put back the applied range and return to the bars |
+| `[` | Shift the range back by its own length |
+| `]` | Shift the range forward by its own length |
+
+### Drilling down
+
+`enter` on a category with sub-accounts shows them, with their own amounts and
+shares of that category, over the same range, and the strip names the path.
+`enter` on a category with none says `Groceries has no sub-accounts` in the
+status line. `escape` goes up one level, back to the category you came from.
+Changing the range keeps the level you are on. When the category has no
+spending in the new range the screen says `No spending under Food in this
+range`, and `escape` still goes up. Categories below zero are not selectable;
+`kohle-cli spending` lists their sub-accounts as well.
+
+### Ranges and messages
+
+`[` and `]` step as on the statement. Spending refuses a `to` after today, as
+the CLI does, so `]` from a range that ends today shows `to: 2026-07-30 is
+after today` and keeps the range. A date that is not a date shows `from:
+'2026-13-01' is not a date YYYY-MM-DD`, and a `from` after the `to` is
+refused with the CLI's text; in each case nothing is queried and the bars
+stay as they were.
+
+With no spending in the range the screen says `No spending in this range`.
+When only refunds remain it says `No spending above zero in this range` and
+lists them below.
+
+### Small terminals
+
+Below the chart minimum (40 columns by 10 rows of the chart's own space, see
+[Narrow terminals](#narrow-terminals)) Spending does not show a message. It
+lists the rows as plain text, name and amount and share, without bars or axis.
+The keys still work: you can move, press `enter` to drill and `escape` to go
+up.
 
 ## Reader devices
 
@@ -409,3 +483,6 @@ Resize the terminal and the chart returns. Above the minimum, a narrow chart
 drops detail in this order: the axis line, then the `spent / cap` label, then
 the `day N of M` note. The overshoot amount of an over-cap row is kept at every
 width from the minimum up.
+
+Spending is the exception: below the minimum it lists plain rows instead (see
+[Small terminals](#small-terminals)).

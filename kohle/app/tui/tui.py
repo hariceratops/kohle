@@ -19,6 +19,7 @@ from kohle.app.tui.views.budget import BudgetView
 from kohle.app.tui.views.history import HistoryView
 from kohle.app.tui.views.import_statement import ImportView
 from kohle.app.tui.views.net_worth import NetWorthView
+from kohle.app.tui.views.spending import SpendingView
 from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 from kohle.core.result import Result
@@ -35,6 +36,7 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("budget", "Budget", "4", BudgetView),
     ("import", "Import", "5", ImportView),
     ("history", "History", "6", HistoryView),
+    ("spending", "Spending", "7", SpendingView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo"})

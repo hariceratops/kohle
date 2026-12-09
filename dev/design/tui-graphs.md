@@ -1597,3 +1597,20 @@ Discoveries made while building go here, slice by slice, as in TW §13.
 - **164: `BudgetView.charted` is read at `compose`** for the switcher's initial
   pane and by `focus_table`, so the mode survives tab switches without a second
   source of truth.
+
+### 165
+
+- **165: the default range is computed from `DEFAULT_DAYS`, not read from
+  `spending_range(None, None, today)`.** Opening that Result in the view would
+  add an `unwrap` site outside the allow-list, so `_applied` does what the
+  statement's `default_range` does. A test pins it to the CLI's default.
+  Typed input and `[` / `]` do go through `spending_range`.
+- **165: `[` / `]` share one check with the typed range** through
+  `spending_range(...).map(_apply).map_err(say)`. The refused `]` text names
+  the stepped end (`to: 2026-07-30 is after today`), not today.
+- **165: `BarChart(hint="")`** for Spending, since `plain_when_small` never
+  shows the too-small message.
+- **165: the palette and shell tests** listed six screens; `test_tui_shell.py`'s
+  palette test now lists `Spending` after `History`.
+- **165: `docs/tui.md`** also moved `1`-`6` to `1`-`7` in the key table and the
+  two input-focus sentences.
