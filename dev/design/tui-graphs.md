@@ -1635,3 +1635,19 @@ Discoveries made while building go here, slice by slice, as in TW §13.
 - **166: `tests/test_line_chart.py`'s never-garbled property** takes about 5 s
   per shape at every size 0-120 by 0-40; `_row` builds runs rather than a span
   per cell to keep it there.
+
+### 167
+
+- **167: Result-error tests already existed for Accounts** (`test_tui_shell.py`), **Budget**,
+  **Spending** and the **Net worth chart**. The guarantees file adds the rest: Statement,
+  the Net worth snapshot, History and Import (whose read is `ListAccount`, so the
+  emptied state is the account suggester).
+- **167: the reader case runs through `startup()`** on a file ledger with `ledger.mode =
+  "reader"`; the writer case uses the in-memory `session_factory`. A file ledger already
+  has `People` and `EUR` from `init`.
+- **167: below the minimum the message is folded and cut to the region's height**, so at
+  very small sizes it is truncated mid-sentence; the tests match its start only.
+- **167: the tour's ledger** gets a `Food` category in the hidden prologue (the sandbox
+  has none), so Spending has something to drill into. `docs/tui.md` was already complete
+  from 164 to 166; no text changed there. `mkdocs` needs
+  `uv run --with-requirements docs/requirements.txt`.

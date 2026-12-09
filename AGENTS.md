@@ -10,7 +10,9 @@ discovered from the `kohle.plugins` entry-point group, which return typed
 `CashRow` / `SecurityRow` values; rows are deduplicated by their native
 reference, scoped to the cash account. `kohle-cli` is the primary frontend;
 `kohle-tui` is a Textual application over the same use cases: it browses
-accounts, statements, net worth and the budget, imports statements, edits
+accounts, statements, net worth and the budget, charts the budget, spending
+and net worth over time (bars and braille lines, each behind a `v` toggle or
+on its own tab), imports statements, edits
 account names, IBANs and parents and entry descriptions, and undoes and
 redoes. Each user action is one use-case call through `KohleApp.read` or
 `KohleApp.write`, which refuses writes on a reader device. Code both
