@@ -1,0 +1,13 @@
+Umsätze
+Konto;Filial-/Kontonummer;IBAN;Währung
+AktivKonto;123 456 78;DE89370400440532013000;EUR
+
+30.10.2026 - 9.12.2026
+Letzter Kontostand;;;;1.067,30;EUR
+Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht.
+Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / Kontonummer;BIC;Kundenreferenz;Mandatsreferenz;Gläubiger ID;Fremde Gebühren;Betrag;Abweichender Empfänger;Anzahl der Aufträge;Anzahl der Schecks;Soll;Haben;Währung
+5.11.2026;5.11.2026;SEPA-Überweisung;Max Mustermann;Miete November;DE02120300000000202051;BYLADEM1001;;;;;;;;;-950,00;;EUR
+9.11.2026;8.11.2026;Kartenzahlung;ALDI SUED;Karte 0001 ALDI SUED 08-11-2026T18:45:12 Einkauf;;;;;;;;;;;-42,30;;EUR
+25.11.2026;25.11.2026;Gutschrift;ACME GmbH;Gehalt November;DE75512108001245126199;COBADEFFXXX;;;;;;;;;;2.500,00;EUR
+27.11.2026;27.11.2026;Entgelt;;Kontoführung;;;;;;;;;;;-5,90;;EUR
+Kontostand;9.12.2026;;;1.611,10;EUR

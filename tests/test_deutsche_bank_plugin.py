@@ -157,3 +157,33 @@ def test_unparseable_statement_is_a_named_error_with_a_message(tmp_path: Path, t
 
     assert isinstance(err, (MissingFieldError, MissingSectionError, InvalidStructureError, CsvError))
     assert str(err)
+
+
+GERMAN_FIXTURE = Path(__file__).parent / "fixtures" / "deutsche_bank_statement_de.csv"
+
+
+def test_german_layout_imports_with_dates_and_amounts_read_german_style() -> None:
+    rows = _import(GERMAN_FIXTURE).unwrap()
+
+    assert [(r.entry_date, r.amount, r.counterparty_name) for r in rows] == [
+        (date(2026, 11, 5), Decimal("-950.0"), "Max Mustermann"),
+        # Dated from the timestamp in the description, not the booking date (9.11.).
+        (date(2026, 11, 8), Decimal("-42.3"), "ALDI SUED"),
+        (date(2026, 11, 25), Decimal("2500.0"), "ACME GmbH"),
+        (date(2026, 11, 27), Decimal("-5.9"), None),
+    ]
+    assert rows[0].counterparty_iban == "DE02120300000000202051"
+
+
+def test_german_layout_gives_the_same_reference_as_the_english_one(tmp_path: Path) -> None:
+    # Same date, amount and description as the English fixture's first row, so
+    # a statement imported in either layout deduplicates against the other.
+    german = (
+        GERMAN_FIXTURE.read_text()
+        .replace("5.11.2026;5.11.2026", "16.3.2026;16.3.2026")
+        .replace("Miete November", "Rent March")
+    )
+    path = tmp_path / "de.csv"
+    path.write_text(german)
+
+    assert _import(path).unwrap()[0].reference == _import(FIXTURE).unwrap()[0].reference
