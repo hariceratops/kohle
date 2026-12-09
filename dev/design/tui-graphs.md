@@ -54,8 +54,8 @@ existing pieces move or widen, each keeping its behaviour:
 | Character set | Bars use the full block plus the seven eighth blocks (`▏`…`▉`), so a bar's length has 1/8-cell resolution. The cap mark is `│` and a clipped bar ends in `»`. Lines use braille (2×4 dots per cell), with `┤ │ └ ─` for the axes. | 3.2, 3.4 |
 | Minimum chart size | 40×10 cells of the chart's own region, for all three charts. Below it the message names the **terminal** size needed, computed from the shortfall. | 3.1 |
 | Axis labels | Bars: one line above them. Budget shows `0`, `cap` and `150%`; Spending shows `0` and the largest amount. Line chart: the y-axis has the max, mid and min (2 places) against `┤`; the x-axis has the first and last date under a `└───` rule. | 3.2, 3.4 |
-| Shrinking | Bars drop, in order: the axis line, then notes, then value labels. Below the minimum they show a message (Budget) or plain rows (Spending). The line chart drops its axis labels, then shows the message below the minimum. | 3.1–3.4 |
-| A bar far past its cap | A fixed axis from 0 to 150 % of the cap, with the cap mark at 2/3 of the bar. Overshoot up to +50 % is drawn to scale in red. Beyond that the red segment fills to the end and finishes in a red `»`. The overshoot amount is always in the bar's label, `+650.00`, in red. | 4.2 |
+| Shrinking | Bars drop, in order: the axis line, then value labels (`spent / cap`, amount and share), then notes. A row's overshoot amount is never dropped at or above the minimum. Below the minimum they show a message (Budget) or plain rows (Spending). The line chart drops its axis labels, then shows the message below the minimum. | 3.1–3.4 |
+| A bar far past its cap | A fixed axis from 0 to 150 % of the cap, with the cap mark at 2/3 of the bar. Overshoot up to +50 % is drawn to scale in red. Beyond that the red segment fills to the end and finishes in a red `»`. The overshoot amount, `+650.00` in red, has its own column and is the last thing a row drops: it shows at every width from the minimum up (G10, resolved by the user). | 4.2 |
 | Sample-date key | **`s`** ("samples") cycles all → `mid-month` → `salary` → all. | 6.3 |
 | Does `v` persist? | **Yes, for the session.** Leaving and returning shows the same mode, as every other per-view state does (TW §2.5). Nothing is persisted across restarts. | 7.2 |
 | Toggle | `v` switches a `ContentSwitcher` between the existing pane and the chart pane. The footer shows `v Chart` or `v Table`, whichever `v` leads to. The palette has a command for each toggle. | 7 |
@@ -309,7 +309,8 @@ def clip(text: Text, width: int) -> Text      # cell-aware, ellipsis
   asks, and is not used on Spending, which shows plain rows instead (§3.3).
 - **Why 40×10.** The spec suggested it, and both charts are usable there:
   - Bars at 40 columns keep a name column of up to 13 cells and a bar of at
-    least 26.
+    least 26, or, on a row over its cap, the overshoot amount and a bar of at
+    least 10 (§3.2).
   - Lines at 40×10 keep the y labels and a plot of about 27×8 cells, or
     54×32 braille dots.
 
@@ -330,6 +331,7 @@ class BarRow:
     value: Decimal                 # bar length, in the chart's unit
     label: Text                    # right of the bar; the caller may colour part of it
     mark: Decimal | None = None    # the reference (the cap); the part past it is red
+    overshoot: str | None = None   # the amount past the mark; drawn red, never dropped above the minimum
     note: str | None = None
     group: str | None = None       # a heading line before the first row of each group
 
@@ -347,8 +349,10 @@ def render_plain(rows, size, cursor, offset) -> list[Text]
   axis end `top` in one unit, and the strings. Budget passes shares of each
   cap; Spending passes money (§4, §5).
 - **Columns:** name (left, at most 24 cells, truncated with `…`), the bar, the
-  label (right-aligned), then the note. When rows carry groups, each group
-  gets a heading line and the names under it are indented two cells.
+  label (right-aligned), the overshoot (right-aligned, red), then the note. When
+  rows carry groups, each group gets a heading line and the names under it are
+  indented two cells. Rows that are not over a mark leave the overshoot column
+  blank.
 - **Bar glyphs:** `█` for full cells, then one of `▏▎▍▌▋▊▉` for the last
   eighths. Spending's bars all share one scale, so a 1/8-cell step is the
   difference between two close categories.
@@ -358,23 +362,34 @@ def render_plain(rows, size, cursor, offset) -> list[Text]
   nothing is drawn over it. All of Budget's marks sit at the same column, so
   the marks form one vertical rule down the chart.
 - **Past `top`** the bar fills to the end and its last cell is `»`, red if it
-  is past a mark. The amount is the caller's label (§4.2).
+  is past a mark. The amount is the row's `overshoot` (§4.2).
 - **Values at or below zero draw no bar**, and `top <= 0` draws none, so there
   is no division by zero. The label still shows the figure.
 - **Shrinking**, in four stages: the first that leaves a bar of at least 10
-  cells wins.
+  cells wins. The overshoot column is in every stage.
 
   | Stage | Shows | Needs |
   |---|---|---|
-  | 1 | axis line, bars, labels, notes | bar ≥ 20 cells (the tick labels fit) |
-  | 2 | bars, labels, notes | bar ≥ 10 |
-  | 3 | bars, labels | bar ≥ 10 |
-  | 4 | bars | bar ≥ 10 |
+  | 1 | axis line, bars, labels, overshoot, notes | bar ≥ 20 cells (the tick labels fit) |
+  | 2 | bars, labels, overshoot, notes | bar ≥ 10 |
+  | 3 | bars, overshoot, notes | bar ≥ 10 |
+  | 4 | bars, overshoot | whatever is left (below) |
 
-  The spec's order is "axis labels first, then bar labels"; notes are the less
-  important half of a bar's labels, so they go before the values. With the
-  name capped at `max(8, width // 3)`, stage 4 always fits at 40 columns. So
-  below the minimum is decided only by `fits` (§3.1).
+  - **The order is the spec's** ("axis labels first, then bar labels"), with
+    the user's rule from G10: the overshoot amount is the last thing dropped,
+    so it is kept at every width at or above the minimum. The value labels
+    (`spent / cap`, or amount and share) go before the notes. That is the
+    user's order: the axis line, then the `spent / cap` text, then the rest.
+  - **Stage 4 never drops the overshoot.** The overshoot column is placed
+    first at its full width. The name column is then clipped, from
+    `max(8, width // 3)` down to no less than 8 cells, and the bar takes what
+    is left.
+    - At 40 columns, with a two-cell group indent, that leaves the bar at least
+      10 cells for an overshoot of up to 18 cells: `+` and any amount below
+      10^14 at two places.
+    - A longer overshoot would shrink the bar below 10 cells, never the amount.
+    - So below the minimum is decided only by `fits` (§3.1), and above it
+      every over-cap row shows its whole overshoot amount.
 - **Axis line:** each `Tick` label sits at its column. The last one is
   right-aligned to the bar's end, and a label that would overlap the one
   before it is skipped. It takes one row and no extra width.
@@ -393,18 +408,20 @@ def render_plain(rows, size, cursor, offset) -> list[Text]
     rule, so `r` does not move it.
 - **`BarChart(plain_when_small: bool, hint: str)`.** Below `MIN_SIZE` it renders
   `too_small_text(...)`, or `render_plain` when `plain_when_small` is set:
-  name, label and note per row, with no bars and no axis. The cursor, scrolling
-  and `enter` work the same in both modes.
-- **Colour**: the widget's only colour is red, on fill past a mark and on a
-  `»` past a mark. Labels arrive as `Text`, so a caller's red overshoot amount
-  is the caller's choice, within the palette (§4.2).
+  name, label, overshoot and note per row, with no bars and no axis. The
+  cursor, scrolling and `enter` work the same in both modes.
+- **Colour**: the widget's only colour is red: on fill past a mark, on a `»`
+  past a mark, and on the overshoot column. The overshoot is red because the
+  widget draws it so, which keeps the palette rule in one place. Labels arrive
+  as `Text`, and the callers in this feature leave them plain.
 - **Focusable** (`can_focus=True`). The view's bindings (`v`, `f`, `escape`)
   are reached through the focus chain, and Textual dispatches nothing to a
   view with nothing focused inside it.
 
 ### 3.3 Plain rows (Spending below the minimum)
 
-- `render_plain` writes each row as `name  label  note`, clipped to the width.
+- `render_plain` writes each row as `name  label  overshoot  note`, clipped to
+  the width.
   It never writes bars or an axis line.
 - It applies only below `MIN_SIZE`. Above it, Spending shrinks through the
   stages like any bar chart (spec).
@@ -536,20 +553,23 @@ def budget_totals(report: BudgetReport) -> Text     # "Unclassified Expense 7.00
   - `key` is `BudgetLine.key` (`account/period start`);
   - `value` is `spent / cap` and `mark` is 1, so each period is scaled to its
     own cap and a 50 cap and a 1000 cap compare (spec).
-- **Label:** `f"{spent:.2f} / {cap:.2f}"`, plus `f" +{over:.2f}"` in red when
-  `is_over`. **Note:** `day N of M` on the running period (`row.day`), else
-  none. The table's `short` note stays in the table (§13 G7).
+- **Label:** `f"{spent:.2f} / {cap:.2f}"`, plain. **Overshoot:** `f"+{over:.2f}"`
+  when `is_over`, else `None`; the widget draws it red. **Note:** `day N of M` on
+  the running period (`row.day`), else none. The table's `short` note stays in
+  the table (§13 G7).
 - **How far past the cap is drawn: a fixed axis from 0 to 150 %, clipped.**
   - The cap mark sits at 2/3 of the bar on every row and every screen, so the
     eye learns one column. Most periods are under their cap, and they get two
     thirds of the bar's resolution.
   - Overshoot up to +50 % is drawn to scale in red past the mark.
   - Beyond +50 % the red fill reaches the end and finishes in `»`. The bar no
-    longer says how far, so the label must: `+650.00` in red, beside `spent /
-    cap`, whatever the ratio. That is the spec's "the overshoot amount must
-    stay readable".
-  - When the labels are dropped for width (stage 4), the red segment and `»`
-    still mark the row. The amount is one `v` away in the table (§13 G10).
+    longer says how far, so the overshoot column must: `+650.00` in red,
+    whatever the ratio. That is the spec's "the overshoot amount must stay
+    readable".
+  - As the chart narrows, the axis line goes first, then `spent / cap`, then
+    the `day N of M` note. The `+650.00` stays at every width from the minimum
+    up (§3.2's stage 4; §13 G10, resolved by the user). Below the minimum the
+    too-small message points to `v` and the table.
 - **Edge values:**
   - A cap of 0 with spending above 0 is drawn as fully clipped (`value` is
     `OVERSHOOT_TOP` plus one), not divided by zero.
@@ -911,7 +931,12 @@ through `CliRunner` with the same factory. New helper in `tests/tui_helpers.py`:
 - `shifted` moves to `tests/test_tui_ranges.py` with `typed_range`'s cases:
   empty means default, parse error names the field, range error passed
   through.
-- `bar_layout`'s four stages at chosen widths.
+- `bar_layout`'s four stages at chosen widths, dropping in the order axis
+  line, labels, notes.
+- **Overshoot kept, as a property:** for every width from 40 to 120 and rows
+  with and without overshoots, including an overshoot of 18 cells, each row
+  with an `overshoot` shows its whole text, in red, on its own line of
+  `render_bars`' output. The test covers every stage.
 - `render_bars`:
   - eighth-block lengths;
   - the mark column;
@@ -934,7 +959,8 @@ through `CliRunner` with the same factory. New helper in `tests/tui_helpers.py`:
   lines.
 - **Palette, as a property:** every styled span in any chart output has a
   style in `{ERROR, ESTIMATE, "dim", "reverse"}`, and bars from
-  `spending_bars` carry no `ERROR` at all.
+  `spending_bars` carry no `ERROR` at all (they have no mark and no
+  overshoot).
 
 **Use case and CLI** (`tests/test_spending.py`, `tests/test_spending_cli.py`):
 
@@ -1102,7 +1128,7 @@ Fictional accounts and amounts throughout, as `AGENTS.md` requires.
 
 | Extension | Seam | Contract |
 |---|---|---|
-| Another bar chart (positions, a later income view) | `BarChart.show(rows, top, ticks, empty)` | rows in one unit with `top`; colour only through `mark` (red past it) or the caller's label `Text` within the palette |
+| Another bar chart (positions, a later income view) | `BarChart.show(rows, top, ticks, empty)` | rows in one unit with `top`; colour only through `mark` (red past it), `overshoot` (red, kept to the minimum width) or the caller's label `Text` within the palette |
 | Another dated chart | `LineChart.show(series, empty)` | ascending dates; styles from `colours.py` or `dim`; the first series wins a shared cell |
 | Pie chart (spec Non-Goal, possible follow-up) | `SpendingRow.share` | shares are already computed per level by the use case |
 | Chart cursor or tooltip (Non-Goal) | `BarChart`'s selected row | not designed now: a value readout would extend the label, and no seam is reserved |
@@ -1149,9 +1175,9 @@ removes the need.
 | `_tree_label` | Two CLI commands print trees in one style. |
 | `typed_range`, `shifted` in `tui/ranges.py` | Three views read a typed range the same way, and two step it. |
 | `fit.py` (`MIN_SIZE`, `fits`, `too_small_text`, `clip`) | Two widgets share the minimum, the message and cell-safe clipping (issue 166 depends on 163 for exactly this). |
-| `BarRow` | The spec's row contract: mark, red segment past it, note. `group` is forced by Budget's "grouped by account" without truncating dates into names. |
+| `BarRow` | The spec's row contract: mark, red segment past it, note. `overshoot` is forced by the spec's "the overshoot amount must stay readable": as its own column it can outlast the other labels (G10). `group` is forced by Budget's "grouped by account" without truncating dates into names. |
 | `Tick` | The two bar charts' axes differ: shares of a cap against money. |
-| `BarLayout`, `bar_layout` | The four-stage shrink order is decided once and tested alone. |
+| `BarLayout`, `bar_layout` | The four-stage shrink order, with the overshoot kept in every stage, is decided once and tested alone. |
 | `BarChart` | The spec's one shared bar widget. |
 | `LinePoint`, `LineSeries`, `render_lines`, `LineChart` | The line chart. A per-point style is forced by the amber samples, and a series style by the dimmed cost line. |
 | `budget_bars`, `budget_totals`, `spending_bars`, `below_zero_text`, `spending_strip`, `history_series`, `history_summary` | Pure flattening per view, the `holding_rows` / `budget_lines` precedent (TW §4). |
@@ -1243,8 +1269,9 @@ slice:
   functions are `bar_layout`, `render_bars`, `render_plain`, `fits`,
   `too_small_text` and `clip`.
 - **Tests**: `tests/test_bar_chart.py`.
-  - The pure cases and both properties (never garbled; red is the widget's only
-    colour).
+  - The pure cases and the three properties: never garbled; red is the
+    widget's only colour; at every width from 40 to 120, every row with an
+    `overshoot` shows its whole overshoot text in red, in every stage.
   - A test-only `App` composing a `BarChart` with fixed rows, which is the
     issue's "demo screen". It lives in the test, not the package: TW deleted
     the package's `DemoApp`s.
@@ -1253,6 +1280,9 @@ slice:
   - Resizing below 40×10 shows the message with the hint, and with
     `plain_when_small` shows plain rows. Resizing back restores the bars, and
     `app.is_running` holds throughout.
+  - Pilot: with a row carrying an overshoot, resizing through widths 120, 80,
+    60, 50 and 40 shows the stages dropping the axis line, then the label,
+    then the note, and the overshoot text stays on screen at every one.
 - **Docs**: none user-visible until 164.
 
 ### 164 — Budget bars with the `v` toggle
@@ -1269,7 +1299,12 @@ slice:
   - one bar per `kohle-cli budget` cap-period row, by group and period start;
   - labels `spent / cap`, and `day N of M` on the running period;
   - red fill exactly on the over-cap rows;
-  - a 1000 % row ending in `»` with `+…` in its label;
+  - a 1000 % row ending in `»` with its `+…` overshoot beside it;
+  - the overshoot is pinned at every width from the minimum up. For each width
+    from 40 to 120, `render_bars` over `budget_bars` of a report with an
+    over-cap row shows that row's `+over` in red. A pilot resize through 120,
+    80, 60, 50 and 40 shows it on screen at each width, while `spent / cap`
+    and `day N of M` drop in that order;
   - a cap of 0;
   - totals text equal to the CLI's two summary rows;
   - `v` round trip with the table's rows and cursor unchanged;
@@ -1404,6 +1439,10 @@ slice:
 None of these is decided silently. Each says what this design assumes until
 the user answers.
 
+**User answers (2026-12-09).** The user accepted G1–G17 as assumed, except
+G10. G10 was changed by the user and is resolved below; the design follows
+that resolution (§3.2, §4.2).
+
 - **G1. "An expense account with no expense-type parent" can double count.**
   An expense account under an asset under an expense category has a non-expense
   parent, so it would be top-level and also inside the category's subtree.
@@ -1442,18 +1481,29 @@ the user answers.
   - "No caps" is worded `No cap periods in this range`, because caps whose
     periods do not overlap the range give the same empty chart.
 - **G8. A cap of 0.** `set-cap` accepts 0. **Assumed:**
-  - any spending above 0 draws a fully clipped red bar with the amount in the
-    label;
+  - any spending above 0 draws a fully clipped red bar with the amount in its
+    overshoot column;
   - nothing spent draws no bar.
 - **G9. "A message naming the size it needs."** **Assumed: the terminal size**
   that would give the chart its minimum, computed from the shortfall
   (§3.1). The alternative is to name the chart's own 40×10.
-- **G10. The overshoot amount when labels are dropped.** Between the minimum
-  and the width where labels fit (stage 4, about 40–60 columns on Budget), only
-  the red fill and `»` mark an over-cap row. **Assumed: acceptable**: the spec
-  orders bar labels to drop before the too-small message, and the table is one
-  `v` away. The alternative is to keep `+…` as the last label to drop, which
-  adds a fifth stage.
+- **G10. The overshoot amount when labels are dropped. Resolved by the user.**
+  - **What the first version assumed:** between the minimum and the width where
+    labels fit (about 40–60 columns on Budget), the labels were all dropped, so
+    only the red fill and `»` marked an over-cap row.
+  - **Why the user rejected it:** it contradicts the spec's "the overshoot
+    amount must stay readable either way".
+  - **The user's rule, now the design:**
+    - the overshoot amount (`+over`, red) is its own field and column
+      (`BarRow.overshoot`);
+    - it is the last thing a row drops, and is shown at every width at or above
+      the minimum;
+    - the other labels drop before it, in order: the axis line, then the
+      `spent / cap` text, then the notes.
+
+    §3.2's stages carry this, without adding a fifth stage.
+  - **Pinned by** 163's overshoot property and resize pilot, and by 164's
+    every-width test over the budget rows.
 - **G11. Showing "earliest entry" in the net-worth `from` field.** The TUI
   knows the earliest entry's date only by reading it, and the first sample is
   not that date. **Assumed: an empty field with the placeholder `earliest`.**
