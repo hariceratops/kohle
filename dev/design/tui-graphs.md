@@ -1557,3 +1557,27 @@ Discoveries made while building go here, slice by slice, as in TW §13.
   positive (so a zero row at an all-zero level also has none). A zero row at a
   level with a positive total has share `0.0%`.
 
+
+### 163
+
+- **163: stage thresholds on a Budget row.** With a group indent, a
+  `2026-02-02` name, `950.00 / 300.00`, `+650.00` and `day 12 of 28`, the stages
+  switch at widths 70 (axis line gone below), 60 (value label gone below 59),
+  and 44 (note gone below 44). The resize pilot's 120, 80, 60, 50 and 40
+  therefore show: axis at 120 and 80; label and note at 60; note only at 50;
+  the overshoot alone at 40.
+- **163: `fit.wrapped(text, size)` is new.** `too_small_text` is one long
+  `Text`; a chart region of 40 cells needs it folded and cut to the height, and
+  the "never garbled" property needs that result to respect the size. It lives
+  in `fit.py` beside `clip`.
+- **163: `Text.truncate(0, overflow="ellipsis")` returns `…`**, one cell wider
+  than asked, so `clip` returns an empty `Text` for a width of 0 or less.
+- **163: `BarChart(hint, plain_when_small=False)`** takes the hint first, since
+  it is required. The widget also exposes `cursor` and `cursor_key`, which the
+  views of 164 and 165 will need.
+- **163: a bar slightly past its mark can show no red.** The mark owns its own
+  cell, so an overshoot that ends inside that cell draws no red cell. The
+  overshoot column still carries the amount.
+- **163: the repo is not `ruff format`-clean**, and mypy runs from
+  `~/.local/bin` rather than the venv, so it needs `--python-executable
+  .venv/bin/python`.
