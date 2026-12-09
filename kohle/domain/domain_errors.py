@@ -1185,6 +1185,7 @@ class NoCapInForce(CapError):
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
 BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | StateError | LotError
+SpendingError = AccountError | JournalError | LotError
 
 
 class OperationError(Exception):

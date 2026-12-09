@@ -4,7 +4,7 @@ Separate from `kohle/infrastructure/value_codec.py`: the codec is lossless
 storage for the trail; this module reads what people type, with messages."""
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -24,6 +24,8 @@ class ParseError(Exception):
 
     def __str__(self) -> str:
         return f"{self.field}: {self.problem}"
+
+DEFAULT_DAYS = 30
 
 
 def parse_decimal(field: str, text: str) -> Result[Decimal, ParseError]:
@@ -72,11 +74,31 @@ class RangeError(Exception):
         return f"{self.field}: {self.problem}"
 
 
+def _refusal(start: date | None, end: date, today: date) -> RangeError | None:
+    if end > today:
+        return RangeError("to", f"{end.isoformat()} is after today")
+    if start is not None and start > end:
+        return RangeError("from", f"{start.isoformat()} is after the last date {end.isoformat()}")
+    return None
+
+
+def _checked[S: date | None](start: S, end: date, today: date) -> Result[tuple[S, date], RangeError]:
+    refusal = _refusal(start, end, today)
+    return Result.ok((start, end)) if refusal is None else Result.err(refusal)
+
+
 def budget_range(start: date | None, end: date | None, today: date) -> Result[tuple[date, date], RangeError]:
     end = end if end is not None else today
-    start = start if start is not None else date(end.year, 1, 1)
-    if end > today:
-        return Result.err(RangeError("to", f"{end.isoformat()} is after today"))
-    if start > end:
-        return Result.err(RangeError("from", f"{start.isoformat()} is after the last date {end.isoformat()}"))
-    return Result.ok((start, end))
+    return _checked(start if start is not None else date(end.year, 1, 1), end, today)
+
+
+def spending_range(start: date | None, end: date | None, today: date) -> Result[tuple[date, date], RangeError]:
+    end = end if end is not None else today
+    return _checked(start if start is not None else end - timedelta(days=DEFAULT_DAYS - 1), end, today)
+
+
+def history_range(
+    start: date | None, end: date | None, today: date
+) -> Result[tuple[date | None, date], RangeError]:
+    """`start` stays `None`: the earliest ledger entry is the use case's to find."""
+    return _checked(start, end if end is not None else today, today)

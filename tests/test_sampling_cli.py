@@ -385,3 +385,23 @@ def test_there_is_no_way_to_remove_an_entry(session_factory) -> None:
     result = _move(CliRunner(), session_factory, "--from", "start", "--delete")
 
     assert result.exit_code == 2
+
+
+def test_a_to_after_today_is_refused_with_its_exact_text(session_factory, monkeypatch) -> None:
+    _pin_today(monkeypatch, date(2026, 11, 20))
+
+    result = _history(CliRunner(), session_factory, "--to", "2026-11-21")
+
+    assert result.exit_code == 2
+    assert result.output.splitlines()[-1] == "Error: Invalid value for --to: 2026-11-21 is after today"
+
+
+def test_a_from_after_the_to_is_refused_with_its_exact_text(session_factory, monkeypatch) -> None:
+    _pin_today(monkeypatch, date(2026, 11, 20))
+
+    result = _history(CliRunner(), session_factory, "--from", "2026-11-10", "--to", "2026-11-09")
+
+    assert result.exit_code == 2
+    assert result.output.splitlines()[-1] == (
+        "Error: Invalid value for --from: 2026-11-10 is after the last date 2026-11-09"
+    )

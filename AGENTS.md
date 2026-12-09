@@ -10,7 +10,9 @@ discovered from the `kohle.plugins` entry-point group, which return typed
 `CashRow` / `SecurityRow` values; rows are deduplicated by their native
 reference, scoped to the cash account. `kohle-cli` is the primary frontend;
 `kohle-tui` is a Textual application over the same use cases: it browses
-accounts, statements, net worth and the budget, imports statements, edits
+accounts, statements, net worth and the budget, charts the budget, spending
+and net worth over time (bars and braille lines, each behind a `v` toggle or
+on its own tab), imports statements, edits
 account names, IBANs and parents and entry descriptions, and undoes and
 redoes. Each user action is one use-case call through `KohleApp.read` or
 `KohleApp.write`, which refuses writes on a reader device. Code both
@@ -42,8 +44,8 @@ entry-point group as the importers, each unit bound to exactly one plugin and
 symbol by `set-price-source`. `balance` and `net-worth` value holdings at the
 latest stored close, marking stale and missing prices, through
 `kohle/use_cases/reporting.py`; that module is separate because a test forbids
-`journal.py` from touching prices, and `prices.py` holds the writers. `budget` reads no prices; it lives in
-`kohle/use_cases/budgeting.py`, which the price guard covers like `journal.py`.
+`journal.py` from touching prices, and `prices.py` holds the writers. `budget` and `spending` read no prices; they live in
+`kohle/use_cases/budgeting.py` and `kohle/use_cases/spending.py`, which the price guard covers like `journal.py`.
 
 Accounts form a tree and everything is an account: bank accounts, virtual
 sub-accounts for earmarked savings, instruments, expense categories, and

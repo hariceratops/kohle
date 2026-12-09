@@ -8,8 +8,9 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
-from kohle.app.parsing import parse_date
+from kohle.app.parsing import DEFAULT_DAYS, parse_date
 from kohle.app.texts import set_description_text
+from kohle.app.tui.ranges import shifted
 from kohle.app.tui.views import View
 from kohle.app.tui.widgets.range_bar import RangeBar
 from kohle.app.tui.widgets.table_editor.column_editor import ColumnEditorBuilder
@@ -31,20 +32,11 @@ from kohle.use_cases.journal import (
 )
 
 NO_ACCOUNT = "Open an account's statement with enter on the Accounts screen."
-DEFAULT_DAYS = 30
 
 
 def default_range(today: date) -> tuple[date, date]:
     # A month-to-date or year-to-date default is empty-length on the 1st.
     return today - timedelta(days=DEFAULT_DAYS - 1), today
-
-
-def shifted(start: date, end: date, forward: bool) -> tuple[date, date]:
-    """The adjacent range of the same inclusive length, never overlapping."""
-    length = end - start
-    if forward:
-        return end + timedelta(days=1), end + timedelta(days=1) + length
-    return start - timedelta(days=1) - length, start - timedelta(days=1)
 
 
 def description_said(row: StatementLine, edited: Edited[str], shown: str) -> str:

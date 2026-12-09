@@ -14,11 +14,14 @@ from tabulate import tabulate
 from kohle.app.importing import import_statement_file
 from kohle.app.parsing import (
     budget_range,
+    history_range,
     parse_decimal,
     parse_effective_from,
+    spending_range,
 )
 from kohle.app.texts import (
     NO_PLUGINS,
+    NO_SPENDING,
     OWN_ACCOUNTS,
     RECEIVABLES,
     budget_note,
@@ -27,10 +30,12 @@ from kohle.app.texts import (
     import_done_text,
     market_status,
     moved_account_text,
+    net_spending_text,
     renamed_account_text,
     reverted_text,
     set_description_text,
     set_iban_text,
+    share_text,
     undo_status,
 )
 from kohle.core.result import Result
@@ -141,6 +146,7 @@ from kohle.use_cases.rules import (
 )
 from kohle.use_cases.sampling import ListSamplingRules, Role, SetSamplingRules
 from kohle.use_cases.settings import ListSettings, SetSettings
+from kohle.use_cases.spending import QuerySpending
 from kohle.use_cases.splitting import (
     AddSplitGroup,
     FindSplitGroupId,
@@ -243,6 +249,12 @@ def _parse_shares(ctx, param, values: tuple[str, ...]) -> list[PersonShare]:
     return [_parse_share(value) for value in values]
 
 
+def _tree_label(name: str, depth: int, has_children: bool) -> str:
+    label = f"{name}/" if has_children else name
+    connector = "|  " * (depth - 1) + "|- " if depth else ""
+    return f"{connector}{label}"
+
+
 def _account_tree_rows(accounts: list, root_name: str | None = None) -> list[dict]:
     """Flatten accounts into tabulate rows shaped like a tree.
 
@@ -265,9 +277,7 @@ def _account_tree_rows(accounts: list, root_name: str | None = None) -> list[dic
 
     def walk(account, depth: int) -> None:
         children = children_by_parent.get(account.id, [])
-        label = f"{account.name}/" if children else account.name
-        connector = "|  " * (depth - 1) + "|- " if depth else ""
-        rows.append({"account": f"{connector}{label}", "type": account.type.name, "iban": account.iban or "-"})
+        rows.append({"account": _tree_label(account.name, depth, bool(children)), "type": account.type.name, "iban": account.iban or "-"})
         for child in children:
             walk(child, depth + 1)
 
@@ -1792,14 +1802,11 @@ def fetch_prices_cmd(make_session):
 def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
     """Show net worth sampled over time."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
-    end_date = end.date() if end is not None else today
-    start_date = start.date() if start is not None else None
-    if end_date > today:
-        raise click.BadParameter(f"{end_date.isoformat()} is after today", param_hint="--to")
-    if start_date is not None and start_date > end_date:
-        raise click.BadParameter(
-            f"{start_date.isoformat()} is after the last date {end_date.isoformat()}", param_hint="--from"
-        )
+    window = history_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
     res = NetWorthHistory(make_session()).execute(
         start_date, end_date, max_age_days, Role(role) if role is not None else None
     )
@@ -1858,6 +1865,40 @@ def budget_cmd(make_session, start, end):
             "spent": spent, "over/under": None, "note": None,
         })
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
+
+
+@cli.command(writes=False)
+@click.option(
+    "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="First day; defaults to 29 days before --to, a range of 30 days",
+)
+@click.option(
+    "--to", "end", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="Last day, not after today; defaults to today",
+)
+@click.pass_obj
+def spending_cmd(make_session, start, end):
+    """Show net spending per expense category, with each category's sub-accounts."""
+    today = date.today()  # noqa: DTZ011 - the user's local date, by design
+    window = spending_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
+    res = QuerySpending(make_session()).execute(start_date, end_date)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    spending = res.unwrap()
+    if not spending:
+        click.echo(NO_SPENDING)
+        return
+    rows = [
+        {"account": _tree_label(r.name, r.depth, r.has_children), "spent": r.spent, "share": share_text(r.share)}
+        for r in spending
+    ]
+    click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
+    total = sum((r.spent for r in spending if r.depth == 0), Decimal(0))
+    click.echo(net_spending_text(total, start_date, end_date))
 
 
 if __name__ == "__main__":

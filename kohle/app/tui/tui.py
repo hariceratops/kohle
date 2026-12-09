@@ -19,6 +19,7 @@ from kohle.app.tui.views.budget import BudgetView
 from kohle.app.tui.views.history import HistoryView
 from kohle.app.tui.views.import_statement import ImportView
 from kohle.app.tui.views.net_worth import NetWorthView
+from kohle.app.tui.views.spending import SpendingView
 from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 from kohle.core.result import Result
@@ -35,6 +36,7 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("budget", "Budget", "4", BudgetView),
     ("import", "Import", "5", ImportView),
     ("history", "History", "6", HistoryView),
+    ("spending", "Spending", "7", SpendingView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo"})
@@ -111,6 +113,10 @@ class Shell(Screen):
     def show_view(self, view_id: str) -> None:
         self._tabs().active = view_id
 
+    def run_view_command(self, view_id: str, action: str) -> None:
+        self.show_view(view_id)
+        getattr(self.query_one(f"#{view_id}", TabPane).query_one(View), f"action_{action}")()
+
     def open_statement(self, account_id: int) -> None:
         self.query_one(StatementView).open(account_id)
         self.show_view("statement")
@@ -167,6 +173,9 @@ class KohleApp(App):
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
         for view_id, title, _, _ in VIEWS:
             yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        for view_id, _, _, view in VIEWS:
+            for title, helptext, action in view.COMMANDS:
+                yield SystemCommand(title, helptext, partial(self.shell.run_view_command, view_id, action))
         yield SystemCommand("Undo", "Undo the newest change still in effect", self.shell.action_undo)
         yield SystemCommand("Redo", "Revert the newest undo", self.shell.action_redo)
         yield SystemCommand("Refresh", "Reload the current screen", self.shell.reload_current)

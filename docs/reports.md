@@ -4,8 +4,9 @@ Balances, net worth, positions and realised gains.
 
 The reports read the ledger and the stored price history, and never write to
 either. They are the commands you run to ask where you stand: `net-worth` for
-the total, `positions` and `realised` for securities, and `net-worth-history`
-for the total at past dates. `balance`, which shows one account, is on
+the total, `positions` and `realised` for securities, `net-worth-history`
+for the total at past dates, and `spending` for what each expense category
+cost over a range. `balance`, which shows one account, is on
 [Recording entries](recording-entries.md). Every column of every report is
 listed in the [command reference](reference.md), so this page shows the output
 and explains what is worth knowing about it.
@@ -647,3 +648,57 @@ start       BW
 
 Holidays come from the pinned `holidays` package, so a deliberate upgrade of it
 can move a date.
+
+## Spending
+
+`spending` shows net spending per expense category over a range, without
+needing a cap. A row's figure is debits minus credits on the account and
+everything under it, so a refund lowers its category, and an account with no
+entry in the range has no row. A category is printed with its sub-accounts
+beneath it, as `list-accounts` prints a tree, and the figure of a category is
+the sum of its sub-accounts. The top level is every expense account that has no
+expense account above it. `Unclassified Expense` is its own top-level row, and
+accounts under `People` are left out.
+
+The `share` column is the row's part of the positive rows at its level, so the
+children of a category add up to 100 % of that category when nothing was
+refunded. A row that nets below zero has no share. The last line is the sum of
+the top-level rows and the range that was used. `--to` defaults to today and may
+not be after it, and `--from` defaults to 29 days before `--to`, which makes a
+range of 30 days. A `--from` after `--to` is refused, and a single day is a
+valid range. Holdings bought in another currency count at the cost of the lots
+they came from, as in `budget`, and no price is read. For a capped account,
+`spending` over one of its periods gives that period's `spent` in
+[`budget`](budgeting.md#the-budget-report).
+
+```console
+$ kohle-cli add-account Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli add-account Food --type expense
+Added account Food (expense) with id 3
+$ kohle-cli add-account Groceries --type expense --parent Food
+Added account Groceries (expense) with id 4
+$ kohle-cli add-account Restaurants --type expense --parent Food
+Added account Restaurants (expense) with id 5
+$ kohle-cli add-account Rent --type expense
+Added account Rent (expense) with id 6
+$ kohle-cli add-account Gifts --type expense
+Added account Gifts (expense) with id 7
+$ kohle-cli record 2026-06-01 "June rent" 600 --from Checking --to Rent
+Recorded 600 EUR: credited Checking, debited Rent
+$ kohle-cli record 2026-06-03 "Weekly shop" 450 --from Checking --to Groceries
+Recorded 450 EUR: credited Checking, debited Groceries
+$ kohle-cli record 2026-06-05 "Dinner" 150 --from Checking --to Restaurants
+Recorded 150 EUR: credited Checking, debited Restaurants
+$ kohle-cli record 2026-06-10 "Returned gift" 10 --from Gifts --to Checking
+Recorded 10 EUR: credited Gifts, debited Checking
+$ kohle-cli spending --from 2026-06-01 --to 2026-06-17
+account           spent  share
+--------------  -------  -------
+Food/            600.00  50.0%
+|- Groceries     450.00  75.0%
+|- Restaurants   150.00  25.0%
+Rent             600.00  50.0%
+Gifts            -10.00  -
+Net spending 1190.00, 2026-06-01 to 2026-06-17
+```

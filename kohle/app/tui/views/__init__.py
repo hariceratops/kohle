@@ -16,6 +16,8 @@ class View(Vertical):
     # The functions declaring this view's tables, for the structural test.
     TABLES: ClassVar[tuple[Callable[..., Any], ...]] = ()
 
+    COMMANDS: ClassVar[tuple[tuple[str, str, str], ...]] = ()
+
     def __init__(self, make_session: Callable[[], Session]) -> None:
         super().__init__()
         self.make_session = make_session

@@ -170,7 +170,8 @@ not be after it, and `--from` defaults to 1 January of `--to`'s year and may not
 be after `--to`. Both are usage errors otherwise. Every period that overlaps the
 range is shown whole, with all its spending, and is not clipped to the range.
 Periods starting after today are not shown. Rows come by account, then period
-start.
+start. To see spending per category without caps, use
+[`spending`](reports.md#spending).
 
 The session below adds spending to the caps above: groceries, a refund, two
 restaurant meals, a gym fee that no cap covers, and the unclassified lines from

@@ -28,9 +28,9 @@ reads the same books.
 - **Budgets that are estimates.** Caps per category and period, compared with
   what was spent, with overshoots shown and never enforced.
 - **A terminal interface.** `kohle-tui` browses accounts, statements, net
-  worth and the budget, imports statements, edits names, IBANs, parents and
-  descriptions, and undoes and redoes, on the same use cases as the command
-  line.
+  worth and the budget, charts the budget, spending and net worth over time,
+  imports statements, edits names, IBANs, parents and descriptions, and undoes
+  and redoes, on the same use cases as the command line.
 - **Plugins for the edges.** Statement importers and price sources are plugins,
   and new ones need no change to the core.
 - **Yours, on your machines.** A single SQLite file, upgraded safely, with
@@ -38,10 +38,15 @@ reads the same books.
 
 ## A taste
 
+![kohle-tui tour](docs/demo/tui.gif)
+
+The terminal interface on a fictional ledger: accounts, net worth over time,
+budget bars and spending by category.
+
 ![kohle taste](docs/demo/taste.gif)
 
-A fictional statement, three rules and a report. The files are in
-[`docs/examples/`](docs/examples/).
+The command line: a fictional statement, three rules and a report. The files
+are in [`docs/examples/`](docs/examples/).
 
 ```console
 $ kohle-cli add-account Checking --type asset
@@ -88,7 +93,6 @@ Planned, in no particular order:
 
 - Consistent, guessable command names, grouped by concept, before more
   commands are added.
-- Charts in the terminal interface.
 - Debts and liabilities such as mortgages and credit cards, with each payment
   split between what is spent and what is repaid.
 - Savings targets per period, and where contributions fell short of them.

@@ -54,6 +54,7 @@ RECORDING_MODULES = (
     "kohle.use_cases.lots",
     "kohle.use_cases.recurrence",
     "kohle.use_cases.sampling",
+    "kohle.use_cases.spending",
 )
 PRICE_ENTRY_POINT_NAMES = {"file", "alphavantage"}
 
@@ -89,6 +90,7 @@ def _guarded_sources() -> dict[str, str]:
             "kohle/use_cases/transfers.py",
             "kohle/use_cases/remittances.py",
             "kohle/use_cases/budgeting.py",
+            "kohle/use_cases/spending.py",
             "kohle/use_cases/classification.py",
             "kohle/use_cases/splitting.py",
             "kohle/use_cases/lots.py",
