@@ -29,9 +29,13 @@ class RangeBar(Horizontal):
     class Cancelled(Message):
         pass
 
+    def __init__(self, start_placeholder: str = "YYYY-MM-DD") -> None:
+        super().__init__()
+        self.start_placeholder = start_placeholder
+
     def compose(self) -> ComposeResult:
         yield Label("from")
-        yield Input(id="range-from", placeholder="YYYY-MM-DD")
+        yield Input(id="range-from", placeholder=self.start_placeholder)
         yield Label("to")
         yield Input(id="range-to", placeholder="YYYY-MM-DD")
 
@@ -43,8 +47,8 @@ class RangeBar(Horizontal):
     def end_input(self) -> Input:
         return self.query_one("#range-to", Input)
 
-    def show(self, start: date, end: date) -> None:
-        self.start_input.value = start.isoformat()
+    def show(self, start: date | None, end: date) -> None:
+        self.start_input.value = "" if start is None else start.isoformat()
         self.end_input.value = end.isoformat()
 
     def focus_start(self) -> None:

@@ -50,7 +50,8 @@ ledger file, so a change made elsewhere shows after the next refresh.
 | Key | Does |
 |---|---|
 | `1`, `2`, `3`, `4`, `5`, `6`, `7` | Show Accounts, Statement, Net worth, Budget, Import, History, Spending |
-| `v` | On Budget: switch between the table and the bars |
+| `v` | On Net worth and Budget: switch between the table and the chart |
+| `s` | On the Net worth chart: cycle the sample dates |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
 | `r` | Refresh the current screen |
 | `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
@@ -210,6 +211,58 @@ same figures as `kohle-cli net-worth`. There is no period control.
 
 The screen reloads when shown and on `r`, so run `kohle-cli fetch-prices` and
 press `r` to see new closes.
+
+### Net worth over time
+
+`v` replaces the snapshot with net worth over time, the rows `kohle-cli
+net-worth-history` prints for the same range. `v` brings the snapshot back
+unchanged. The view you left on is the one you find when you return, until you
+quit. The palette has `Net worth chart` and `Net worth table` for the same
+switch, and `Net worth sample dates` for `s`.
+
+```text
+ from [earliest  ] to [2026-12-08]
+ all samples · first 12000.00 (2024-01-31) · last 15234.10 (2026-12-08) · change +3234.10 · min 11800.00 (2024-03-15) · max 15400.00 (2026-11-30)
+ 15400.00 ┤                                   ⢀⡠⠔⠒⠉⠉⠒⠢
+          │                       ⢀⣀⠤⠔⠒⠊⠉
+ 13600.00 ┤            ⣀⡠⠤⠒⠊⠉⠁
+          │   ⢀⣀⠤⠔⠒⠉
+ 11800.00 ┤⠔⠊⠁
+          └──────────────────────────────────────────────
+           2024-01-31                           2026-12-08
+```
+
+- There are two lines drawn in braille: net worth at market, and at cost,
+  dimmed. The horizontal axis is time, so uneven gaps between samples show as
+  they are. The vertical axis labels the highest, middle and lowest values.
+- A sample where any holding is estimated is amber on the market line, one
+  cell per sample. Nothing else is coloured.
+- The chart has its own range, as two typed dates. It starts as the earliest
+  ledger entry through today, as the CLI does. An emptied `from` means the
+  earliest entry and shows `earliest`; an emptied `to` is today. There is no
+  stepping. The range stays as you applied it until you change it.
+- `s` cycles the sample dates through all, `mid-month` and `salary`, starting
+  at all, as `--role` does. The sample dated `to` is always shown. The line
+  above the chart starts with the selection, then gives the first and last
+  value at market with their dates, the change, and the minimum and maximum.
+  A figure from an estimated sample is amber.
+- With one sample the chart shows that sample, in the middle. When the read
+  fails the status line shows the error and the chart is emptied.
+- Below the minimum size the chart shows a message that points back to `v`
+  (see [Narrow terminals](#narrow-terminals)).
+
+| Key | Does |
+|---|---|
+| `v` | Switch between the snapshot and the chart; the footer shows `Chart` or `Table`, whichever `v` leads to |
+| `s` | Cycle the sample dates: all, `mid-month`, `salary` |
+| `f` | Edit the range: focus the `from` field |
+| `tab`, `shift+tab` | Move between `from`, `to` and the chart |
+| `enter` in a field | Apply the typed range |
+| `escape` in a field | Put back the applied range and return to the chart |
+
+The range refusals are Budget's, with the field named: `to: 2027-01-01 is
+after today`, and `from: 2026-12-10 is after the last date 2026-12-06`. The
+chart keeps the last applied range.
 
 ## Budget
 

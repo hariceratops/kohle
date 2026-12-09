@@ -1614,3 +1614,24 @@ Discoveries made while building go here, slice by slice, as in TW §13.
   palette test now lists `Spending` after `History`.
 - **165: `docs/tui.md`** also moved `1`-`6` to `1`-`7` in the key table and the
   two input-focus sentences.
+
+### 166
+
+- **166: the pinning tests live in `tests/test_sampling_cli.py`**, beside the
+  other `net-worth-history` CLI tests, and passed unchanged before and after
+  `history_range` replaced the inline checks.
+- **166: `_checked` is generic in the start** (`S: date | None`), so
+  `history_range` keeps an open `from` while `budget_range` and
+  `spending_range` still return `tuple[date, date]`.
+- **166: `v` and `s` read.** Switching panes reloads (the snapshot may be stale
+  after an undo made in chart mode), and `s` pressed from the snapshot, which
+  only the palette can do, shows the chart and then advances the role in one
+  read.
+- **166: the palette order** follows `VIEWS`, so the Net worth commands come
+  before Budget's; `tests/test_tui_shell.py` lists them.
+- **166: the test ledger** has one price (2026-02-14) so the history has a fresh
+  sample, stale ones and ones with no price: amber and plain market points both
+  occur. `tests/test_tui_net_worth_chart.py` pins today to 2026-04-10.
+- **166: `tests/test_line_chart.py`'s never-garbled property** takes about 5 s
+  per shape at every size 0-120 by 0-40; `_row` builds runs rather than a span
+  per cell to keep it there.

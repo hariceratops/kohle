@@ -127,7 +127,10 @@ def _referenced_use_cases() -> set[str]:
 
 
 def test_write_use_cases_are_exactly_the_covered_set() -> None:
-    read = {"ListAccount", "ListOperations", "QueryAccountStatement", "QueryBudget", "QuerySpending", "ValuedNetWorth"}
+    read = {
+        "ListAccount", "ListOperations", "NetWorthHistory", "QueryAccountStatement", "QueryBudget", "QuerySpending",
+        "ValuedNetWorth",
+    }
     write = _referenced_use_cases() - read
 
     assert write == set(WRITE_DRIVERS)

@@ -74,15 +74,15 @@ class RangeError(Exception):
         return f"{self.field}: {self.problem}"
 
 
-def _refusal(start: date, end: date, today: date) -> RangeError | None:
+def _refusal(start: date | None, end: date, today: date) -> RangeError | None:
     if end > today:
         return RangeError("to", f"{end.isoformat()} is after today")
-    if start > end:
+    if start is not None and start > end:
         return RangeError("from", f"{start.isoformat()} is after the last date {end.isoformat()}")
     return None
 
 
-def _checked(start: date, end: date, today: date) -> Result[tuple[date, date], RangeError]:
+def _checked[S: date | None](start: S, end: date, today: date) -> Result[tuple[S, date], RangeError]:
     refusal = _refusal(start, end, today)
     return Result.ok((start, end)) if refusal is None else Result.err(refusal)
 
@@ -95,3 +95,10 @@ def budget_range(start: date | None, end: date | None, today: date) -> Result[tu
 def spending_range(start: date | None, end: date | None, today: date) -> Result[tuple[date, date], RangeError]:
     end = end if end is not None else today
     return _checked(start if start is not None else end - timedelta(days=DEFAULT_DAYS - 1), end, today)
+
+
+def history_range(
+    start: date | None, end: date | None, today: date
+) -> Result[tuple[date | None, date], RangeError]:
+    """`start` stays `None`: the earliest ledger entry is the use case's to find."""
+    return _checked(start, end if end is not None else today, today)

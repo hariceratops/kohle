@@ -14,6 +14,7 @@ from tabulate import tabulate
 from kohle.app.importing import import_statement_file
 from kohle.app.parsing import (
     budget_range,
+    history_range,
     parse_decimal,
     parse_effective_from,
     spending_range,
@@ -1801,14 +1802,11 @@ def fetch_prices_cmd(make_session):
 def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
     """Show net worth sampled over time."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
-    end_date = end.date() if end is not None else today
-    start_date = start.date() if start is not None else None
-    if end_date > today:
-        raise click.BadParameter(f"{end_date.isoformat()} is after today", param_hint="--to")
-    if start_date is not None and start_date > end_date:
-        raise click.BadParameter(
-            f"{start_date.isoformat()} is after the last date {end_date.isoformat()}", param_hint="--from"
-        )
+    window = history_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
     res = NetWorthHistory(make_session()).execute(
         start_date, end_date, max_age_days, Role(role) if role is not None else None
     )
