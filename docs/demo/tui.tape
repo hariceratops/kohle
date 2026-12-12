@@ -10,7 +10,7 @@ Set FontSize 15
 Set Width 1500
 Set Height 800
 Set WaitPattern /\$$/
-Set WaitTimeout 120s
+Set WaitTimeout 300s
 Set TypingSpeed 60ms
 
 Hide
@@ -24,7 +24,7 @@ Show
 
 Type "kohle-tui" Enter
 Sleep 2s
-Type "jj" Sleep 2s
+Type "jjjj" Sleep 2s
 Type ">>" Sleep 2s
 Type "l" Sleep 1s
 Type "h" Sleep 1s
