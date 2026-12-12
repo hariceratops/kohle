@@ -12,6 +12,8 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from kohle.app.tui.views import View
+from kohle.app.tui.widgets.date_picker import CalendarPopup
+from kohle.app.tui.widgets.range_bar import RangeBar
 
 Section = tuple[str, list[tuple[str, str]]]
 
@@ -35,6 +37,20 @@ def keymap(
         if lines:
             sections.append((heading, [(" ".join(keys), what) for keys, what in lines.values()]))
     return sections
+
+
+def calendar_keys(display: Callable[[Binding], str]) -> Section:
+    """What opens the calendar and what it answers to. Static: the help cannot
+    be opened from inside the calendar, and listing it is how the keys are learnt."""
+    rows: list[tuple[str, str]] = []
+    opening = [b for b in Binding.make_bindings(RangeBar.BINDINGS) if b.action == "calendar"]
+    for bindings in (opening, Binding.make_bindings(CalendarPopup.BINDINGS)):
+        by_action: dict[str, tuple[list[str], str]] = {}
+        for binding in bindings:
+            keys, _ = by_action.setdefault(binding.action, ([], binding.description))
+            keys.append(display(binding))
+        rows += [(" ".join(keys), what) for keys, what in by_action.values()]
+    return "Calendar", rows
 
 
 class _Scroll(VerticalScroll, can_focus=False):

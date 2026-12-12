@@ -1696,6 +1696,12 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 172
 
+- **`month_lines` uses `monthdayscalendar`, not `monthdatescalendar`**: the latter builds dates of the adjacent months and raises `ValueError` when the cursor is in December 9999 (the spec's end-of-time case), so the grid is built from day numbers and blanks.
+- **`CalendarPopup` keeps its field in `under`**, not `anchor`: `Screen.anchor` is a Textual method.
+- **`RangeBar`'s `down` binding reads `Open the calendar`** (`show=False`); the help's Calendar section groups `RangeBar` and `CalendarPopup` bindings by action, as `keymap` does, and `Shell.action_help` appends it after `keymap`.
+- **`RangeBar` takes `check_range` first**; the four views pass `self.check_range`, so Spending, Budget and Net worth open the calendar already (tests and docs in 173).
+- **Tests**: `tests/test_date_picker.py` (pure), `tests/test_tui_calendar.py` (Accounts). The structural key-in-guide test needed `{`, `}`, `t` and `down` documented, which the new docs section does.
+
 ### 173
 
 ### 174

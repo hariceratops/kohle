@@ -75,7 +75,9 @@ def test_the_help_lists_the_range_field_keys_when_opened_from_the_palette(sessio
         commands["Keys"].callback()
         await pilot.pause()
         popup = _open(app)
-        assert _listed([line for _, rows in popup.sections for line in rows]) == expected
+        own = [line for heading, rows in popup.sections if heading != "Calendar" for line in rows]
+        assert _listed(own) == expected
+        assert popup.sections[-1][0] == "Calendar"
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is app.shell

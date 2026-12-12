@@ -13,7 +13,7 @@ from textual.widgets import ContentSwitcher, Static
 
 from kohle.app.texts import reverted_text
 from kohle.app.tui.colours import ERROR
-from kohle.app.tui.help import HelpPopup, keymap
+from kohle.app.tui.help import HelpPopup, calendar_keys, keymap
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
@@ -156,8 +156,9 @@ class Shell(Screen):
         self._show(self._back.pop())
 
     def action_help(self) -> None:
-        sections = keymap(self.active_bindings, self.current_view(), self._title(), self.kohle.get_key_display)
-        self.app.push_screen(HelpPopup(sections))
+        display = self.kohle.get_key_display
+        sections = keymap(self.active_bindings, self.current_view(), self._title(), display)
+        self.app.push_screen(HelpPopup([*sections, calendar_keys(display)]))
 
 
 class KohleApp(App):

@@ -67,7 +67,7 @@ class SpendingView(View):
 
     def compose(self) -> ComposeResult:
         self.strip = Static("", id="strip")
-        self.bar = RangeBar()
+        self.bar = RangeBar(self.check_range)
         self.chart = BarChart(hint="", plain_when_small=True)
         self.below = Static("", id="below-zero")
         yield self.strip

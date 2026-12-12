@@ -105,7 +105,7 @@ class StatementPane(Vertical):
 
     def compose(self) -> ComposeResult:
         self.heading = Static(NO_ACCOUNT, id="heading")
-        self.bar = RangeBar()
+        self.bar = RangeBar(self.check_range)
         self.table = TableEditor(statement_table(self.make_session))
         yield self.heading
         yield self.bar

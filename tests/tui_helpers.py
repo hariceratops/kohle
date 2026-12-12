@@ -53,12 +53,13 @@ async def until(pilot: Pilot, done: Callable[[], bool], timeout: float = 5.0) ->
 
 
 async def help_lines(pilot: Pilot) -> list[tuple[str, str]]:
-    """The keys and descriptions the help popup lists, opened with `?` and closed again."""
+    """The keys and descriptions the help popup lists for the shell and the view,
+    opened with `?` and closed again. The static Calendar section is left out."""
     await pilot.press("question_mark")
     await pilot.pause()
     popup = pilot.app.screen
     assert isinstance(popup, HelpPopup)
-    lines = [line for _, rows in popup.sections for line in rows]
+    lines = [line for heading, rows in popup.sections if heading != "Calendar" for line in rows]
     await pilot.press("escape")
     await pilot.pause()
     return lines

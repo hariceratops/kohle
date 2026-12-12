@@ -160,7 +160,7 @@ class BudgetView(View):
 
     def compose(self) -> ComposeResult:
         self.strip = Static("", id="strip")
-        self.bar = RangeBar()
+        self.bar = RangeBar(self.check_range)
         self.table = TableEditor(budget_table(self.make_session))
         self.table.id = "budget-table"
         self.chart = BarChart(hint="v shows the table.")

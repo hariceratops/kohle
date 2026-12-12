@@ -175,6 +175,7 @@ payday periods.
 | `tab`, `shift+tab` | Move between the tree, `from`, `to` and the lines |
 | `enter` in a field | Apply the typed range |
 | `escape` in a field | Put back the applied range and return to the lines |
+| `down` in a field | Open the calendar under the field (see [Dates and the calendar](#dates-and-the-calendar)) |
 | `[` | Shift the range back by its own length |
 | `]` | Shift the range forward by its own length |
 
@@ -191,6 +192,51 @@ field whose text is not a date, else the field you pressed `enter` in. The red
 clears when a range applies, when you press `escape` in a field (which puts
 back the applied range), or on `r`. The same holds for the Spending, Budget
 and Net worth ranges.
+
+### Dates and the calendar
+
+`down` in a date field opens a month calendar under it, Monday first, with the
+month and year above the days. It opens on the date in the field, else on the
+range's applied date, else on today. Focusing a field opens nothing, so `tab`
+still walks the fields. It is described here on the Accounts range; the same
+field opens it on the other range views.
+
+```text
+ from [2026-03-01] to [2026-03-30]
+                              ╭ to ──────────────────╮
+                              │    March 2026        │
+                              │ Mo Tu We Th Fr Sa Su │
+                              │                    1 │
+                              │  2  3  4  5  6  7  8 │
+                              │ ...                  │
+                              ╰──────────────────────╯
+```
+
+| Key | Does |
+|---|---|
+| `h` / `left`, `l` / `right` | Move a day back and forward |
+| `k` / `up`, `j` / `down` | Move a week back and forward |
+| `[`, `]` | Move a month back and forward; a day past the month's end becomes its last day, so `2026-01-31` and `]` give `2026-02-28` |
+| `{`, `}` | Move a year back and forward, the same way |
+| `t` | Go to today |
+| `enter` | Choose the day under the cursor |
+| `escape` | Close the calendar and leave the field as it was |
+
+`enter` on a day puts it in the field as `YYYY-MM-DD`, closes the calendar,
+returns focus to the field and applies the range at once, exactly as if you
+had typed the date and pressed `enter`: the lines are those `kohle-cli
+entries-in-period` prints for it.
+
+Days the view would refuse are dim. On the Accounts `to` calendar that is the
+`from` day and earlier; on the `from` calendar it is the `to` day and later.
+The cursor moves over dim days like any other, but `enter` on one does
+nothing but show, in the status line, the message applying it would show.
+A field that holds text that is not a date bounds nothing. Typing a date and
+pressing `enter` still works as before.
+
+While the calendar is open the view's keys, the shell's keys and the command
+palette do not act. It writes nothing, so it works on a reader device, and it
+fits an 80 by 24 terminal. `?` lists its keys under Calendar.
 
 ### Editing a description
 

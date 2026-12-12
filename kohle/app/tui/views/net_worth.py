@@ -232,7 +232,7 @@ class NetWorthView(View):
         self.subtotals = TableEditor(subtotals_table(self.make_session))
         self.holdings.id = "holdings"
         self.subtotals.id = "subtotals"
-        self.bar = RangeBar(start_placeholder="earliest")
+        self.bar = RangeBar(self.check_range, start_placeholder="earliest")
         self.summary = Static("", id="history-summary")
         self.chart = LineChart(hint="v shows the table.")
         with ContentSwitcher(initial="history" if self.charted else "snapshot"):
