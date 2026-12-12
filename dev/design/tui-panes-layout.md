@@ -1646,6 +1646,24 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 169
 
+- **`AccountsView.tree` is `accounts`.** `DOMNode.tree` is a read-only property
+  (the DOM debug tree), so the design's `self.tree` does not type-check or
+  assign. The `TableEditor` is `self.accounts` (still `id="accounts-tree"`);
+  `self.pane` is as designed.
+- **The collapse action is `toggle_collapse`, not `toggle`.** `DOMNode` already
+  defines `action_toggle(attribute_name)`, so an `action_toggle()` fails mypy's
+  override check. Binding `enter` -> `toggle_collapse`; `_MOVES` names it.
+- **The cursor CSS selectors beat `DataTable`'s** with no change: a test reads
+  `get_component_rich_style("datatable--cursor")` on both grids (reverse only
+  when focused, reverse and dim when blurred).
+- **Tests that move the tree and then arm a reader-refusal guard** (`_goto` in
+  `tests/test_tui_edits.py`) now call `_stop_follow()` and `follow_cursor()`
+  at the end, so a 0.15 s follow timer cannot fire a `QueryAccountStatement`
+  after the guard is armed.
+- `StatementPane` keeps today's `Applied` handler (strict parse, query) and its
+  emptying of the table on a refused range, until 171.
+- No change to `AGENTS.md`: slice 168 already dropped "on its own tab".
+
 ### 170
 
 ### 171

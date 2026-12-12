@@ -36,8 +36,7 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 - The shell shows one view at a time, full screen. There is no tab bar and no
   footer. Choose a view from the command palette (`:` or `ctrl+p`, which
   matches fuzzily, so `networth` offers `Net worth`) or with `1` to `5`.
-  The statement is not in the palette: it opens with `enter` on an account,
-  and importing opens a dialog with `i`.
+  Importing opens a dialog with `i`.
 - The header shows `kohle`, the name of the view you are on in bold, the
   ledger path, and a `READER` badge on a device whose `ledger.mode` is
   `reader`.
@@ -74,26 +73,44 @@ In every table:
 | `j` / `down`, `k` / `up` | Move down and up |
 | `gg` / `home`, `G` / `end` | Jump to the first and last row |
 | `/` | Filter the rows by what they show, ignoring case; `enter` keeps the filter and `escape` clears it |
-| `e` | Edit the cell under the cursor (on the statement, the line's description), where the table has an editable column; `w` / `b` move to the next and previous column first |
+| `e` | Edit the cell under the cursor (in the right pane of Accounts, the line's description), where the table has an editable column; `w` / `b` move to the next and previous column first |
 
 While the filter is open, every key types into it, and the keys above stay off
 until it closes.
 
 ## Accounts
 
-The accounts tree shows each account with its type, IBAN and parent, children
-indented under their parent. `-` means the account has no IBAN, or no parent.
+Accounts has two panes. The left pane is the accounts tree, each account with
+its type, IBAN and parent, children indented under their parent. `-` means the
+account has no IBAN, or no parent. The right pane shows the lines posted to the
+account the cursor is on, and follows the cursor: move down the tree and the
+right pane shows the next account. It reads once the cursor has rested for a
+moment, so a quick run of `j` presses reads once, and always ends on the
+highlighted account.
+
+Accounts opens with the left pane focused.
 
 | Key | Does |
 |---|---|
-| `h` / `left` | Collapse the account, or move to its parent |
-| `l` / `right` | Expand the account |
-| `w` / `b` | Move to the next and previous column |
-| `enter` | Open the account's statement |
-| `e` | Edit the cell: account, IBAN or parent (the type cannot be edited) |
+| `h` / `left` | Focus the left pane (the tree) |
+| `l` / `right` | Focus the right pane (the lines) |
+| `w` / `b` | In the tree, move to the next and previous column |
+| `enter` | In the tree, collapse or expand an account that has children; on an account with none it does nothing |
+| `e` | Edit the cell: account, IBAN or parent in the tree (the type cannot be edited), the description on a line |
+| `f`, `[`, `]` | The range keys, from either pane (see below) |
+
+Both panes keep a cursor. The focused pane's cursor is in reverse video and
+the other pane's is reverse and dim, so you can see which account the right
+pane is showing while you are in it. `escape` in either pane goes back to the
+previous view, not to the other pane; `h` returns to the tree. While an input,
+the filter or a picker is open, `h` and `l` type into it and do not change
+pane.
 
 Collapsed accounts and the cursor position stay as they are across a refresh.
-An active filter keeps the parents of the accounts it matches.
+An active filter keeps the parents of the accounts it matches. With no account
+highlighted, for an empty ledger or a filter that matches nothing, the right
+pane says `No account is highlighted` and its table is empty. A parent account
+shows its name and an empty table, because only leaf accounts carry lines.
 
 ### Editing an account
 
@@ -125,20 +142,20 @@ and says `nothing changed`. Undo it afterwards like any other change: renaming
 On a reader device `e` is refused with the reader message before an input
 opens.
 
-## Statement
+### The right pane
 
-The statement lists the lines posted to one account over a date range, one row
-per line: the entry's date and description, and its quantity and unit. The
-quantity is signed by what the line does to the account's balance: `+` raises
-it and `-` lowers it, so a deposit into an asset or expense account is `+` and
-a payment out is `-`, and on a liability or income account a credit is `+`.
-There is no running balance. It lists the same lines as `kohle-cli
-entries-in-period` for the same account and range, which shows the debit or
-credit (`dr`, `cr`) instead of a sign, and quantities are shown in full instead
-of rounded to cents.
+The right pane lists the lines posted to the highlighted account over a date
+range, one row per line: the entry's date and description, and its quantity
+and unit. The quantity is signed by what the line does to the account's
+balance: `+` raises it and `-` lowers it, so a deposit into an asset or expense
+account is `+` and a payment out is `-`, and on a liability or income account
+a credit is `+`. There is no running balance. It lists the same lines as
+`kohle-cli entries-in-period` for the same account and range, which shows the
+debit or credit (`dr`, `cr`) instead of a sign, and quantities are shown in
+full instead of rounded to cents.
 
 ```text
- Statement: Checking
+ Checking
  from [2026-03-01] to [2026-03-30]
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ date         description              quantity    unit                   │
@@ -147,19 +164,17 @@ of rounded to cents.
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Press `enter` on an account in Accounts to open its statement; `escape`
-returns to Accounts.
-
 The range is two typed dates, `YYYY-MM-DD`. It starts as the 30 days ending
-today and stays as you left it when you open another account. It does not
-snap to budget or payday periods.
+today and stays as you left it when the cursor moves to another account, on
+`r`, and when you leave Accounts and come back. It does not snap to budget or
+payday periods.
 
 | Key | Does |
 |---|---|
 | `f` | Edit the range: focus the `from` field |
-| `tab`, `shift+tab` | Move between `from`, `to` and the table |
+| `tab`, `shift+tab` | Move between the tree, `from`, `to` and the lines |
 | `enter` in a field | Apply the typed range |
-| `escape` in a field | Put back the applied range and return to the table |
+| `escape` in a field | Put back the applied range and return to the lines |
 | `[` | Shift the range back by its own length |
 | `]` | Shift the range forward by its own length |
 
@@ -490,7 +505,7 @@ range`, and `escape` still goes up. Categories below zero are not selectable;
 
 ### Ranges and messages
 
-`[` and `]` step as on the statement. Spending refuses a `to` after today, as
+`[` and `]` step as in the Accounts right pane. Spending refuses a `to` after today, as
 the CLI does, so `]` from a range that ends today shows `to: 2026-07-30 is
 after today` and keeps the range. A date that is not a date shows `from:
 '2026-13-01' is not a date YYYY-MM-DD`, and a `from` after the `to` is
@@ -513,7 +528,7 @@ up.
 
 On a device with `ledger.mode = "reader"` the ledger is opened read-only and
 the header shows a `READER` badge. Browsing works as everywhere else: every
-screen, refresh, the statement range, filters and the History list.
+screen, refresh, the Accounts range, filters and the History list.
 
 Every action that would write is refused with the message `kohle-cli` prints,
 shown in the status line before anything runs, so no plugin is called and
@@ -522,15 +537,16 @@ nothing is written:
 - importing a statement, with the dialog's `Import` button or `enter` in `file`;
 - `u` and `ctrl+r` anywhere, `u` on History, and Undo and Redo in the command
   palette;
-- `e` on an account's name, IBAN or parent, and on a statement line's
-  description. The refusal comes before an input opens, so you are not invited
+- `e` on an account's name, IBAN or parent, and on a line's description in
+  the Accounts right pane. The refusal comes before an input opens, so you are not invited
   to type an edit that cannot be saved.
 
 ## Errors
 
 A failed read shows its message in the status line and empties the screen it
 was loading, rather than leaving old rows that look current. The terminal
-interface keeps running; `r` tries again.
+interface keeps running; `r` tries again. In Accounts a failed read of the
+right pane empties only that pane, and the tree keeps its rows.
 
 ## Narrow terminals
 

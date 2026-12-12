@@ -227,17 +227,15 @@ def test_collapse_and_expand_the_tree(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("h")
+        await pilot.press("enter")
         assert _names(app) == ["Assets", "Groceries"]
         assert table_rows(app, "accounts")[0][0] == "▸ Assets"
-        await pilot.press("l")
+        await pilot.press("enter")
         assert _names(app) == ["Assets", "Checking", "Savings", "Groceries"]
-        await pilot.press("left")
-        await pilot.press("right")
+        await pilot.press("j", "enter")
         assert len(table_rows(app, "accounts")) == 4
-        await pilot.press("j", "h")
-        grid = table(app, "accounts").grid
-        assert grid.cursor_row == 0  # a leaf's h goes to its parent
+        assert app.shell._current == "accounts"
+        assert table(app, "accounts").grid.cursor_row == 1
 
     drive(app, scenario)
 
@@ -246,7 +244,7 @@ def test_collapsed_state_and_cursor_survive_a_reload(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("h", "j")
+        await pilot.press("enter", "j")
         AddAccount(session_factory()).execute("Rent", AccountType.expense).unwrap()
         await pilot.press("r")
         assert _names(app) == ["Assets", "Groceries", "Rent"]

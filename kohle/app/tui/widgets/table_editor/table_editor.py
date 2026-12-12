@@ -114,7 +114,7 @@ class TableEditorStateMachine(StateMachine):
 
 class _Grid(DataTable, inherit_bindings=False):
     """The cell grid with none of `DataTable`'s own keys: `TableEditor` owns
-    every table key, so `left` and `right` reach the shell on a flat table."""
+    every table key, so `h`, `l`, `left` and `right` reach the view."""
 
     BINDINGS: ClassVar[list[BindingType]] = []
 
@@ -142,6 +142,8 @@ class TableEditor[R: "DataclassInstance"](Container):
     TableEditor > _Grid { height: 1fr; }
     TableEditor > #filter { height: 1; border: none; padding: 0; display: none; }
     TableEditor > #build-error { height: auto; }
+    TableEditor > _Grid > .datatable--cursor { background: transparent; color: $foreground; text-style: reverse dim; }
+    TableEditor > _Grid:focus > .datatable--cursor { background: transparent; color: $foreground; text-style: reverse; }
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -150,8 +152,6 @@ class TableEditor[R: "DataclassInstance"](Container):
         Binding("g", "pending_top", "Top", show=False, key_display="gg"),
         Binding("home", "cursor_top", "Top", show=False),
         Binding("G,end", "cursor_bottom", "Bottom", show=False),
-        Binding("h,left", "collapse", "Collapse", show=False),
-        Binding("l,right", "expand", "Expand", show=False),
         Binding("w", "column_next", "Next column", show=False),
         Binding("b", "column_previous", "Previous column", show=False),
         Binding("e", "edit", "Edit"),
@@ -161,16 +161,23 @@ class TableEditor[R: "DataclassInstance"](Container):
         # the open editor's column is clearable.
         Binding("ctrl+x", "clear_cell", "Clear", priority=True),
         Binding("slash", "filter", "Filter"),
-        Binding("enter", "choose", "Choose", show=False),
+        Binding("enter", "toggle_collapse", "Collapse or expand", show=False),
         Binding("escape", "cancel", "Cancel", show=False),
     ]
 
-    _MOVES = frozenset({"cursor_down", "cursor_up", "pending_top", "cursor_top", "cursor_bottom", "filter", "choose"})
+    _MOVES = frozenset({"cursor_down", "cursor_up", "pending_top", "cursor_top", "cursor_bottom", "filter", "toggle_collapse"})
 
-    class RowChosen(Message):
-        def __init__(self, row: Any) -> None:
+    class Highlighted(Message):
+        """The row under the cursor changed, including to no row."""
+
+        def __init__(self, editor: TableEditor[Any], key: str | None) -> None:
             super().__init__()
-            self.row = row
+            self.editor = editor
+            self.key = key
+
+        @property
+        def control(self) -> TableEditor[Any]:
+            return self.editor
 
     def __init__(self, built: Result[TableController[R], TableEditorBuildFailed]) -> None:
         super().__init__()
@@ -185,6 +192,7 @@ class TableEditor[R: "DataclassInstance"](Container):
         self.collapsed: set[str] = set()
         self.filter_text = ""
         self._pending_top = False
+        self._highlighted: str | None = None
         self.grid = _Grid(cursor_type=self._cursor_type())
         self.filter_input = Input(placeholder="filter", id="filter")
         self.cell_editor = TableCellEditor()
@@ -229,7 +237,7 @@ class TableEditor[R: "DataclassInstance"](Container):
             return self.machine.editing.is_active and self.cell_editor.clearable and self.cell_editor.display
         if action == "edit":
             return bool(self.controller.editable_columns)
-        if action in ("collapse", "expand"):
+        if action == "toggle_collapse":
             return navigating and self.controller.is_tree
         if action in ("column_next", "column_previous"):
             return navigating and self.grid.cursor_type == "cell"
@@ -312,6 +320,21 @@ class TableEditor[R: "DataclassInstance"](Container):
             keys = [line.key for line in lines]
             target = keys.index(previous_key) if previous_key in keys else min(previous_row, len(keys) - 1)
             self.grid.move_cursor(row=target, column=previous_column)
+        self._note_cursor()
+
+    def _note_cursor(self) -> None:
+        # Compared by row key: the grid posts nothing when the coordinate is
+        # unchanged but another row sits there, or when no row is left.
+        key = self._cursor_key()
+        if key != self._highlighted:
+            self._highlighted = key
+            self.post_message(self.Highlighted(self, key))
+
+    def on_data_table_cell_highlighted(self) -> None:
+        self._note_cursor()
+
+    def on_data_table_row_highlighted(self) -> None:
+        self._note_cursor()
 
     def chosen_row(self) -> R | None:
         key = self._cursor_key()
@@ -348,33 +371,13 @@ class TableEditor[R: "DataclassInstance"](Container):
     def action_column_previous(self) -> None:
         self.grid.move_cursor(column=max(self.grid.cursor_column - 1, 0))
 
-    def action_collapse(self) -> None:
+    def action_toggle_collapse(self) -> None:
         key = self._cursor_key()
-        if key is None:
+        line = next((ln for ln in self._lines() if ln.key == key), None)
+        if line is None or not line.has_children:
             return
-        lines = self._lines()
-        line = next(ln for ln in lines if ln.key == key)
-        if line.has_children and not line.collapsed:
-            self.collapsed.add(key)
-            self._refresh()
-            return
-        assert self.controller is not None
-        row = self.chosen_row()
-        parent = None if row is None else self.controller.parent_of(row)
-        keys = [ln.key for ln in lines]
-        if parent is not None and parent in keys:
-            self.grid.move_cursor(row=keys.index(parent))
-
-    def action_expand(self) -> None:
-        key = self._cursor_key()
-        if key is not None and key in self.collapsed:
-            self.collapsed.discard(key)
-            self._refresh()
-
-    def action_choose(self) -> None:
-        row = self.chosen_row()
-        if row is not None:
-            self.post_message(self.RowChosen(row))
+        self.collapsed.symmetric_difference_update({line.key})
+        self._refresh()
 
     def action_edit(self) -> None:
         controller = self.controller

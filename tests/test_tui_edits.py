@@ -12,6 +12,7 @@ from sqlalchemy import select
 from textual.pilot import Pilot
 
 from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.widgets.table_editor.fuzzy_picker import FuzzyPicker
 from kohle.domain.domain_errors import (
     DeviceIsReader,
@@ -27,7 +28,7 @@ from kohle.use_cases.accounts import (
     MoveAccount,
 )
 from kohle.use_cases.operations import ListOperations
-from tests.tui_helpers import cli, drive, status, table, table_rows
+from tests.tui_helpers import cli, drive, status, table, table_rows, until
 
 IBAN = "DE89370400440532013000"
 
@@ -68,6 +69,10 @@ async def _goto(pilot: Pilot, app: KohleApp, name: str, column: int = 0) -> None
     assert _names(app)[grid.cursor_row] == name
     while grid.cursor_column != column:
         await pilot.press("w" if grid.cursor_column < column else "b")
+    # Load the right pane now, so no follow timer fires a read later in the test.
+    view = app.shell.query_one(AccountsView)
+    view._stop_follow()
+    view.follow_cursor()
 
 
 async def _edit(pilot: Pilot, app: KohleApp, name: str, column: int, text: str | None = None) -> None:
@@ -374,14 +379,13 @@ def statement(ledger):
 
 
 def _descriptions(app: KohleApp) -> list[str]:
-    return [row[1] for row in table_rows(app, "statement")]
+    return [row[1] for row in table_rows(app, "accounts", 1)]
 
 
-async def _open_statement(pilot: Pilot, app: KohleApp) -> None:
+async def _show_lines(pilot: Pilot, app: KohleApp) -> None:
     await _goto(pilot, app, "Checking")
-    await pilot.press("enter")
-    await pilot.pause()
-    assert _descriptions(app) == ["market", "bakery"]
+    await until(pilot, lambda: _descriptions(app) == ["market", "bakery"])
+    await pilot.press("l")
 
 
 async def _edit_description(pilot: Pilot, app: KohleApp, row: int, text: str) -> None:
@@ -397,11 +401,11 @@ def test_description_edit_is_one_undoable_group(statement) -> None:
     before = _groups(statement)
 
     async def scenario(pilot: Pilot) -> None:
-        await _open_statement(pilot, app)
+        await _show_lines(pilot, app)
         await _edit_description(pilot, app, 0, "supermarket")
         assert _descriptions(app) == ["supermarket", "bakery"]
         assert re.fullmatch(r"Set the description of entry \d+", status(app))
-        assert not table(app, "statement").busy
+        assert not table(app, "accounts", 1).busy
         assert _groups(statement) == before + 1
         await pilot.press("u")
         await pilot.pause()
@@ -417,14 +421,14 @@ def test_description_edit_of_an_imported_entry_is_refused(statement) -> None:
     before = _groups(statement)
 
     async def scenario(pilot: Pilot) -> None:
-        await _open_statement(pilot, app)
+        await _show_lines(pilot, app)
         await _edit_description(pilot, app, 1, "bread")
         assert status(app).endswith("was imported: its description is the bank's and cannot be changed")
-        assert table(app, "statement").busy
+        assert table(app, "accounts", 1).busy
         assert _descriptions(app) == ["market", "bakery"]
         await pilot.press("escape")
         await pilot.pause()
-        assert not table(app, "statement").busy
+        assert not table(app, "accounts", 1).busy
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -436,13 +440,13 @@ def test_description_noop_says_nothing_changed(statement) -> None:
     before = _groups(statement)
 
     async def scenario(pilot: Pilot) -> None:
-        await _open_statement(pilot, app)
+        await _show_lines(pilot, app)
         await _edit_description(pilot, app, 0, "market")
         assert re.fullmatch(r"Entry \d+ already has that description; nothing changed", status(app))
-        assert not table(app, "statement").busy
+        assert not table(app, "accounts", 1).busy
         await _edit_description(pilot, app, 1, "bakery")
         assert re.fullmatch(r"Entry \d+ already has that description; nothing changed", status(app))
-        assert not table(app, "statement").busy
+        assert not table(app, "accounts", 1).busy
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -455,11 +459,11 @@ def test_description_edit_refused_on_a_reader_device(statement) -> None:
     before = _groups(statement)
 
     async def scenario(pilot: Pilot) -> None:
-        await _open_statement(pilot, app)
+        await _show_lines(pilot, app)
         await pilot.press("e")
         await pilot.pause()
         assert status(app) == str(reader)
-        assert not table(app, "statement").busy
+        assert not table(app, "accounts", 1).busy
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

@@ -21,7 +21,6 @@ from kohle.app.tui.views.history import HistoryView
 from kohle.app.tui.views.import_statement import ImportDialog
 from kohle.app.tui.views.net_worth import NetWorthView
 from kohle.app.tui.views.spending import SpendingView
-from kohle.app.tui.views.statement import StatementView
 from kohle.app.tui.widgets.table_editor.table_editor import TableEditor
 from kohle.core.result import Result
 from kohle.db.connection import ledger_mode, ledger_path
@@ -30,15 +29,12 @@ from kohle.domain.domain_errors import DeviceIsReader
 from kohle.infrastructure.device_config import load_device_config
 from kohle.use_cases.operations import Redo, Undo
 
-# A view with no key is reached from another: the statement opens on `enter`
-# in Accounts, so the palette and the digits do not offer it.
-VIEWS: tuple[tuple[str, str, str | None, type[View]], ...] = (
+VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
     ("net-worth", "Net worth", "2", NetWorthView),
     ("spending", "Spending", "3", SpendingView),
     ("budget", "Budget", "4", BudgetView),
     ("history", "History", "5", HistoryView),
-    ("statement", "Statement", None, StatementView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "refresh", "back", "undo", "redo", "import", "help"})
@@ -58,7 +54,7 @@ class StatusBar(Static):
 
 class Shell(Screen):
     BINDINGS: ClassVar[list[BindingType]] = [
-        *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS if key),
+        *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS),
         Binding("i", "import", "Import"),
         Binding("r", "refresh", "Refresh"),
         Binding("escape", "back", "Back", show=False),
@@ -135,10 +131,6 @@ class Shell(Screen):
         self.show_view(view_id)
         getattr(self.current_view(), f"action_{action}")()
 
-    def open_statement(self, account_id: int) -> None:
-        self.query_one(StatementView).open(account_id)
-        self.show_view("statement")
-
     def on_mount(self) -> None:
         self._show(self._current)
 
@@ -184,9 +176,8 @@ class KohleApp(App):
         return not (action == "command_palette" and (self.shell.busy or self.screen is not self.shell))
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
-        for view_id, title, key, _ in VIEWS:
-            if key:
-                yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        for view_id, title, _, _ in VIEWS:
+            yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
         yield SystemCommand("Import statement", "Import a statement file through an importer plugin", self.shell.open_import)
         for view_id, _, _, view in VIEWS:
             for title, helptext, action in view.COMMANDS:

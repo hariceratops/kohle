@@ -24,7 +24,7 @@ from kohle.use_cases.accounts import PEOPLE_ROOT
 from tests.oracle_blocks import without_list_operations
 from tests.test_tui_edits import _goto
 from tests.test_tui_import import _cash, _FakePlugin, _import, _plugins, _submit
-from tests.tui_helpers import cli, drive, status, table, table_rows
+from tests.tui_helpers import cli, drive, status, table, table_rows, until
 from tests.tui_wiring_baseline import BASELINE, run_script
 
 TODAY = date(2026, 3, 30)
@@ -128,8 +128,8 @@ async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], co
 
 async def _edit_description(pilot: Pilot, app: KohleApp, arm: Callable[[], None]) -> None:
     await _goto(pilot, app, "Checking")
-    await pilot.press("enter")
-    await pilot.pause()
+    await until(pilot, lambda: bool(table_rows(app, "accounts", 1)))
+    await pilot.press("l")
     arm()
     await pilot.press("e")
     await pilot.pause()
@@ -238,7 +238,7 @@ def test_browsing_every_screen_writes_no_group(ledger, monkeypatch: pytest.Monke
         await pilot.pause()
         await pilot.press("1")
         await _goto(pilot, app, "Checking")
-        await pilot.press("enter")
+        await pilot.press("l", "h", *"jjjj")
         await pilot.pause()
         await pilot.press("right_square_bracket", "left_square_bracket", "slash", *"mar", "enter", "escape")
         await pilot.pause()

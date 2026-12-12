@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 class View(Vertical):
     """One screen of the shell. `reload` is what the shell calls when the view
     is shown, on refresh and after a write; it loads only through
-    `KohleApp.read`, once per call."""
+    `KohleApp.read`, once per pane per call."""
 
     # The functions declaring this view's tables, for the structural test.
     TABLES: ClassVar[tuple[Callable[..., Any], ...]] = ()

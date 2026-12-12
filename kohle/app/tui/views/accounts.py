@@ -1,10 +1,15 @@
 from collections.abc import Callable, Sequence
+from typing import ClassVar
 
 from sqlalchemy.orm import Session
 from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal
+from textual.timer import Timer
 
 from kohle.app.texts import moved_account_text, renamed_account_text, set_iban_text
 from kohle.app.tui.views import View
+from kohle.app.tui.views.statement import StatementPane, statement_table
 from kohle.app.tui.widgets.table_editor.column_editor import ColumnEditorBuilder
 from kohle.app.tui.widgets.table_editor.table_controller import (
     TableController,
@@ -26,6 +31,9 @@ from kohle.use_cases.accounts import (
 from kohle.use_cases.edits import Edited
 
 TOP_LEVEL = "(top level)"
+
+# Seconds after the last cursor move before the right pane reads.
+FOLLOW_DELAY = 0.15
 
 
 def renamed_said(row: AccountRow, edited: Edited[str], shown: str) -> str:
@@ -76,19 +84,65 @@ def accounts_table(
 
 
 class AccountsView(View):
-    TABLES = (accounts_table,)
+    TABLES = (accounts_table, statement_table)
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("h,left", "pane('left')", "Accounts pane"),
+        Binding("l,right", "pane('right')", "Lines pane"),
+        Binding("f", "edit_range", "Range"),
+        Binding("left_square_bracket", "shift(False)", "Earlier"),
+        Binding("right_square_bracket", "shift(True)", "Later"),
+    ]
+
+    DEFAULT_CSS = """
+    AccountsView > Horizontal { height: 1fr; }
+    AccountsView #accounts-tree { width: 40%; }
+    """
+
+    def __init__(self, make_session: Callable[[], Session]) -> None:
+        super().__init__(make_session)
+        self._follow: Timer | None = None
 
     def compose(self) -> ComposeResult:
-        self.table = TableEditor(accounts_table(self.make_session))
-        yield self.table
-
-    def on_table_editor_row_chosen(self, event: TableEditor.RowChosen) -> None:
-        event.stop()
-        self.kohle.shell.open_statement(event.row.id)
+        self.accounts = TableEditor(accounts_table(self.make_session))
+        self.accounts.id = "accounts-tree"
+        self.pane = StatementPane(self.make_session)
+        with Horizontal():
+            yield self.accounts
+            yield self.pane
 
     def reload(self) -> None:
         rows = self.kohle.read(lambda: ListAccount(self.make_session()).execute())
-        self.table.show(rows or [])
+        self.accounts.show(rows or [])
+        self._stop_follow()
+        self.pane.reload(self.accounts.chosen_row())
 
     def focus_table(self) -> None:
-        self.table.focus_table()
+        self.accounts.focus_table()
+
+    def action_pane(self, side: str) -> None:
+        (self.accounts if side == "left" else self.pane).focus_table()
+
+    def action_edit_range(self) -> None:
+        self.pane.edit_range()
+
+    def action_shift(self, forward: bool) -> None:
+        self.pane.shift(forward)
+
+    def _stop_follow(self) -> None:
+        if self._follow is not None:
+            self._follow.stop()
+            self._follow = None
+
+    def on_table_editor_highlighted(self, event: TableEditor.Highlighted) -> None:
+        if event.control is not self.accounts:
+            return
+        self._stop_follow()
+        shown = None if self.pane.account is None else str(self.pane.account.id)
+        if event.key != shown:
+            self._follow = self.set_timer(FOLLOW_DELAY, self.follow_cursor)
+
+    def follow_cursor(self) -> None:
+        self._follow = None
+        if self.display:
+            self.pane.show_account(self.accounts.chosen_row())
