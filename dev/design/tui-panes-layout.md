@@ -1710,6 +1710,12 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 174
 
+- **`tests/test_tui_panes_guarantees.py`** adds: browsing writes no group on a writer and on a reader (digits, palette, `?`, tree moves, `l`/`h`/`enter`, filter, the calendar opened, moved, chosen, refused and closed on all four headers, `[`/`]`) with `_snapshot`, `list-operations` and the group count unchanged; the 80x24 pilot (both panes, status bar on screen before and after `u`, calendar inside the screen, each view shows); and resizing through 140x40, 80x24, 60x20, 40x12 and back. It reuses the `ledger` fixture and helpers of `test_tui_guarantees.py`. The `m` reader refusal and the structural guards were already in place.
+- **The calendar moves back (`h`, `k`) before choosing**, since on Net worth with `from` emptied the cursor starts on today and a later day is refused.
+- **The tape uses `[` in the Spending calendar, not `]`**: the `from` is 2026-11-13 and the `to` 2026-12-12, so `]` lands after the `to`, is refused, and the modal stays open for the rest of the tour (the first recording stalled there).
+- **`docs/tui.md`**: sections reordered to the view order (Accounts, Net worth, Spending, Budget, History, Import); the shell bullet no longer names tabs or a footer; "Narrow terminals" gains the 80 by 24 paragraph. README caption names the panes, help and calendar.
+- **`docs/demo/tui.gif`** regenerated with `uv run vhs docs/demo/tui.tape` (about 1.5 MB, 1500x800, 29 s); frames show the panes, header, help, command palette, Net worth chart, the calendar and Budget.
+
 ## Gaps accepted
 
 G1 to G27 are accepted as recommended (user, 2026-12-12). G7 moves `enter`

@@ -24,14 +24,23 @@ Show
 
 Type "kohle-tui" Enter
 Sleep 2s
-Type "jjj" Sleep 1s
-Type "1" Sleep 1s
-Type "2" Sleep 2s
+Type "jjj" Sleep 2s
+Type "l" Sleep 1s
+Type "h" Sleep 1s
+Type "?" Sleep 2s
+Escape Sleep 1s
+Type ":" Sleep 1s
+Type "networth" Sleep 1s
+Enter Sleep 2s
 Type "v" Sleep 3s
 Type "v" Sleep 1s
 Type "3" Sleep 3s
 Enter Sleep 2s
 Escape Sleep 2s
+Type "f" Sleep 1s
+Down Sleep 2s
+Type "[" Sleep 2s
+Enter Sleep 3s
 Type "4" Sleep 2s
 Type "v" Sleep 3s
 Type "v" Sleep 1s

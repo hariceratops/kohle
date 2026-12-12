@@ -40,8 +40,9 @@ reads the same books.
 
 ![kohle-tui tour](docs/demo/tui.gif)
 
-The terminal interface on a fictional ledger: accounts, net worth over time,
-budget bars and spending by category.
+The terminal interface on a fictional ledger: accounts beside their lines, the
+keys help, net worth over time, a calendar on the range, budget bars and
+spending by category.
 
 ![kohle taste](docs/demo/taste.gif)
 

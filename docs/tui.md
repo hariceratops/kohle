@@ -33,10 +33,9 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
  Last message or error
 ```
 
-- The shell shows one view at a time, full screen. There is no tab bar and no
-  footer. Choose a view from the command palette (`:` or `ctrl+p`, which
-  matches fuzzily, so `networth` offers `Net worth`) or with `1` to `5`.
-  Importing opens a dialog with `i`.
+- The shell shows one view at a time, full screen. Choose a view from the
+  command palette (`:` or `ctrl+p`, which matches fuzzily, so `networth` offers
+  `Net worth`) or with `1` to `5`. Importing opens a dialog with `i`.
 - The header shows `kohle`, the name of the view you are on in bold, the
   ledger path, and a `READER` badge on a device whose `ledger.mode` is
   `reader`.
@@ -351,6 +350,86 @@ The range refusals are Budget's, with the field named: `to: 2027-01-01 is
 after today`, and `from: 2026-12-10 is after the last date 2026-12-06`. The
 chart keeps the last applied range.
 
+## Spending
+
+Net spending per expense category over a date range, as bars, with the same
+rows and amounts as `kohle-cli spending` for the same range. Press `3` to open
+it.
+
+```text
+ Net spending 1214.56, 2026-06-01 to 2026-06-30 · all categories
+ from [2026-06-01] to [2026-06-30]
+                      0                                        600.00
+ Food/                ████████████████████████████████████████ 600.00  49.0%
+ Rent                 ████████████████████████████████████████ 600.00  49.0%
+ Unclassified Expense █▌                                        24.56   2.0%
+ Below zero: Gifts -10.00
+```
+
+- One bar per category, largest first, labelled with its amount and its share
+  of the categories above zero. All bars share one money scale, so their
+  lengths compare. A name ending in `/` has sub-accounts.
+- The range is two typed dates, `YYYY-MM-DD`, and starts as the 30 days ending
+  today, as `kohle-cli spending` does. An emptied field means its default: an
+  empty `to` is today, an empty `from` is 29 days before the `to`. The range
+  stays as you applied it until you change it.
+- `down` in either field opens the calendar (see [Dates and the
+  calendar](#dates-and-the-calendar)). The `from` calendar dims the days after
+  the `to`; the `to` calendar dims the days before the `from` and after today.
+  With `from` emptied, the `to` calendar dims only the days after today. A
+  chosen day applies the range at once, so the bars are those `kohle-cli
+  spending` prints for it.
+- Categories that net below zero, because refunds outweigh spending, are not
+  bars. They are listed as text under the chart: `Below zero: Gifts -10.00`.
+- The strip on top shows the net spending of the level you are looking at,
+  the range, and where you are: `all categories`, or a path such as `Food ›
+  Groceries`.
+- Colour is not used: the bars and labels are plain.
+
+| Key | Does |
+|---|---|
+| `j` / `down`, `k` / `up` | Move the selected category; `gg` / `home` and `G` / `end` jump to the first and last. The rows scroll when there are more than fit |
+| `enter` | Show the selected category's sub-accounts over the same range |
+| `escape` | Go up one level; at the top level, go back to the previous view |
+| `f` | Edit the range: focus the `from` field |
+| `tab`, `shift+tab` | Move between `from`, `to` and the bars |
+| `enter` in a field | Apply the typed range |
+| `escape` in a field | Put back the applied range and return to the bars |
+| `[` | Shift the range back by its own length |
+| `]` | Shift the range forward by its own length |
+
+### Drilling down
+
+`enter` on a category with sub-accounts shows them, with their own amounts and
+shares of that category, over the same range, and the strip names the path.
+`enter` on a category with none says `Groceries has no sub-accounts` in the
+status line. `escape` goes up one level, back to the category you came from.
+Changing the range keeps the level you are on. When the category has no
+spending in the new range the screen says `No spending under Food in this
+range`, and `escape` still goes up. Categories below zero are not selectable;
+`kohle-cli spending` lists their sub-accounts as well.
+
+### Ranges and messages
+
+`[` and `]` step as in the Accounts right pane. Spending refuses a `to` after today, as
+the CLI does, so `]` from a range that ends today shows `to: 2026-07-30 is
+after today` and keeps the range. A date that is not a date shows `from:
+'2026-13-01' is not a date YYYY-MM-DD`, and a `from` after the `to` is
+refused with the CLI's text; in each case nothing is queried and the bars
+stay as they were.
+
+With no spending in the range the screen says `No spending in this range`.
+When only refunds remain it says `No spending above zero in this range` and
+lists them below.
+
+### Small terminals
+
+Below the chart minimum (40 columns by 10 rows of the chart's own space, see
+[Narrow terminals](#narrow-terminals)) Spending does not show a message. It
+lists the rows as plain text, name and amount and share, without bars or axis.
+The keys still work: you can move, press `enter` to drill and `escape` to go
+up.
+
 ## Budget
 
 Spending against caps over a date range, with the same rows as
@@ -441,6 +520,36 @@ has `Budget chart` and `Budget table` for the same switch.
 - Use `j` / `down`, `k` / `up`, `gg` / `home` and `G` / `end` to move the
   selected row when there are more rows than fit.
 
+## History
+
+Every operation group in the ledger, newest first, as `kohle-cli
+list-operations` lists them (one row per group, without the changes).
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│ group  time              label                              undo         │
+│ 3      2026-03-12 09:41  add-account Savings                -            │
+│ 2      2026-03-12 09:40  rename-account Checking → Current  undone by 4  │
+│ 1      2026-03-12 09:40  add-account Checking               not undoable │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- `time` is local time, and `undo` reads `not undoable`, `undone by N` or `-`,
+  as in the CLI. Groups that are not undoable or are already undone are dimmed.
+  Whether a later group blocks an undo is known only by trying it.
+
+| Key | Does |
+|---|---|
+| `u` | Undo the selected group |
+| `ctrl+r` | Redo the newest undo |
+
+Anywhere in kohle, `u` undoes the newest write still in effect and `ctrl+r`
+redoes the newest undo, as `kohle-cli undo` and `kohle-cli redo` do, with no
+confirmation. The status line says `Undid group 5: <label>` or `Redid group 5:
+<label>`, and the current screen reloads. An undo or redo that cannot be done
+shows the message `kohle-cli` prints, naming the groups in the way, and writes
+nothing. Both keys are off while a filter is open.
+
 ## Import
 
 Imports a statement file through an installed importer plugin, as
@@ -487,116 +596,6 @@ through the entries. These are the messages `kohle-cli
 import-statement` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to close.
 
-## History
-
-Every operation group in the ledger, newest first, as `kohle-cli
-list-operations` lists them (one row per group, without the changes).
-
-```text
-┌──────────────────────────────────────────────────────────────────────────┐
-│ group  time              label                              undo         │
-│ 3      2026-03-12 09:41  add-account Savings                -            │
-│ 2      2026-03-12 09:40  rename-account Checking → Current  undone by 4  │
-│ 1      2026-03-12 09:40  add-account Checking               not undoable │
-└──────────────────────────────────────────────────────────────────────────┘
-```
-
-- `time` is local time, and `undo` reads `not undoable`, `undone by N` or `-`,
-  as in the CLI. Groups that are not undoable or are already undone are dimmed.
-  Whether a later group blocks an undo is known only by trying it.
-
-| Key | Does |
-|---|---|
-| `u` | Undo the selected group |
-| `ctrl+r` | Redo the newest undo |
-
-Anywhere in kohle, `u` undoes the newest write still in effect and `ctrl+r`
-redoes the newest undo, as `kohle-cli undo` and `kohle-cli redo` do, with no
-confirmation. The status line says `Undid group 5: <label>` or `Redid group 5:
-<label>`, and the current screen reloads. An undo or redo that cannot be done
-shows the message `kohle-cli` prints, naming the groups in the way, and writes
-nothing. Both keys are off while a filter is open.
-
-## Spending
-
-Net spending per expense category over a date range, as bars, with the same
-rows and amounts as `kohle-cli spending` for the same range. Press `3` to open
-it.
-
-```text
- Net spending 1214.56, 2026-06-01 to 2026-06-30 · all categories
- from [2026-06-01] to [2026-06-30]
-                      0                                        600.00
- Food/                ████████████████████████████████████████ 600.00  49.0%
- Rent                 ████████████████████████████████████████ 600.00  49.0%
- Unclassified Expense █▌                                        24.56   2.0%
- Below zero: Gifts -10.00
-```
-
-- One bar per category, largest first, labelled with its amount and its share
-  of the categories above zero. All bars share one money scale, so their
-  lengths compare. A name ending in `/` has sub-accounts.
-- The range is two typed dates, `YYYY-MM-DD`, and starts as the 30 days ending
-  today, as `kohle-cli spending` does. An emptied field means its default: an
-  empty `to` is today, an empty `from` is 29 days before the `to`. The range
-  stays as you applied it until you change it.
-- `down` in either field opens the calendar (see [Dates and the
-  calendar](#dates-and-the-calendar)). The `from` calendar dims the days after
-  the `to`; the `to` calendar dims the days before the `from` and after today.
-  With `from` emptied, the `to` calendar dims only the days after today. A
-  chosen day applies the range at once, so the bars are those `kohle-cli
-  spending` prints for it.
-- Categories that net below zero, because refunds outweigh spending, are not
-  bars. They are listed as text under the chart: `Below zero: Gifts -10.00`.
-- The strip on top shows the net spending of the level you are looking at,
-  the range, and where you are: `all categories`, or a path such as `Food ›
-  Groceries`.
-- Colour is not used: the bars and labels are plain.
-
-| Key | Does |
-|---|---|
-| `j` / `down`, `k` / `up` | Move the selected category; `gg` / `home` and `G` / `end` jump to the first and last. The rows scroll when there are more than fit |
-| `enter` | Show the selected category's sub-accounts over the same range |
-| `escape` | Go up one level; at the top level, go back to the previous view |
-| `f` | Edit the range: focus the `from` field |
-| `tab`, `shift+tab` | Move between `from`, `to` and the bars |
-| `enter` in a field | Apply the typed range |
-| `escape` in a field | Put back the applied range and return to the bars |
-| `[` | Shift the range back by its own length |
-| `]` | Shift the range forward by its own length |
-
-### Drilling down
-
-`enter` on a category with sub-accounts shows them, with their own amounts and
-shares of that category, over the same range, and the strip names the path.
-`enter` on a category with none says `Groceries has no sub-accounts` in the
-status line. `escape` goes up one level, back to the category you came from.
-Changing the range keeps the level you are on. When the category has no
-spending in the new range the screen says `No spending under Food in this
-range`, and `escape` still goes up. Categories below zero are not selectable;
-`kohle-cli spending` lists their sub-accounts as well.
-
-### Ranges and messages
-
-`[` and `]` step as in the Accounts right pane. Spending refuses a `to` after today, as
-the CLI does, so `]` from a range that ends today shows `to: 2026-07-30 is
-after today` and keeps the range. A date that is not a date shows `from:
-'2026-13-01' is not a date YYYY-MM-DD`, and a `from` after the `to` is
-refused with the CLI's text; in each case nothing is queried and the bars
-stay as they were.
-
-With no spending in the range the screen says `No spending in this range`.
-When only refunds remain it says `No spending above zero in this range` and
-lists them below.
-
-### Small terminals
-
-Below the chart minimum (40 columns by 10 rows of the chart's own space, see
-[Narrow terminals](#narrow-terminals)) Spending does not show a message. It
-lists the rows as plain text, name and amount and share, without bars or axis.
-The keys still work: you can move, press `enter` to drill and `escape` to go
-up.
-
 ## Reader devices
 
 On a device with `ledger.mode = "reader"` the ledger is opened read-only and
@@ -622,6 +621,12 @@ interface keeps running; `r` tries again. In Accounts a failed read of the
 right pane empties only that pane, and the tree keeps its rows.
 
 ## Narrow terminals
+
+kohle is built to work in an 80 by 24 terminal. There Accounts shows both
+panes, the header stays on the top row and the status line on the bottom row,
+including after an undo. The calendar and the help popup fit inside the
+screen, and the help scrolls with `j` and `k`. Resizing, even to a terminal
+smaller than that, never stops kohle.
 
 A chart needs a region of at least 40 columns by 10 rows, the space the chart
 itself gets, which is smaller than the terminal. Below that it shows a message
