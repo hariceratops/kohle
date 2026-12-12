@@ -224,21 +224,9 @@ def _line(is_debit: bool) -> StatementLine:
     return StatementLine(1, 1, date(2026, 3, 5), "x", None, is_debit, Decimal(5), "EUR", Decimal(5), None)
 
 
-@pytest.mark.parametrize(
-    ("account_type", "is_debit", "sign"),
-    [
-        (AccountType.asset, True, 1),
-        (AccountType.asset, False, -1),
-        (AccountType.expense, True, 1),
-        (AccountType.expense, False, -1),
-        (AccountType.liability, False, 1),
-        (AccountType.liability, True, -1),
-        (AccountType.income, False, 1),
-        (AccountType.income, True, -1),
-    ],
-)
-def test_a_line_is_signed_by_what_it_does_to_the_balance(account_type, is_debit, sign) -> None:
-    assert signed(_line(is_debit), account_type).quantity == 5 * sign
+@pytest.mark.parametrize(("is_debit", "sign"), [(True, 1), (False, -1)])
+def test_a_debit_is_positive_and_a_credit_negative_whatever_the_account(is_debit, sign) -> None:
+    assert signed(_line(is_debit)).quantity == 5 * sign
 
 
 def test_the_classify_prefixes_are_dropped_from_display_only(session_factory) -> None:

@@ -646,7 +646,6 @@ class StatementLine:
 @dataclass(frozen=True, slots=True)
 class Statement:
     account: str
-    account_type: AccountType
     lines: list[StatementLine]
 
 
@@ -733,7 +732,7 @@ class QueryAccountStatement(UnitOfWork[Statement, QueryAccountStatementError]):
             if lines_res.is_err:
                 return Result.err(lines_res.unwrap_err())
             account = account_res.unwrap()
-            return Result.ok(Statement(account.name, account.type, lines_res.unwrap()))
+            return Result.ok(Statement(account.name, lines_res.unwrap()))
 
         return self._run(use_case)
 

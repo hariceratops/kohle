@@ -44,11 +44,11 @@ def test_a_parent_is_the_sum_of_its_subtree(session_factory) -> None:
     assert _pair(session_factory, ids, "Assets") == _pair(session_factory, ids, "Checking")
 
 
-def test_the_others_count_credits_as_positive(session_factory) -> None:
+def test_credits_are_negative_on_every_type(session_factory) -> None:
     ids = _ledger(session_factory)
 
-    assert _pair(session_factory, ids, "Loan") == (Decimal(0), Decimal(50))
-    assert _pair(session_factory, ids, "Salary") == (Decimal(1000), Decimal(1000))
+    assert _pair(session_factory, ids, "Loan") == (Decimal(0), Decimal(-50))
+    assert _pair(session_factory, ids, "Salary") == (Decimal(-1000), Decimal(-1000))
 
 
 def test_an_expense_shows_the_same_pair(session_factory) -> None:

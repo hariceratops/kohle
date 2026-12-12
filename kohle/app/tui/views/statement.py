@@ -25,7 +25,6 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
 )
 from kohle.core.result import Result
 from kohle.domain.domain_errors import EndDatePrecedesStartDateError
-from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AccountRow
 from kohle.use_cases.edits import Edited
 from kohle.use_cases.journal import (
@@ -44,13 +43,10 @@ NO_ACCOUNT = "No account is highlighted"
 
 CORRECTION_PREFIXES = ("Classify: ", "Reclassify: ")
 
-# A debit raises an asset or expense account and lowers the others.
-_DEBIT_RAISES = frozenset({AccountType.asset, AccountType.expense})
-
-
-def signed(line: StatementLine, account_type: AccountType) -> StatementLine:
-    raises = line.is_debit == (account_type in _DEBIT_RAISES)
-    return line if raises else replace(line, quantity=-line.quantity)
+def signed(line: StatementLine) -> StatementLine:
+    """A debit is positive and a credit negative on every account, as in
+    `kohle-cli balance`, so the TUI and the CLI never disagree on a sign."""
+    return line if line.is_debit else replace(line, quantity=-line.quantity)
 
 
 def _as_refusal(err: ParseError | EndDatePrecedesStartDateError) -> ParseError | EndDatePrecedesStartDateError:
@@ -170,7 +166,7 @@ class StatementPane(Vertical):
         statement, balances = loaded
         self.heading.update(Text(statement.account))
         self._show_balances(balances)
-        self.table.show([signed(line, statement.account_type) for line in statement.lines])
+        self.table.show([signed(line) for line in statement.lines])
         return True
 
     def reload(self, account: AccountRow | None) -> None:

@@ -102,10 +102,11 @@ The right pane shows the account's balance in euros at both ends of the range:
 `Opening` at the top right is the balance the day before the range starts and
 `Closing` at the bottom right the balance on its last day. Holdings are valued
 as `kohle-cli balance` values them (a security with no price falls back to its
-cost), a parent adds up its subtree, and the sign follows the lines: a debit
-raises an asset or expense and lowers the others. An expense account shows the
-same pair. For an account held only in euros, the opening balance plus the
-lines is the closing balance.
+cost), and a parent adds up its subtree. Signs are those of `kohle-cli
+balance`: debits are positive and credits negative on every account, so an
+asset you hold is positive and an income or liability account usually shows a
+negative balance. An expense account shows the same pair. For an account held
+only in euros, the opening balance plus the lines is the closing balance.
 
 Accounts opens with the left pane focused. The tree takes 30% of the width and
 the lines the rest; `<` and `>` change the split, and kohle keeps it while it
@@ -168,10 +169,10 @@ opens.
 
 The right pane lists the lines posted to the highlighted account over a date
 range, one row per line: the entry's date and description, and its quantity
-and unit. The quantity is signed by what the line does to the account's
-balance: `+` raises it and `-` lowers it, so a deposit into an asset or expense
-account is `+` and a payment out is `-`, and on a liability or income account
-a credit is `+`. There is no running balance. It lists the same lines as
+and unit. The quantity is `+` for a debit and `-` for a credit, on every
+account, which is the sign `kohle-cli balance` gives its net quantity: money
+into your checking account is `+`, money out is `-`, and the salary account
+shows its credits as `-`. There is no running balance. It lists the same lines as
 `kohle-cli entries-in-period` for the same account and range, which shows the
 debit or credit (`dr`, `cr`) instead of a sign, and quantities are shown in
 full instead of rounded to cents.

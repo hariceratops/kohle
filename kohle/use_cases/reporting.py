@@ -16,11 +16,10 @@ from kohle.domain.domain_errors import (
     PriceError,
     ValuationError,
 )
-from kohle.domain.models import AccountType, UnitKind
+from kohle.domain.models import UnitKind
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
 from kohle.services.account_services import (
-    account_by_id_service,
     descendant_account_ids_service,
     get_account_by_name_service,
 )
@@ -368,17 +367,14 @@ class RangeBalances:
 
 class QueryRangeBalances(UnitOfWork[RangeBalances, ValuationError]):
     """An account subtree valued in the base currency the day before a range
-    starts and on its last day, signed like the statement lines: a debit
-    raises an asset or expense and lowers the others, so the opening plus the
-    signed lines of an euro-only account is the closing."""
+    starts and on its last day, signed as `balance` and the statement lines
+    are: debits positive, so the opening plus the signed lines of an
+    euro-only account is the closing."""
 
     def execute(
         self, account_id: int, start: date, end: date, max_age_days: int = DEFAULT_MAX_AGE_DAYS
     ) -> Result[RangeBalances, ValuationError]:
         def use_case(ctx: DbTransactionContext) -> Result[RangeBalances, ValuationError]:
-            account_res = account_by_id_service(ctx, account_id)
-            if account_res.is_err:
-                return Result.err(account_res.unwrap_err())
             ids_res = descendant_account_ids_service(ctx, account_id)
             if ids_res.is_err:
                 return Result.err(ids_res.unwrap_err())
@@ -392,13 +388,12 @@ class QueryRangeBalances(UnitOfWork[RangeBalances, ValuationError]):
 
             eve = start - timedelta(days=1) if start > date.min else start
             days = [eve, end]
-            sign = 1 if account_res.unwrap().type in (AccountType.asset, AccountType.expense) else -1
             totals: list[Decimal] = []
             for day, balances in zip(days, aggregate_by_unit_through(lines, days, costs_res.unwrap()), strict=True):
                 valued_res = value_balances(ctx, balances, day, max_age_days)
                 if valued_res.is_err:
                     return Result.err(valued_res.unwrap_err())
-                totals.append(sign * at_market(valued_res.unwrap()))
+                totals.append(at_market(valued_res.unwrap()))
             return Result.ok(RangeBalances(*totals))
 
         return self._run(use_case)
