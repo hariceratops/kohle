@@ -40,6 +40,8 @@ if TYPE_CHECKING:
 
 NO_ACCOUNT = "No account is highlighted"
 
+CORRECTION_PREFIXES = ("Classify: ", "Reclassify: ")
+
 # A debit raises an asset or expense account and lowers the others.
 _DEBIT_RAISES = frozenset({AccountType.asset, AccountType.expense})
 
@@ -51,6 +53,15 @@ def signed(line: StatementLine, account_type: AccountType) -> StatementLine:
 
 def _as_refusal(err: ParseError | EndDatePrecedesStartDateError) -> ParseError | EndDatePrecedesStartDateError:
     return err
+
+
+def _without_prefix(description: str) -> str:
+    # Classifying posts a correcting entry titled "Classify: <original>"; on
+    # the account it lands in, the prefix is noise. Stored text is unchanged.
+    for prefix in CORRECTION_PREFIXES:
+        if description.startswith(prefix):
+            return description.removeprefix(prefix)
+    return description
 
 
 def default_range(today: date) -> tuple[date, date]:
@@ -73,6 +84,7 @@ def statement_table(
             .visible(columns)
             .headers({"entry_date": "date"})
             .render("quantity", lambda row: f"{row.quantity.normalize():+f}")
+            .render("description", lambda row: _without_prefix(row.description))
             .readonly([c for c in columns if c != "description"])
             .build()
         )

@@ -239,3 +239,20 @@ def _line(is_debit: bool) -> StatementLine:
 )
 def test_a_line_is_signed_by_what_it_does_to_the_balance(account_type, is_debit, sign) -> None:
     assert signed(_line(is_debit), account_type).quantity == 5 * sign
+
+
+def test_the_classify_prefixes_are_dropped_from_display_only(session_factory) -> None:
+    app = _seed(session_factory)
+    for day, description in (("2026-03-11", "Classify: rewe"), ("2026-03-12", "Reclassify: aldi")):
+        result = cli(["record", day, description, "3", "--from", "Checking", "--to", "Groceries"], session_factory)
+        assert result.exit_code == 0, result.output
+
+    async def scenario(pilot) -> None:
+        await pilot.pause()
+        assert [r[1] for r in table_rows(app, "accounts", 1)][-2:] == ["rewe", "aldi"]
+        stored = cli(["entries-in-period", "Checking", "2026-03-01", "2026-03-30"], session_factory).output
+        assert "Classify: rewe" in stored
+        assert "Reclassify: aldi" in stored
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
