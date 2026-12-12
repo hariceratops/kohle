@@ -32,12 +32,13 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 │ Groceries          expense    -                             -             │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
- 1 Accounts  2 Statement  3 Net worth  4 Budget  5 Import  6 History  7 Spending  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
+ 1 Accounts  2 Net worth  3 Spending  4 Budget  5 History  i Import  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
 ```
 
 - The header shows the ledger path, and a `READER` badge on a device whose
   `ledger.mode` is `reader`.
-- The tab bar lists the screens.
+- The tab bar lists the screens. The statement has no tab: it opens with `enter`
+  on an account, and importing opens a dialog with `i`.
 - The status line shows the last message, or the last error in red, until the
   next one replaces it. A long message wraps to at most three lines.
 - The footer lists the keys of the screen you are on.
@@ -49,7 +50,8 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3`, `4`, `5`, `6`, `7` | Show Accounts, Statement, Net worth, Budget, Import, History, Spending |
+| `1`, `2`, `3`, `4`, `5` | Show Accounts, Net worth, Spending, Budget, History |
+| `i` | Open the Import dialog over any screen |
 | `v` | On Net worth and Budget: switch between the table and the chart |
 | `s` | On the Net worth chart: cycle the sample dates |
 | `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
@@ -57,7 +59,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 | `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
 | `ctrl+r` | Redo: revert the newest undo |
 | `escape` | Go back to the previous tab; at the first tab it does nothing |
-| `:`, `ctrl+p` | Open the command palette, which lists the same screens, the chart and table switches, Undo, Redo, Refresh, Keys and Quit |
+| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Import statement, the chart and table switches, Undo, Redo, Refresh, Keys and Quit |
 | `q`, `ctrl+q` | Quit |
 
 In every table:
@@ -102,7 +104,7 @@ Press `e` on the cell to change. The edit is the same as the matching
 | type | none | `type cannot be edited` |
 
 `escape` closes the input or the picker and writes nothing. While one is open
-every key types into it: `1` to `7`, `r`, `u` and `ctrl+r` do not switch
+every key types into it: `1` to `5`, `i`, `r`, `u` and `ctrl+r` do not switch
 screens, refresh, undo or redo, and `ctrl+p` does not open the palette.
 `ctrl+x` clears only in the IBAN input; in the account input it cuts selected
 text as usual.
@@ -121,25 +123,27 @@ opens.
 ## Statement
 
 The statement lists the lines posted to one account over a date range, one row
-per line: the entry's date and description, whether the line is a debit (`dr`)
-or a credit (`cr`), and its quantity and unit. There is no running balance. It
-shows exactly the lines `kohle-cli entries-in-period` lists for the same
-account and range, except that quantities are shown in full instead of rounded
-to cents.
+per line: the entry's date and description, and its quantity and unit. The
+quantity is signed by what the line does to the account's balance: `+` raises
+it and `-` lowers it, so a deposit into an asset or expense account is `+` and
+a payment out is `-`, and on a liability or income account a credit is `+`.
+There is no running balance. It lists the same lines as `kohle-cli
+entries-in-period` for the same account and range, which shows the debit or
+credit (`dr`, `cr`) instead of a sign, and quantities are shown in full instead
+of rounded to cents.
 
 ```text
  Statement: Checking
  from [2026-03-01] to [2026-03-30]
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ date         description              side      quantity    unit         │
-│ 2026-03-05   market                   cr        12.5        EUR          │
-│ 2026-03-10   bakery                   cr        4           EUR          │
+│ date         description              quantity    unit                   │
+│ 2026-03-05   market                   -12.5       EUR                    │
+│ 2026-03-10   bakery                   -4          EUR                    │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
 Press `enter` on an account in Accounts to open its statement; `escape`
-returns to Accounts. Before an account has been opened the screen says so and
-shows nothing.
+returns to Accounts.
 
 The range is two typed dates, `YYYY-MM-DD`. It starts as the 30 days ending
 today and stays as you left it when you open another account. It does not
@@ -355,7 +359,8 @@ has `Budget chart` and `Budget table` for the same switch.
 Imports a statement file through an installed importer plugin, as
 `kohle-cli import-statement` does: the plugin reads the file, then the same use
 case writes the entries as one operation group, which `kohle-cli
-list-operations` shows.
+list-operations` shows. Press `i`, or choose `Import statement` in the command
+palette, to open it as a dialog over the current screen; `escape` closes it.
 
 ```text
  plugin
@@ -371,7 +376,7 @@ list-operations` shows.
 
 - `plugin` lists the installed importer plugins, the ones `kohle-cli
   list-importer-plugins` prints. With none installed the status line says `No
-  plugins found` and the button is off.
+  plugins found` in the dialog and the button is off.
 - `cash account` and `instrument account` are typed account names, exactly as
   in the CLI, with suggestions from your accounts as you type (`right` accepts
   one). Leave the instrument account empty unless the file holds trades: a
@@ -384,15 +389,16 @@ list-operations` shows.
 | `tab`, `shift+tab` | Move between the fields and the button |
 | `enter` in `file`, or the `Import` button | Import |
 
-On success the status line says `Import succeeded, 4 entries imported`, the
-`file` field empties and the other fields stay for the next file.
+On success the dialog closes, the status line says `Import succeeded, 4 entries
+imported` and the screen behind reloads.
 
-Any failure shows its message in red, writes nothing and leaves the screen as it
-was: a plugin error such as a file it cannot parse, a file that cannot be read,
-an account that does not exist, a statement that fails validation, or a failure
-part-way through the entries. These are the messages `kohle-cli
-import-statement` prints. The keys `1`-`7`, `h`, `l`, `r` and `q` type into a
-field while one has focus; `tab` to the button or press `escape` to leave.
+Any failure shows its message in red in the dialog and the status line, writes
+nothing and leaves the dialog open with your fields as they were: a plugin
+error such as a file it cannot parse, a file that cannot be read, an account
+that does not exist, a statement that fails validation, or a failure part-way
+through the entries. These are the messages `kohle-cli
+import-statement` prints. The keys `1`-`5`, `h`, `l`, `r` and `q` type into a
+field while one has focus; `tab` to the button or press `escape` to close.
 
 ## History
 
@@ -427,7 +433,7 @@ nothing. Both keys are off while a filter is open.
 ## Spending
 
 Net spending per expense category over a date range, as bars, with the same
-rows and amounts as `kohle-cli spending` for the same range. Press `7` to open
+rows and amounts as `kohle-cli spending` for the same range. Press `3` to open
 it.
 
 ```text
@@ -508,7 +514,7 @@ Every action that would write is refused with the message `kohle-cli` prints,
 shown in the status line before anything runs, so no plugin is called and
 nothing is written:
 
-- importing a statement, with the `Import` button or `enter` in `file`;
+- importing a statement, with the dialog's `Import` button or `enter` in `file`;
 - `u` and `ctrl+r` anywhere, `u` on History, and Undo and Redo in the command
   palette;
 - `e` on an account's name, IBAN or parent, and on a statement line's

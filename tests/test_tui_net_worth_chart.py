@@ -90,7 +90,7 @@ def _styled(text: Text) -> list[tuple[str, str]]:
 
 
 async def _open(pilot) -> None:
-    await pilot.press("3", "v")
+    await pilot.press("2", "v")
     await pilot.pause()
 
 
@@ -314,7 +314,7 @@ def test_v_round_trip_returns_to_the_unchanged_snapshot(session_factory) -> None
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("3")
+        await pilot.press("2")
         await pilot.pause()
         view = _view(app)
         switcher = view.query_one(ContentSwitcher)
@@ -345,7 +345,7 @@ def test_the_mode_and_the_role_survive_leaving_the_screen(session_factory) -> No
 
     async def scenario(pilot) -> None:
         await _open(pilot)
-        await pilot.press("s", "1", "3")
+        await pilot.press("s", "1", "2")
         await pilot.pause()
         assert _view(app).query_one(ContentSwitcher).current == "history"
         assert str(_view(app).summary.content).startswith("mid-month samples")
@@ -367,7 +367,7 @@ def test_only_the_visible_pane_is_read(session_factory, monkeypatch) -> None:
     monkeypatch.setattr(NetWorthHistory, "execute", counted)
 
     async def scenario(pilot) -> None:
-        await pilot.press("3")
+        await pilot.press("2")
         await pilot.pause()
         assert calls == []
         await pilot.press("v")
@@ -385,7 +385,7 @@ def test_the_footer_says_where_v_leads_and_offers_f_and_s_only_on_the_chart(sess
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("3")
+        await pilot.press("2")
         await pilot.pause()
         bindings = app.screen.active_bindings
         assert bindings["v"].binding.description == "Chart"

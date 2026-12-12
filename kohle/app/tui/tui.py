@@ -17,7 +17,7 @@ from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
 from kohle.app.tui.views.history import HistoryView
-from kohle.app.tui.views.import_statement import ImportView
+from kohle.app.tui.views.import_statement import ImportDialog
 from kohle.app.tui.views.net_worth import NetWorthView
 from kohle.app.tui.views.spending import SpendingView
 from kohle.app.tui.views.statement import StatementView
@@ -29,17 +29,18 @@ from kohle.domain.domain_errors import DeviceIsReader
 from kohle.infrastructure.device_config import load_device_config
 from kohle.use_cases.operations import Redo, Undo
 
-VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
+# A view with no key is reached from another: the statement opens on `enter`
+# in Accounts, so its tab is hidden.
+VIEWS: tuple[tuple[str, str, str | None, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
-    ("statement", "Statement", "2", StatementView),
-    ("net-worth", "Net worth", "3", NetWorthView),
+    ("net-worth", "Net worth", "2", NetWorthView),
+    ("spending", "Spending", "3", SpendingView),
     ("budget", "Budget", "4", BudgetView),
-    ("import", "Import", "5", ImportView),
-    ("history", "History", "6", HistoryView),
-    ("spending", "Spending", "7", SpendingView),
+    ("history", "History", "5", HistoryView),
+    ("statement", "Statement", None, StatementView),
 )
 
-_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo"})
+_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo", "import"})
 
 
 class StatusBar(Static):
@@ -56,7 +57,8 @@ class StatusBar(Static):
 
 class Shell(Screen):
     BINDINGS: ClassVar[list[BindingType]] = [
-        *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS),
+        *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS if key),
+        Binding("i", "import", "Import"),
         Binding("h,left", "tab(-1)", "Previous tab", show=False),
         Binding("l,right", "tab(1)", "Next tab", show=False),
         Binding("r", "refresh", "Refresh"),
@@ -121,6 +123,15 @@ class Shell(Screen):
         self.query_one(StatementView).open(account_id)
         self.show_view("statement")
 
+    def on_mount(self) -> None:
+        self._tabs().hide_tab("statement")
+
+    def open_import(self) -> None:
+        self.app.push_screen(ImportDialog())
+
+    def action_import(self) -> None:
+        self.open_import()
+
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         event.stop()
         view_id = event.pane.id
@@ -135,8 +146,9 @@ class Shell(Screen):
         self.show_view(view_id)
 
     def action_tab(self, step: int) -> None:
-        ids = [view_id for view_id, *_ in VIEWS]
-        self.show_view(ids[(ids.index(self._current) + step) % len(ids)])
+        ids = [view_id for view_id, _, key, _ in VIEWS if key]
+        at = ids.index(self._current) if self._current in ids else 0
+        self.show_view(ids[(at + step) % len(ids)])
 
     def action_refresh(self) -> None:
         self.reload_current()
@@ -171,8 +183,10 @@ class KohleApp(App):
         return not (action == "command_palette" and self.shell.busy)
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
-        for view_id, title, _, _ in VIEWS:
-            yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        for view_id, title, key, _ in VIEWS:
+            if key:
+                yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
+        yield SystemCommand("Import statement", "Import a statement file through an importer plugin", self.shell.open_import)
         for view_id, _, _, view in VIEWS:
             for title, helptext, action in view.COMMANDS:
                 yield SystemCommand(title, helptext, partial(self.shell.run_view_command, view_id, action))

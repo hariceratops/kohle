@@ -23,7 +23,7 @@ from kohle.infrastructure.uow import UnitOfWork
 from kohle.use_cases.accounts import PEOPLE_ROOT
 from tests.oracle_blocks import without_list_operations
 from tests.test_tui_edits import _goto
-from tests.test_tui_import import _cash, _FakePlugin, _import, _plugins
+from tests.test_tui_import import _cash, _FakePlugin, _import, _plugins, _submit
 from tests.tui_helpers import cli, drive, status, table, table_rows
 from tests.tui_wiring_baseline import BASELINE, run_script
 
@@ -113,10 +113,10 @@ def test_crash_mid_write_leaves_the_ledger_unchanged(
 
 
 async def _import_driver(pilot: Pilot, app: KohleApp, arm: Callable[[], None]) -> None:
-    await pilot.press("5")
+    await pilot.press("i")
     await pilot.pause()
     arm()
-    await _import(pilot, app, "Checking", str(Path("s.csv")))
+    await _submit(pilot, app, "Checking", str(Path("s.csv")))
 
 
 async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], column: int) -> None:
@@ -229,12 +229,13 @@ def test_browsing_every_screen_writes_no_group(ledger, monkeypatch: pytest.Monke
     snapshot = _snapshot(ledger)
 
     async def scenario(pilot: Pilot) -> None:
-        for key in "123456":
+        for key in "12345":
             await pilot.press(key)
             await pilot.pause()
-            if key != "5":
-                await pilot.press("r")
-                await pilot.pause()
+            await pilot.press("r")
+            await pilot.pause()
+        await pilot.press("i", "escape")
+        await pilot.pause()
         await pilot.press("1")
         await _goto(pilot, app, "Checking")
         await pilot.press("enter")

@@ -10,12 +10,13 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from textual.widgets import Button, Input, Select
+from textual.widgets import Button, Input, Select, Static
 
 from kohle.app.tui.tui import KohleApp
+from kohle.app.tui.views.import_statement import ImportDialog
 from kohle.core.result import Result
 from kohle.db.connection import base
-from kohle.domain.domain_errors import DeviceIsReader
+from kohle.domain.domain_errors import AccountError, DeviceIsReader
 from kohle.domain.models import Account, AccountType, JournalEntry
 from kohle.plugin.importer_plugin import (
     CashRow,
@@ -85,12 +86,16 @@ def _state(factory: sessionmaker) -> tuple[int, int, int]:
 
 
 async def _import(pilot, app: KohleApp, cash: str, path: str, instrument: str = "") -> None:
-    await pilot.press("5")
+    await pilot.press("i")
     await pilot.pause()
-    view = app.shell.current_view()
-    view.query_one("#import-cash", Input).value = cash
-    view.query_one("#import-instrument", Input).value = instrument
-    view.query_one("#import-file", Input).value = path
+    await _submit(pilot, app, cash, path, instrument)
+
+
+async def _submit(pilot, app: KohleApp, cash: str, path: str, instrument: str = "") -> None:
+    dialog = app.screen
+    dialog.query_one("#import-cash", Input).value = cash
+    dialog.query_one("#import-instrument", Input).value = instrument
+    dialog.query_one("#import-file", Input).value = path
     await pilot.click("#import-button")
     await pilot.pause()
 
@@ -111,8 +116,7 @@ def test_import_writes_what_the_cli_writes(session_factory) -> None:
     async def scenario(pilot) -> None:
         await _import(pilot, app, "Checking", BANK)
         assert status(app) == "Import succeeded, 4 entries imported"
-        assert app.shell.current_view().query_one("#import-file", Input).value == ""
-        assert app.shell.current_view().query_one("#import-cash", Input).value == "Checking"
+        assert not isinstance(app.screen, ImportDialog)
 
     drive(app, scenario)
 
@@ -134,10 +138,9 @@ def test_a_broker_file_takes_the_instrument_account(session_factory) -> None:
     app = _app(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("5")
+        await pilot.press("i")
         await pilot.pause()
-        view = app.shell.current_view()
-        view.query_one("#import-plugin", Select).value = "kohle-simple-broker"
+        app.screen.query_one("#import-plugin", Select).value = "kohle-simple-broker"
         await _import_after_select(pilot, app, "Checking", broker, "")
         assert "instrument account" in status(app)
         before = _state(session_factory)
@@ -149,11 +152,11 @@ def test_a_broker_file_takes_the_instrument_account(session_factory) -> None:
 
 
 async def _import_after_select(pilot, app: KohleApp, cash: str, path: str, instrument: str) -> None:
-    view = app.shell.current_view()
-    view.query_one("#import-cash", Input).value = cash
-    view.query_one("#import-instrument", Input).value = instrument
-    view.query_one("#import-file", Input).value = path
-    view.query_one("#import-file", Input).focus()
+    dialog = app.screen
+    dialog.query_one("#import-cash", Input).value = cash
+    dialog.query_one("#import-instrument", Input).value = instrument
+    dialog.query_one("#import-file", Input).value = path
+    dialog.query_one("#import-file", Input).focus()
     await pilot.press("enter")
     await pilot.pause()
 
@@ -246,6 +249,8 @@ def test_import_refused_on_a_reader_device(session_factory, monkeypatch: pytest.
     async def scenario(pilot) -> None:
         await _import(pilot, app, "Checking", str(tmp_path / "s.csv"))
         assert status(app) == str(reader)
+        assert isinstance(app.screen, ImportDialog)
+        assert str(app.screen.query_one("#import-error", Static).content) == str(reader)
 
     drive(app, scenario)
 
@@ -258,10 +263,10 @@ def test_no_plugins_disables_the_button(session_factory, monkeypatch: pytest.Mon
     app = _app(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("5")
+        await pilot.press("i")
         await pilot.pause()
-        assert status(app) == "No plugins found"
-        assert app.shell.current_view().query_one("#import-button", Button).disabled
+        assert str(app.screen.query_one("#import-error", Static).content) == "No plugins found"
+        assert app.screen.query_one("#import-button", Button).disabled
 
     drive(app, scenario)
 
@@ -279,3 +284,43 @@ def test_an_empty_path_is_refused_before_anything_runs(session_factory, monkeypa
     drive(app, scenario)
 
     assert plugin.calls == 0
+
+
+def test_the_key_and_the_palette_both_open_the_dialog_and_escape_closes_it(session_factory, monkeypatch: pytest.MonkeyPatch) -> None:
+    _plugins(monkeypatch, {"fake": _FakePlugin([])})
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        assert isinstance(app.screen, ImportDialog)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, ImportDialog)
+        titles = {command.title for command in app.get_system_commands(app.screen)}
+        assert "Import statement" in titles
+        command = next(c for c in app.get_system_commands(app.screen) if c.title == "Import statement")
+        command.callback()
+        await pilot.pause()
+        assert isinstance(app.screen, ImportDialog)
+
+    drive(app, scenario)
+
+
+def test_a_failed_account_read_shows_in_the_status_bar_and_gives_no_suggestions(
+    session_factory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed(session_factory)
+    _plugins(monkeypatch, {"fake": _FakePlugin([])})
+    monkeypatch.setattr(ListAccount, "execute", lambda self: Result.err(AccountError("the read failed")))
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        assert status(app) == "the read failed"
+        assert app.screen.query_one("#import-cash", Input).suggester is not None
+        assert await app.screen.query_one("#import-cash", Input).suggester.get_suggestion("che") is None
+        assert app.is_running
+
+    drive(app, scenario)
