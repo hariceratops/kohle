@@ -95,6 +95,15 @@ A line whose description starts with `Classify: ` or `Reclassify: ` (the entry
 classifying a line posts) shows without that prefix; the stored text, the CLI
 and History keep it.
 
+The right pane shows the account's balance in euros at both ends of the range:
+`Opening` at the top right is the balance the day before the range starts and
+`Closing` at the bottom right the balance on its last day. Holdings are valued
+as `kohle-cli balance` values them (a security with no price falls back to its
+cost), a parent adds up its subtree, and the sign follows the lines: a debit
+raises an asset or expense and lowers the others. An expense account shows the
+same pair. For an account held only in euros, the opening balance plus the
+lines is the closing balance.
+
 Accounts opens with the left pane focused. The tree takes 30% of the width and
 the lines the rest; `<` and `>` change the split, and kohle keeps it while it
 runs.

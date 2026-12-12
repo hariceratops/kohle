@@ -256,3 +256,35 @@ def test_the_classify_prefixes_are_dropped_from_display_only(session_factory) ->
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
+
+
+def test_the_pane_shows_the_opening_balance_top_right_and_the_closing_bottom_right(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.pause()
+        opening, closing = pane(app).opening, pane(app).closing
+        assert str(opening.content) == "Opening -700.00 EUR"
+        assert str(closing.content) == "Closing -716.50 EUR"
+        assert opening.region.right == pane(app).region.right
+        assert closing.region.bottom == pane(app).region.bottom
+        assert opening.region.y == pane(app).heading.region.y
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_the_balances_move_with_the_range_and_clear_with_no_account(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.pause()
+        await pilot.press("right_square_bracket")
+        await pilot.pause()
+        assert str(pane(app).opening.content) == "Opening -716.50 EUR"
+        pane(app).show_account(None)
+        assert str(pane(app).opening.content) == ""
+        assert str(pane(app).closing.content) == ""
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)

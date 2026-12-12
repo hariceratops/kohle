@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 from rich.text import Text
 from sqlalchemy.orm import Session
 from textual.app import ComposeResult
-from textual.containers import Vertical
+from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
 from kohle.app.parsing import DEFAULT_DAYS, ParseError, parse_date
@@ -29,11 +29,13 @@ from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AccountRow
 from kohle.use_cases.edits import Edited
 from kohle.use_cases.journal import (
+    BASE_CURRENCY,
     QueryAccountStatement,
     SetEntryDescription,
     StatementLine,
     period_range,
 )
+from kohle.use_cases.reporting import QueryRangeBalances, RangeBalances
 
 if TYPE_CHECKING:
     from kohle.app.tui.tui import KohleApp
@@ -62,6 +64,10 @@ def _without_prefix(description: str) -> str:
         if description.startswith(prefix):
             return description.removeprefix(prefix)
     return description
+
+
+def _widened(err: Exception) -> Exception:
+    return err
 
 
 def default_range(today: date) -> tuple[date, date]:
@@ -101,7 +107,10 @@ class StatementPane(Vertical):
 
     DEFAULT_CSS = """
     StatementPane { width: 1fr; border-left: vkey $foreground 30%; }
-    StatementPane #heading { height: 1; padding-left: 1; }
+    StatementPane #top { height: 1; }
+    StatementPane #heading { width: 1fr; padding-left: 1; }
+    StatementPane #opening, StatementPane #closing { width: auto; padding-right: 1; }
+    StatementPane #closing { height: 1; width: 100%; text-align: right; }
     """
 
     def __init__(self, make_session: Callable[[], Session]) -> None:
@@ -117,11 +126,23 @@ class StatementPane(Vertical):
 
     def compose(self) -> ComposeResult:
         self.heading = Static(NO_ACCOUNT, id="heading")
+        self.opening = Static("", id="opening")
+        self.closing = Static("", id="closing")
         self.bar = RangeBar(self.check_range)
         self.table = TableEditor(statement_table(self.make_session))
-        yield self.heading
+        with Horizontal(id="top"):
+            yield self.heading
+            yield self.opening
         yield self.bar
         yield self.table
+        yield self.closing
+
+    def _show_balances(self, balances: RangeBalances | None) -> None:
+        for label, widget, amount in (
+            ("Opening", self.opening, balances and balances.opening),
+            ("Closing", self.closing, balances and balances.closing),
+        ):
+            widget.update("" if amount is None else f"{label} {amount:,.2f} {BASE_CURRENCY}")
 
     def _applied(self) -> tuple[date, date]:
         if self.range is None:
@@ -130,12 +151,25 @@ class StatementPane(Vertical):
 
     def _query(self, account: AccountRow, start: date, end: date) -> bool:
         """Show the statement for the range; a refused load clears the lines."""
-        statement = self.kohle.read(lambda: QueryAccountStatement(self.make_session()).execute(account.id, start, end))
-        if statement is None:
+        loaded = self.kohle.read(
+            lambda: QueryAccountStatement(self.make_session())
+            .execute(account.id, start, end)
+            .map_err(_widened)
+            .and_then(
+                lambda statement: QueryRangeBalances(self.make_session())
+                .execute(account.id, start, end)
+                .map_err(_widened)
+                .map(lambda balances: (statement, balances))
+            )
+        )
+        if loaded is None:
             self.heading.update(Text(account.name))
             self.table.show([])
+            self._show_balances(None)
             return False
+        statement, balances = loaded
         self.heading.update(Text(statement.account))
+        self._show_balances(balances)
         self.table.show([signed(line, statement.account_type) for line in statement.lines])
         return True
 
@@ -148,6 +182,7 @@ class StatementPane(Vertical):
         if account is None:
             self.heading.update(NO_ACCOUNT)
             self.table.show([])
+            self._show_balances(None)
             return
         self._query(account, *self._applied())
 
