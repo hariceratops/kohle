@@ -20,8 +20,11 @@ import numbers
 
 semicolon = Suppress(";")
 
-date = Regex(r"\d{1,2}/\d{1,2}/\d{4}")
-amount = Regex(r"-?\d+(?:,\d+)?(?:\.\d+)?")
+# The bank exports in English (03/31/2026, 2501.80) or German (31.3.2026,
+# 2.501,80). The thousands form is tried first: the plain form would stop at
+# "2.501" and leave ",80" unparsed.
+date = Regex(r"\d{1,2}/\d{1,2}/\d{4}|\d{1,2}\.\d{1,2}\.\d{4}")
+amount = Regex(r"-?\d{1,3}(?:\.\d{3})+,\d+|-?\d+(?:,\d+)?(?:\.\d+)?")
 
 account_line = (
     Literal("AktivKonto")
@@ -40,7 +43,7 @@ period_line = (
 )
 
 old_balance_line = (
-    Literal("Old balance")
+    (Literal("Old balance") | Literal("Letzter Kontostand"))
     + Suppress(";;;;")
     + amount("old_balance")
     + semicolon
@@ -49,11 +52,13 @@ old_balance_line = (
 
 pending_notice_line = Literal(
     "Transactions pending are not included in this report."
+) | Literal(
+    "Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht."
 )
 
 column = Regex(r"[^;]+")
 csv_header = DelimitedList(column, delim=";", min=18, max=18) + StringEnd()
-expected_columns = [
+ENGLISH_COLUMNS = [
     "Booking date",
     "Value date",
     "Transaction Type",
@@ -73,9 +78,29 @@ expected_columns = [
     "Credit",
     "Currency",
 ]
+GERMAN_COLUMNS = [
+    "Buchungstag",
+    "Wert",
+    "Umsatzart",
+    "Begünstigter / Auftraggeber",
+    "Verwendungszweck",
+    "IBAN / Kontonummer",
+    "BIC",
+    "Kundenreferenz",
+    "Mandatsreferenz",
+    "Gläubiger ID",
+    "Fremde Gebühren",
+    "Betrag",
+    "Abweichender Empfänger",
+    "Anzahl der Aufträge",
+    "Anzahl der Schecks",
+    "Soll",
+    "Haben",
+    "Währung",
+]
 
 closing_balance_line = (
-    Literal("Account balance")
+    (Literal("Account balance") | Literal("Kontostand"))
     + semicolon
     + date("closing_date")
     + Suppress(";;;")
@@ -134,6 +159,7 @@ class StatementData:
     old_balance: str
     closing_date: str
     closing_balance: str
+    german: bool
     transactions: pd.DataFrame
 
 
@@ -203,8 +229,9 @@ class StatementParser:
     def _handle_meta(self, idx: int, line: str) -> Result[None, ImportError]:
         if csv_header.matches(line):
             parsed = csv_header.parse_string(line).as_list()
-            if parsed != expected_columns:
+            if parsed not in (ENGLISH_COLUMNS, GERMAN_COLUMNS):
                 return Result.err(InvalidStructureError("Unexpected CSV header structure"))
+            self.ctx.data["german"] = parsed == GERMAN_COLUMNS
             self.ctx.table_start = idx
             self.sm.to_csv()
             return Result.ok(None)
@@ -252,6 +279,7 @@ class StatementParser:
             old_balance=self.ctx.data["old_balance"],
             closing_date=self.ctx.data["closing_date"],
             closing_balance=self.ctx.data["closing_balance"],
+            german=self.ctx.data["german"],
             transactions=df,
         )
 
@@ -289,7 +317,19 @@ class StatementParser:
             table_text = "\n".join(
                 self.ctx.lines[self.ctx.table_start:self.ctx.table_end]
             )
-            df = pd.read_csv(StringIO(table_text), sep=";", encoding='ISO-8859-1')
+            if self.ctx.data["german"]:
+                df = pd.read_csv(StringIO(table_text), sep=";", dtype=str)
+                df.columns = ENGLISH_COLUMNS
+                for name in ("Debit", "Credit"):
+                    df[name] = pd.to_numeric(
+                        df[name].str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+                    )
+                # The downstream date parsing reads "9.12.2026" month-first,
+                # so the dates are made ISO here, where the layout is known.
+                for name in ("Booking date", "Value date"):
+                    df[name] = pd.to_datetime(df[name], format="%d.%m.%Y").dt.strftime("%Y-%m-%d")
+            else:
+                df = pd.read_csv(StringIO(table_text), sep=";", encoding='ISO-8859-1')
             return Result.ok(df)
         except Exception as e:
             return Result.err(CsvError(str(e)))
@@ -316,7 +356,7 @@ def parse_amount(raw) -> Optional[Decimal]:
 class DeustcheBankStatementImporter(StatementImporterPlugin):
     """A Deutsche Bank account CSV export: semicolon-separated, EUR, cash rows only.
 
-    The file must carry the account line, the period, the old and closing
+    Both the English and the German-language export are read. The file must carry the account line, the period, the old and closing
     balances and the 18-column transaction header. A debit card payment is
     dated from the timestamp in its payment details, other rows by booking
     date. The bank gives no per-row id, so the reference is a hash of date,
@@ -339,6 +379,7 @@ class DeustcheBankStatementImporter(StatementImporterPlugin):
             return Result.err(parsing_res.unwrap_err())
 
         statement_data = parsing_res.unwrap()
+        german = statement_data.german
         df = statement_data.transactions.\
                 pipe(lambda df: df.rename(columns={
                    'Beneficiary / Originator': 'counterparty_name',
@@ -351,7 +392,11 @@ class DeustcheBankStatementImporter(StatementImporterPlugin):
                })) \
                .assign(
                     date=lambda d: np.where(
-                        d["transaction_type"] == "Debit Card Payment",
+                        # German type names are not known, but only card
+                        # payments carry the timestamp in the description.
+                        d["description"].str.extract(description_date_pattern)[0].notna()
+                        if german
+                        else d["transaction_type"] == "Debit Card Payment",
                         pd.to_datetime(
                             d["description"].str.extract(description_date_pattern)[0],
                             format="%d-%m-%YT%H:%M:%S",
