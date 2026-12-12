@@ -146,7 +146,13 @@ class TableControllerBuilder[R: "DataclassInstance"]:
         if policies:
             editable = [p.column for p in policies if not p.readonly]
             errors += [MissingColumnEditor(c) for c in editable if c not in by_column]
-            errors += [EditorOnReadonlyColumn(c) for c in by_column if c not in editable]
+            shown = {p.column for p in policies}
+            # A hidden column is reached by a key instead of a cell, which only a picker supports.
+            errors += [
+                EditorOnReadonlyColumn(c)
+                for c, e in by_column.items()
+                if c not in editable and (c in shown or e.choices is None)
+            ]
         if errors:
             return Result.err(TableEditorBuildFailed(what, errors))
         return Result.ok(TableController(self.row_type, self.key, self._parent, policies, by_column, make_session))

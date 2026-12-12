@@ -15,13 +15,14 @@ from kohle.app.tui.views import accounts as accounts_module
 from kohle.app.tui.views import statement as statement_module
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.statement import NO_ACCOUNT, StatementPane
+from kohle.app.tui.widgets.table_editor.fuzzy_picker import FuzzyPicker
 from kohle.core.result import Result
 from kohle.domain.domain_errors import AccountError, DeviceIsReader
 from kohle.domain.models import AccountType
-from kohle.use_cases.accounts import AddAccount
+from kohle.use_cases.accounts import AddAccount, ListAccount
 from kohle.use_cases.journal import QueryAccountStatement
 from tests.test_tui_account_lines import _cli_cells, _same_cells
-from tests.tui_helpers import cli, drive, status, table, table_rows, until
+from tests.tui_helpers import cli, drive, help_lines, status, table, table_rows, until
 
 TODAY = date(2026, 3, 30)
 
@@ -339,3 +340,97 @@ def test_a_reader_browses_both_panes_and_refuses_edits(session_factory) -> None:
     _run(app, scenario)
     assert cli(["list-operations"], session_factory).output == before
     assert CliRunner().invoke(kohle_cli, ["list-accounts"], obj=session_factory).exit_code == 0
+
+
+def test_the_tree_shows_the_indented_name_and_the_iban(session_factory) -> None:
+    app = _seed(session_factory)
+    assert cli(["set-account-iban", "Checking", "DE89370400440532013000"], session_factory).exit_code == 0
+
+    async def scenario(pilot) -> None:
+        assert table_rows(app, "accounts") == [
+            ["▾ Assets", "-"],
+            ["    Checking", "DE89370400440532013000"],
+            ["    Savings", "-"],
+            ["  Groceries", "-"],
+        ]
+
+    _run(app, scenario)
+
+
+def _tree(session_factory) -> list[tuple[str, str | None]]:
+    return [(a.name, a.parent_name) for a in ListAccount(session_factory()).execute().unwrap()]
+
+
+def test_m_moves_the_account_as_the_cli_does_and_u_undoes_it(session_factory) -> None:
+    app = _seed(session_factory)
+    before = _tree(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("G")
+        assert _names(app)[-1] == "Groceries"
+        await pilot.press("m")
+        await pilot.pause()
+        picker = app.screen
+        assert isinstance(picker, FuzzyPicker)
+        assert picker.choices[0] == ("(top level)", None)
+        await pilot.press(*"assets", "enter")
+        await pilot.pause()
+        assert status(app) == "Moved Groceries under Assets"
+        moved = _tree(session_factory)
+        assert ("Groceries", "Assets") in moved
+        await pilot.press("u")
+        await pilot.pause()
+        assert _tree(session_factory) == before
+        runner = cli(["move-account", "Groceries", "Assets"], session_factory)
+        assert runner.exit_code == 0, runner.output
+        assert _tree(session_factory) == moved
+
+    _run(app, scenario)
+
+
+def test_m_from_the_right_pane_does_nothing_and_the_help_does_not_list_it(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        assert "m" in [key for key, _ in await help_lines(pilot)]
+        await pilot.press("l")
+        assert "m" not in [key for key, _ in await help_lines(pilot)]
+        await pilot.press("m")
+        await pilot.pause()
+        assert app.screen is app.shell
+        assert not table(app, "accounts").busy
+
+    _run(app, scenario)
+
+
+def test_the_shell_keys_and_the_palette_do_nothing_while_the_picker_is_open(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("m")
+        await pilot.pause()
+        assert isinstance(app.screen, FuzzyPicker)
+        await pilot.press("2", "ctrl+p", "ctrl+r")
+        await pilot.pause()
+        assert isinstance(app.screen, FuzzyPicker)
+        assert app.shell.query_one(AccountsView).display
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is app.shell
+
+    _run(app, scenario)
+
+
+def test_m_on_a_reader_device_is_refused_before_the_picker_opens(session_factory) -> None:
+    reader = DeviceIsReader(Path("config.toml"))
+    _seed(session_factory)
+    app = KohleApp(session_factory, Path("test.db"), reader)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("m")
+        await pilot.pause()
+        assert status(app) == str(reader)
+        assert app.screen is app.shell
+        assert not table(app, "accounts").busy
+
+    _run(app, scenario)

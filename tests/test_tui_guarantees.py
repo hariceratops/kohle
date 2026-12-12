@@ -119,10 +119,10 @@ async def _import_driver(pilot: Pilot, app: KohleApp, arm: Callable[[], None]) -
     await _submit(pilot, app, "Checking", str(Path("s.csv")))
 
 
-async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], column: int) -> None:
+async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], column: int, key: str = "e") -> None:
     await _goto(pilot, app, "Groceris", column)
     arm()
-    await pilot.press("e")
+    await pilot.press(key)
     await pilot.pause()
 
 
@@ -148,8 +148,8 @@ WRITE_DRIVERS: dict[str, Driver] = {
     "Undo": lambda pilot, app, arm: _press(pilot, "u", arm),
     "Redo": lambda pilot, app, arm: _press(pilot, "ctrl+r", arm),
     "RenameAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 0),
-    "SetAccountIban": lambda pilot, app, arm: _edit_account(pilot, app, arm, 2),
-    "MoveAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 3),
+    "SetAccountIban": lambda pilot, app, arm: _edit_account(pilot, app, arm, 1),
+    "MoveAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 0, "m"),
     "SetEntryDescription": _edit_description,
 }
 

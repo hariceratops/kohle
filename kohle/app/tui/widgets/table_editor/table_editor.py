@@ -41,10 +41,11 @@ class CellGeometry:
 
 @dataclass(slots=True)
 class CellContext:
-    geometry: CellGeometry
+    geometry: CellGeometry | None
     value: str
     row: Any
     column: str
+    header: str
 
 
 class TableCellEditor(Input):
@@ -63,6 +64,7 @@ class TableCellEditor(Input):
 
     def show(self, context: CellContext, clearable: bool) -> None:
         self.clearable = clearable
+        assert context.geometry is not None
         self.place(context.geometry)
         self.styles.display = "block"
         self.value = context.value
@@ -395,8 +397,23 @@ class TableEditor[R: "DataclassInstance"](Container):
         if policy.readonly:
             self.kohle.say(f"{policy.header} cannot be edited", error=True)
             return
-        value = getattr(row, policy.column)
-        self.context = CellContext(self._geometry(policy.column), "" if value is None else str(value), row, policy.column)
+        self.edit_column(policy.column, policy.header)
+
+    def edit_column(self, column: str, header: str) -> None:
+        """Open `column`'s editor on the row under the cursor, whether or not
+        the column is shown. A column that is not shown has a picker editor."""
+        row = self.chosen_row()
+        if self.controller is None or row is None:
+            return
+        reader = self.kohle.reader
+        if reader is not None:
+            self.kohle.say(str(reader), error=True)
+            return
+        shown = any(p.column == column for p in self.grid_policies())
+        value = getattr(row, column)
+        self.context = CellContext(
+            self._geometry(column) if shown else None, "" if value is None else str(value), row, column, header
+        )
         self.machine.send("edit")
 
     def action_filter(self) -> None:
@@ -420,7 +437,7 @@ class TableEditor[R: "DataclassInstance"](Container):
         return () if self.controller is None else self.controller.policies
 
     def _anchor(self, _: float) -> None:
-        if self.context is not None:
+        if self.context is not None and self.context.geometry is not None and self.cell_editor.display:
             self.context.geometry = self._geometry(self.context.column)
             self.cell_editor.place(self.context.geometry)
 
@@ -437,17 +454,15 @@ class TableEditor[R: "DataclassInstance"](Container):
             return
         choices = editor.choices(self.rows, context.row)
         picker = FuzzyPicker(
-            f"Choose {self._header(context.column)}",
+            f"Choose {context.header}",
             choices,
             getattr(context.row, context.column),
             lambda value, label: self._submit(value, label),
         )
         self.app.push_screen(picker, self._picker_closed)
 
-    def _header(self, column: str) -> str:
-        return next(p.header for p in self.grid_policies() if p.column == column)
-
     def hide_editor(self) -> None:
+        self.context = None
         self.cell_editor.hide()
         self.grid.focus()
 

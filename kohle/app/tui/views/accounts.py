@@ -61,11 +61,8 @@ def accounts_table(
         .tree(parent="parent_id")
         .edit_policy(
             EditPolicyBuilder.for_model(AccountRow)
-            .visible(["name", "type", "iban", "parent_id"])
-            .headers({"name": "account", "iban": "IBAN", "parent_id": "parent"})
-            .render("type", lambda row: row.type.name)
-            .render("parent_id", lambda row: row.parent_name or "-")
-            .readonly(["type"])
+            .visible(["name", "iban"])
+            .headers({"name": "account", "iban": "IBAN"})
             .build()
         )
         .editor("name", ColumnEditorBuilder.for_use_case(RenameAccount, AccountRow, key="id", said=renamed_said).build())
@@ -89,6 +86,7 @@ class AccountsView(View):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("h,left", "pane('left')", "Accounts pane"),
         Binding("l,right", "pane('right')", "Lines pane"),
+        Binding("m", "move", "Move"),
         Binding("f", "edit_range", "Range"),
         Binding("left_square_bracket", "shift(False)", "Earlier"),
         Binding("right_square_bracket", "shift(True)", "Later"),
@@ -122,6 +120,14 @@ class AccountsView(View):
 
     def action_pane(self, side: str) -> None:
         (self.accounts if side == "left" else self.pane).focus_table()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "move":
+            return self.accounts.grid.has_focus
+        return True
+
+    def action_move(self) -> None:
+        self.accounts.edit_column("parent_id", "parent")
 
     def action_edit_range(self) -> None:
         self.pane.edit_range()

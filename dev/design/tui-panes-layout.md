@@ -1666,6 +1666,21 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 170
 
+- **`CellContext` gained `header`, and `geometry` may be `None`.** A hidden
+  column has no cell, so the picker title (`Choose parent`) cannot be looked up
+  from the policies as `_header` did; `edit_column(column, header)` stores the
+  header on the context and `_header` is gone. `TableCellEditor.show` asserts a
+  geometry (only a column in the grid reaches the inline editor).
+- **`_anchor` also checks `cell_editor.display`**, so a picker open on a hidden
+  column never asks for geometry, as §4.7 says.
+- **`edit_column` repeats the reader check** that `action_edit` already makes,
+  because `m` calls it directly; `action_edit` keeps its own so the reader
+  message still wins over "cannot be edited".
+- **`AccountsView.check_action` returns `True` for every other action**, since
+  `View` defines none.
+- **`test_a_read_only_column_cannot_be_edited`** runs on a test-only `App`
+  (`_PairApp` in `tests/test_tui_edits.py`) that stubs `reader` and `say`.
+
 ### 171
 
 ### 172

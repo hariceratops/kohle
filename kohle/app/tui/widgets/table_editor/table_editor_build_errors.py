@@ -55,7 +55,7 @@ class EditorOnReadonlyColumn(TableEditorBuildError):
     column: str
 
     def __str__(self) -> str:
-        return f"Column {self.column} is read-only or not visible but has an editor"
+        return f"Column {self.column} is read-only, or hidden without choices, but has an editor"
 
 
 @dataclass

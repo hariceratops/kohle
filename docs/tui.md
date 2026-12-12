@@ -25,10 +25,10 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 ```text
  kohle  Accounts  ~/.local/share/kohle/kohle.db                         READER
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ account            type       IBAN                          parent        │
-│ ▾ Assets           asset      -                             -             │
-│     Checking       asset      DE89 3704 0044 0532 0130 00   Assets        │
-│ Groceries          expense    -                             -             │
+│ account                  IBAN                                              │
+│ ▾ Assets                 -                                                 │
+│     Checking             DE89370400440532013000                            │
+│ Groceries                -                                                 │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
 ```
@@ -81,8 +81,8 @@ until it closes.
 ## Accounts
 
 Accounts has two panes. The left pane is the accounts tree, each account with
-its type, IBAN and parent, children indented under their parent. `-` means the
-account has no IBAN, or no parent. The right pane shows the lines posted to the
+its name and IBAN, children indented under their parent. `-` means the account
+has no IBAN. The right pane shows the lines posted to the
 account the cursor is on, and follows the cursor: move down the tree and the
 right pane shows the next account. It reads once the cursor has rested for a
 moment, so a quick run of `j` presses reads once, and always ends on the
@@ -96,7 +96,8 @@ Accounts opens with the left pane focused.
 | `l` / `right` | Focus the right pane (the lines) |
 | `w` / `b` | In the tree, move to the next and previous column |
 | `enter` | In the tree, collapse or expand an account that has children; on an account with none it does nothing |
-| `e` | Edit the cell: account, IBAN or parent in the tree (the type cannot be edited), the description on a line |
+| `e` | Edit the cell: account or IBAN in the tree, the description on a line |
+| `m` | In the tree, move the account under another parent (see below) |
 | `f`, `[`, `]` | The range keys, from either pane (see below) |
 
 Both panes keep a cursor. The focused pane's cursor is in reverse video and
@@ -114,7 +115,7 @@ shows its name and an empty table, because only leaf accounts carry lines.
 
 ### Editing an account
 
-Press `e` on the cell to change. The edit is the same as the matching
+Press `e` on the cell to change, or `m` to move the account. The edit is the same as the matching
 `kohle-cli` command, so it is one undo step, and the status line says what
 `kohle-cli` would say.
 
@@ -122,8 +123,7 @@ Press `e` on the cell to change. The edit is the same as the matching
 |---|---|---|
 | account | `rename-account` | An input opens over the cell holding the name. `enter` saves. |
 | IBAN | `set-account-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
-| parent | `move-account` | A picker lists every other account by name, with `(top level)` first. Type to filter, `up` and `down` to move, `enter` to choose. |
-| type | none | `type cannot be edited` |
+| parent (`m`) | `move-account` | `m` works on the highlighted account, whichever column the cursor is in, and only while the tree has focus. A picker lists every other account by name, with `(top level)` first and the current parent highlighted. Type to filter, `up` and `down` to move, `enter` to choose. |
 
 `escape` closes the input or the picker and writes nothing. While one is open
 every key types into it: `1` to `5`, `i`, `r`, `u` and `ctrl+r` do not switch
@@ -537,7 +537,7 @@ nothing is written:
 - importing a statement, with the dialog's `Import` button or `enter` in `file`;
 - `u` and `ctrl+r` anywhere, `u` on History, and Undo and Redo in the command
   palette;
-- `e` on an account's name, IBAN or parent, and on a line's description in
+- `e` on an account's name or IBAN, `m` on an account, and on a line's description in
   the Accounts right pane. The refusal comes before an input opens, so you are not invited
   to type an edit that cannot be saved.
 
