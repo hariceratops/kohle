@@ -185,16 +185,20 @@ def test_a_reversed_range_shows_the_clis_message(session_factory) -> None:
 
     async def scenario(pilot) -> None:
         await pilot.pause()
+        kept = table_rows(app, "accounts", 1)
+        assert kept
         await pilot.press("f")
         bar = pane(app).bar
         bar.start_input.value = "2026-03-30"
+        bar.end_input.focus()
         bar.end_input.value = "2026-03-01"
         await pilot.press("enter")
         await pilot.pause()
         refused = cli(["entries-in-period", "Checking", "2026-03-30", "2026-03-01"], session_factory)
         assert refused.output == f"Error: {status(app)}\n"
         assert status(app) == str(EndDatePrecedesStartDateError("2026-03-30", "2026-03-01"))
-        assert table_rows(app, "accounts", 1) == []
+        assert table_rows(app, "accounts", 1) == kept
+        assert bar.end_input.has_class("-refused")
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

@@ -12,7 +12,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.widgets import ContentSwitcher, Static
 
-from kohle.app.parsing import history_range
+from kohle.app.parsing import ParseError, RangeError, history_range
 from kohle.app.texts import OWN_ACCOUNTS, RECEIVABLES, estimates_line, market_status
 from kohle.app.tui.colours import ESTIMATE
 from kohle.app.tui.ranges import typed_range
@@ -325,13 +325,14 @@ class NetWorthView(View):
     def action_edit_range(self) -> None:
         self.bar.focus_start()
 
+    def check_range(self, start: str, end: str) -> Result[tuple[date | None, date], ParseError | RangeError]:
+        return typed_range(start, end, lambda first, last: history_range(first, last, self._today()))
+
     def on_range_bar_applied(self, event: RangeBar.Applied) -> None:
         event.stop()
         # The Results are chained, not opened: only `KohleApp` opens a Result.
-        (
-            typed_range(event.start, event.end, lambda start, end: history_range(start, end, self._today()))
-            .map(self._apply)
-            .map_err(lambda err: self.kohle.say(str(err), error=True))
+        self.check_range(event.start, event.end).map(self._apply).map_err(
+            lambda err: self.bar.refuse(err, event.field)
         )
 
     def _apply(self, span: tuple[date | None, date]) -> None:

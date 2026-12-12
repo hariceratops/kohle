@@ -185,8 +185,12 @@ from the applied range, not from text you have typed but not applied.
 A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
 in the status line and nothing is queried. A range whose `to` is not after its
 `from` is refused with the message `kohle-cli entries-in-period` prints, so a
-one-day range is refused too, and the table is emptied until you apply a valid
-range or press `r`.
+one-day range is refused too. A refused range queries nothing and keeps the
+last good range and its lines. The field the refusal is about turns red: the
+field whose text is not a date, else the field you pressed `enter` in. The red
+clears when a range applies, when you press `escape` in a field (which puts
+back the applied range), or on `r`. The same holds for the Spending, Budget
+and Net worth ranges.
 
 ### Editing a description
 

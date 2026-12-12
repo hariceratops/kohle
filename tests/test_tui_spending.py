@@ -267,6 +267,8 @@ def test_brackets_step_by_the_range_length_and_a_step_past_today_is_refused(sess
         assert status(app) == "to: 2026-07-30 is after today"
         assert view.range == (date(2026, 6, 1), TODAY)
         assert _shown(app)
+        assert not view.bar.start_input.has_class("-refused")
+        assert not view.bar.end_input.has_class("-refused")
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

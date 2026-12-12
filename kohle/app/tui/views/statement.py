@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Static
 
-from kohle.app.parsing import DEFAULT_DAYS, parse_date
+from kohle.app.parsing import DEFAULT_DAYS, ParseError, parse_date
 from kohle.app.texts import set_description_text
 from kohle.app.tui.ranges import shifted
 from kohle.app.tui.widgets.range_bar import RangeBar
@@ -24,6 +24,7 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
 from kohle.core.result import Result
+from kohle.domain.domain_errors import EndDatePrecedesStartDateError
 from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AccountRow
 from kohle.use_cases.edits import Edited
@@ -31,6 +32,7 @@ from kohle.use_cases.journal import (
     QueryAccountStatement,
     SetEntryDescription,
     StatementLine,
+    period_range,
 )
 
 if TYPE_CHECKING:
@@ -45,6 +47,10 @@ _DEBIT_RAISES = frozenset({AccountType.asset, AccountType.expense})
 def signed(line: StatementLine, account_type: AccountType) -> StatementLine:
     raises = line.is_debit == (account_type in _DEBIT_RAISES)
     return line if raises else replace(line, quantity=-line.quantity)
+
+
+def _as_refusal(err: ParseError | EndDatePrecedesStartDateError) -> ParseError | EndDatePrecedesStartDateError:
+    return err
 
 
 def default_range(today: date) -> tuple[date, date]:
@@ -148,14 +154,21 @@ class StatementPane(Vertical):
         # From the applied range, not from unapplied text in the fields.
         self._apply(*shifted(*self._applied(), forward))
 
+    def check_range(
+        self, start: str, end: str
+    ) -> Result[tuple[date, date], ParseError | EndDatePrecedesStartDateError]:
+        return (
+            parse_date("from", start)
+            .and_then(lambda first: parse_date("to", end).map(lambda last: (first, last)))
+            .map_err(_as_refusal)
+            .and_then(lambda span: period_range(*span, start, end).map_err(_as_refusal))
+        )
+
     def on_range_bar_applied(self, event: RangeBar.Applied) -> None:
         event.stop()
-        # The parse Results are chained, not opened: only `KohleApp` opens a Result.
-        (
-            parse_date("from", event.start)
-            .and_then(lambda start: parse_date("to", event.end).map(lambda end: (start, end)))
-            .map(self._apply_typed)
-            .map_err(lambda err: self.kohle.say(str(err), error=True))
+        # The Results are chained, not opened: only `KohleApp` opens a Result.
+        self.check_range(event.start, event.end).map(self._apply_typed).map_err(
+            lambda err: self.bar.refuse(err, event.field)
         )
 
     def _apply_typed(self, span: tuple[date, date]) -> None:

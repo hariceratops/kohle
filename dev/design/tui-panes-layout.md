@@ -1683,6 +1683,17 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 171
 
+- **`check_range` returns the widened error type** `ParseError | RangeError`
+  (or `| EndDatePrecedesStartDateError` on Accounts); `RangeError` also has a
+  `field`, but only `ParseError` picks the field, as §5.3 says. So a `to`
+  after today refused while `enter` was pressed in `from` marks `from`; tests
+  focus `to` first.
+- **`StatementPane._apply_typed` kept** (applies, then focuses the table);
+  `QueryAccountStatement` still calls `period_range` through `_period_lines`
+  with ISO texts.
+- `test_the_red_is_the_error_red` compares Textual's computed `ansi_red` to
+  Rich's `red` (`ansi == number`).
+
 ### 172
 
 ### 173

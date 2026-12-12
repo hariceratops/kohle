@@ -650,14 +650,25 @@ class Statement:
     lines: list[StatementLine]
 
 
+def period_range(
+    start: date, end: date, start_text: str, end_text: str
+) -> Result[tuple[date, date], EndDatePrecedesStartDateError]:
+    """The range rule of `entries-in-period` and the Accounts lines: `to` after
+    `from`. The texts are what the refusal quotes."""
+    if start >= end:
+        return Result.err(EndDatePrecedesStartDateError(start_text, end_text))
+    return Result.ok((start, end))
+
+
 def _period_lines(
     ctx: DbTransactionContext, account_id: int, start: date, end: date, start_text: str, end_text: str
 ) -> Result[list[StatementLine], JournalError | EndDatePrecedesStartDateError]:
     """The one query behind `entries-in-period` and the TUI's statement, so the
     two list the same lines by construction. The texts are what the refusal
     quotes: the CLI quotes what the user typed."""
-    if start >= end:
-        return Result.err(EndDatePrecedesStartDateError(start_text, end_text))
+    ranged = period_range(start, end, start_text, end_text)
+    if ranged.is_err:
+        return Result.err(ranged.unwrap_err())
     found = query_lines_by_period_service(ctx, account_id, start, end)
     if found.is_err:
         return Result.err(found.unwrap_err())

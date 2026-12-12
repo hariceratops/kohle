@@ -271,6 +271,8 @@ def test_a_refused_range_shows_the_clis_text_and_keeps_the_chart(session_factory
             assert status(app) == message
             assert _chart(app).series == before
             assert _view(app).history == applied
+            bar = _view(app).bar
+            assert (bar.start_input.has_class("-refused"), bar.end_input.has_class("-refused")) == (True, False)
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
