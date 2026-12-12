@@ -110,11 +110,38 @@ def test_a_reader_device_shows_the_badge(ledger, write_config) -> None:
     assert writer.reader is None
 
 
-def test_header_shows_the_ledger_path(session_factory) -> None:
+def test_header_names_the_view_and_not_the_ledger_path(session_factory) -> None:
     app = KohleApp(session_factory, Path("/ledgers/home.db"), None)
 
     async def scenario(pilot) -> None:
-        assert "/ledgers/home.db" in str(app.shell.query_one("#header").render())
+        header = str(app.shell.query_one("#header").render())
+        assert "Accounts" in header
+        assert "/ledgers/home.db" not in header
+
+    drive(app, scenario)
+
+
+def test_footer_hints_only_the_palette_and_help(session_factory) -> None:
+    app = KohleApp(session_factory, Path("/ledgers/home.db"), None)
+
+    async def scenario(pilot) -> None:
+        assert str(app.shell.query_one("#hint").render()) == ": palette  ? keys"
+
+    drive(app, scenario)
+
+
+def test_about_shows_version_ledger_config_and_mode(session_factory, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/cfg")
+    app = KohleApp(session_factory, Path("/ledgers/home.db"), DeviceIsReader(Path("/cfg/kohle/config.toml")))
+
+    async def scenario(pilot) -> None:
+        await pilot.press("6")
+        text = str(app.shell.query_one("#about-facts").content)
+        assert "0.1.0" in text
+        assert "/ledgers/home.db" in text
+        assert "/cfg/kohle/config.toml" in text
+        assert "reader" in text
+        assert "About" in str(app.shell.query_one("#header").render())
 
     drive(app, scenario)
 
@@ -312,13 +339,13 @@ def test_the_palette_offers_the_screens_and_no_theme_or_screenshot(session_facto
 
     async def scenario(pilot) -> None:
         titles = [c.title for c in app.get_system_commands(app.shell)]
-        assert titles[:13] == [
-            "Accounts", "Net worth", "Spending", "Budget", "History", "Import statement",
+        assert titles[:14] == [
+            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement",
             "Net worth chart", "Net worth table", "Net worth sample dates",
             "Budget chart", "Budget table", "Undo", "Redo",
         ]
         assert set(titles) == {
-            "Accounts", "Net worth", "Spending", "Budget", "History", "Import statement",
+            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement",
             "Net worth chart", "Net worth table", "Net worth sample dates",
             "Budget chart", "Budget table", "Undo", "Redo", "Refresh", "Keys", "Quit",
         }
@@ -456,15 +483,15 @@ def test_no_tab_bar_or_footer_is_mounted(session_factory) -> None:
     drive(app, scenario)
 
 
-def test_the_header_names_the_view_the_path_and_the_badge(session_factory) -> None:
+def test_the_header_names_the_view_and_the_badge(session_factory) -> None:
     app = KohleApp(session_factory, Path("/ledgers/home.db"), DeviceIsReader(Path("config.toml")))
 
     async def scenario(pilot) -> None:
-        for key, title in (("1", "Accounts"), ("2", "Net worth"), ("3", "Spending"), ("4", "Budget"), ("5", "History")):
+        for key, title in (("1", "Accounts"), ("2", "Net worth"), ("3", "Spending"), ("4", "Budget"), ("5", "History"), ("6", "About")):
             await pilot.press(key)
             header = _header(app)
             assert header.split()[: 1 + len(title.split())] == ["kohle", *title.split()]
-            assert "/ledgers/home.db" in header
+            assert "/ledgers/home.db" not in header
             assert header.rstrip().endswith("READER")
 
     drive(app, scenario)
@@ -485,7 +512,7 @@ def test_the_palette_shows_net_worth_for_a_fuzzy_name_and_offers_no_statement(se
         await pilot.pause()
         assert app.screen is app.shell
         assert app.shell._current == "net-worth"
-        assert " Net worth " in _header(app)
+        assert "Net worth" in _header(app)
         assert app.shell.current_view().query_one(ContentSwitcher).current == "snapshot"
 
     drive(app, scenario)
@@ -542,5 +569,17 @@ def test_import_refresh_undo_redo_and_quit_keep_their_meaning(session_factory) -
         await pilot.press("q")
         await pilot.pause()
         assert not app.is_running
+
+    drive(app, scenario)
+
+
+def test_a_date_field_shows_a_whole_date_with_the_cursor(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("f")
+        await pilot.pause()
+        field = app.shell.query_one("AccountsView #range-from")
+        assert field.content_size.width >= len("YYYY-MM-DD") + 1
 
     drive(app, scenario)

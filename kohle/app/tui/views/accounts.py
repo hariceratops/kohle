@@ -32,7 +32,7 @@ from kohle.use_cases.edits import Edited
 
 TOP_LEVEL = "(top level)"
 
-# Seconds after the last cursor move before the right pane reads.
+# Holding j or k must not read a statement per row passed.
 FOLLOW_DELAY = 0.15
 
 

@@ -23,7 +23,7 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 ## The shell
 
 ```text
- kohle  Accounts  ~/.local/share/kohle/kohle.db                         READER
+ kohle  Accounts                                                        READER
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ account                  IBAN                                              │
 │ ▾ Assets                 -                                                 │
@@ -31,16 +31,18 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 │ Groceries                -                                                 │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
+ : palette  ? keys
 ```
 
 - The shell shows one view at a time, full screen. Choose a view from the
   command palette (`:` or `ctrl+p`, which matches fuzzily, so `networth` offers
-  `Net worth`) or with `1` to `5`. Importing opens a dialog with `i`.
-- The header shows `kohle`, the name of the view you are on in bold, the
-  ledger path, and a `READER` badge on a device whose `ledger.mode` is
+  `Net worth`) or with `1` to `6`. Importing opens a dialog with `i`.
+- The header shows `kohle`, the name of the view you are on in bold, and a
+  `READER` badge on a device whose `ledger.mode` is
   `reader`.
 - The status line shows the last message, or the last error in red, until the
-  next one replaces it. A long message wraps to at most three lines.
+  next one replaces it. A long message wraps to at most three lines. The line
+  under it hints at the two keys that find all the others: `:` and `?`.
 - `?`, or `Keys` in the palette, opens a popup listing every key the shell and
   the current view answer to right now, so it follows the state: on Net worth
   `v` reads `Chart`, and `Table` after you press it. `escape` or `?` closes
@@ -53,7 +55,7 @@ ledger file, so a change made elsewhere shows after the next refresh.
 
 | Key | Does |
 |---|---|
-| `1`, `2`, `3`, `4`, `5` | Show Accounts, Net worth, Spending, Budget, History |
+| `1`, `2`, `3`, `4`, `5`, `6` | Show Accounts, Net worth, Spending, Budget, History, About |
 | `?` | Show the keys this view answers to; `escape` or `?` closes them |
 | `i` | Open the Import dialog over any view |
 | `v` | On Net worth and Budget: switch between the table and the chart (the help shows `Chart` or `Table`) |
@@ -549,6 +551,13 @@ confirmation. The status line says `Undid group 5: <label>` or `Redid group 5:
 <label>`, and the current screen reloads. An undo or redo that cannot be done
 shows the message `kohle-cli` prints, naming the groups in the way, and writes
 nothing. Both keys are off while a filter is open.
+
+## About
+
+`6`, or `About` in the palette, shows where this kohle runs: its version, the
+ledger file it opened, the `config.toml` it reads (shown whether or not the
+file exists) and the mode, `writer` or `reader (browse only)`. It is how to
+check which ledger you are in, since the header does not carry the path.
 
 ## Import
 

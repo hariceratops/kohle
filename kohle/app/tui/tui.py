@@ -15,6 +15,7 @@ from kohle.app.texts import reverted_text
 from kohle.app.tui.colours import ERROR
 from kohle.app.tui.help import HelpPopup, calendar_keys, keymap
 from kohle.app.tui.views import View
+from kohle.app.tui.views.about import AboutView
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
 from kohle.app.tui.views.history import HistoryView
@@ -35,6 +36,7 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("spending", "Spending", "3", SpendingView),
     ("budget", "Budget", "4", BudgetView),
     ("history", "History", "5", HistoryView),
+    ("about", "About", "6", AboutView),
 )
 
 _GLOBAL_ACTIONS = frozenset({"view", "refresh", "back", "undo", "redo", "import", "help"})
@@ -68,6 +70,7 @@ class Shell(Screen):
     DEFAULT_CSS = """
     Shell #header { height: 1; dock: top; background: $boost; }
     Shell #views { height: 1fr; }
+    Shell #hint { height: 1; color: $text-muted; }
     """
 
     def __init__(self) -> None:
@@ -85,7 +88,7 @@ class Shell(Screen):
         return next(title for view_id, title, _, _ in VIEWS if view_id == self._current)
 
     def _header(self) -> Text:
-        header = Text.assemble("kohle  ", (self._title(), "bold"), "  ", str(self.kohle.ledger))
+        header = Text.assemble("kohle  ", (self._title(), "bold"))
         if self.kohle.reader is not None:
             header.append("  READER", style="bold reverse")
         return header
@@ -98,6 +101,7 @@ class Shell(Screen):
                 widget.id = view_id
                 yield widget
         yield self.status_bar
+        yield Static(": palette  ? keys", id="hint")
 
     def current_view(self) -> View:
         return self.query_one(f"#{self._current}", View)

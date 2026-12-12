@@ -18,15 +18,15 @@ if TYPE_CHECKING:
 
 
 class RangeBar(Horizontal):
-    """Two typed date fields. It parses nothing for the view: it posts the typed
-    text, and the view's `check_range` decides; a refusal comes back through
-    `refuse`. `down` in a field opens a calendar that dims the days
+    """Two typed date fields. It posts the typed text and the view's `check_range`
+    decides whether it is a range; a refusal comes back through `refuse`. Only
+    the calendar parses, to open on the field's date. `down` in a field opens a calendar that dims the days
     `check_range` would refuse."""
 
     DEFAULT_CSS = """
     RangeBar { height: 3; }
     RangeBar Label { padding: 1 1 0 0; }
-    RangeBar Input { width: 14; margin-right: 2; }
+    RangeBar Input { width: 18; margin-right: 2; }
     RangeBar Input.-refused, RangeBar Input.-refused:focus { border: tall ansi_red; color: ansi_red; }
     """
 
