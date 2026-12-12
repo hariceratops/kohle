@@ -211,7 +211,7 @@ class BarChart(Widget, can_focus=True):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("j,down", "cursor_down", "Down", show=False),
         Binding("k,up", "cursor_up", "Up", show=False),
-        Binding("g", "pending_top", "Top", show=False),
+        Binding("g", "pending_top", "Top", show=False, key_display="gg"),
         Binding("home", "cursor_top", "Top", show=False),
         Binding("G,end", "cursor_bottom", "Bottom", show=False),
         Binding("enter", "choose", "Choose", show=False),

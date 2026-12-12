@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding, BindingType
 from textual.screen import Screen
-from textual.widgets import Footer, Static, TabbedContent, TabPane
+from textual.widgets import ContentSwitcher, Static
 
 from kohle.app.texts import reverted_text
 from kohle.app.tui.colours import ERROR
+from kohle.app.tui.help import HelpPopup, keymap
 from kohle.app.tui.views import View
 from kohle.app.tui.views.accounts import AccountsView
 from kohle.app.tui.views.budget import BudgetView
@@ -30,7 +31,7 @@ from kohle.infrastructure.device_config import load_device_config
 from kohle.use_cases.operations import Redo, Undo
 
 # A view with no key is reached from another: the statement opens on `enter`
-# in Accounts, so its tab is hidden.
+# in Accounts, so the palette and the digits do not offer it.
 VIEWS: tuple[tuple[str, str, str | None, type[View]], ...] = (
     ("accounts", "Accounts", "1", AccountsView),
     ("net-worth", "Net worth", "2", NetWorthView),
@@ -40,7 +41,7 @@ VIEWS: tuple[tuple[str, str, str | None, type[View]], ...] = (
     ("statement", "Statement", None, StatementView),
 )
 
-_GLOBAL_ACTIONS = frozenset({"view", "tab", "refresh", "back", "undo", "redo", "import"})
+_GLOBAL_ACTIONS = frozenset({"view", "refresh", "back", "undo", "redo", "import", "help"})
 
 
 class StatusBar(Static):
@@ -59,18 +60,18 @@ class Shell(Screen):
     BINDINGS: ClassVar[list[BindingType]] = [
         *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS if key),
         Binding("i", "import", "Import"),
-        Binding("h,left", "tab(-1)", "Previous tab", show=False),
-        Binding("l,right", "tab(1)", "Next tab", show=False),
         Binding("r", "refresh", "Refresh"),
         Binding("escape", "back", "Back", show=False),
         Binding("u", "undo", "Undo"),
         Binding("ctrl+r", "redo", "Redo"),
         Binding("colon", "app.command_palette", "Palette"),
+        Binding("question_mark", "help", "Keys"),
         Binding("q", "app.quit", "Quit"),
     ]
 
     DEFAULT_CSS = """
     Shell #header { height: 1; dock: top; background: $boost; }
+    Shell #views { height: 1fr; }
     """
 
     def __init__(self) -> None:
@@ -84,23 +85,26 @@ class Shell(Screen):
         assert isinstance(self.app, KohleApp)
         return self.app
 
-    def compose(self) -> ComposeResult:
-        header = Text.assemble("kohle  ", str(self.kohle.ledger))
+    def _title(self) -> str:
+        return next(title for view_id, title, _, _ in VIEWS if view_id == self._current)
+
+    def _header(self) -> Text:
+        header = Text.assemble("kohle  ", (self._title(), "bold"), "  ", str(self.kohle.ledger))
         if self.kohle.reader is not None:
             header.append("  READER", style="bold reverse")
-        yield Static(header, id="header")
-        with TabbedContent(initial=self._current):
-            for view_id, title, _, view in VIEWS:
-                with TabPane(title, id=view_id):
-                    yield view(self.kohle.make_session)
-        yield self.status_bar
-        yield Footer()
+        return header
 
-    def _tabs(self) -> TabbedContent:
-        return self.query_one(TabbedContent)
+    def compose(self) -> ComposeResult:
+        yield Static(self._header(), id="header")
+        with ContentSwitcher(initial=self._current, id="views"):
+            for view_id, _, _, view in VIEWS:
+                widget = view(self.kohle.make_session)
+                widget.id = view_id
+                yield widget
+        yield self.status_bar
 
     def current_view(self) -> View:
-        return self.query_one(f"#{self._current}", TabPane).query_one(View)
+        return self.query_one(f"#{self._current}", View)
 
     @property
     def busy(self) -> bool:
@@ -110,21 +114,33 @@ class Shell(Screen):
         self.current_view().reload()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "back" and not self._back:
+            return False
         return not (action in _GLOBAL_ACTIONS and self.busy)
 
     def show_view(self, view_id: str) -> None:
-        self._tabs().active = view_id
+        if view_id == self._current:
+            return
+        self._back.append(self._current)
+        self._show(view_id)
+
+    def _show(self, view_id: str) -> None:
+        self._current = view_id
+        self.query_one("#views", ContentSwitcher).current = view_id
+        self.query_one("#header", Static).update(self._header())
+        self.reload_current()
+        self.current_view().focus_table()
 
     def run_view_command(self, view_id: str, action: str) -> None:
         self.show_view(view_id)
-        getattr(self.query_one(f"#{view_id}", TabPane).query_one(View), f"action_{action}")()
+        getattr(self.current_view(), f"action_{action}")()
 
     def open_statement(self, account_id: int) -> None:
         self.query_one(StatementView).open(account_id)
         self.show_view("statement")
 
     def on_mount(self) -> None:
-        self._tabs().hide_tab("statement")
+        self._show(self._current)
 
     def open_import(self) -> None:
         self.app.push_screen(ImportDialog())
@@ -132,23 +148,8 @@ class Shell(Screen):
     def action_import(self) -> None:
         self.open_import()
 
-    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
-        event.stop()
-        view_id = event.pane.id
-        assert view_id is not None
-        if view_id != self._current:
-            self._back.append(self._current)
-            self._current = view_id
-        self.reload_current()
-        self.current_view().focus_table()
-
     def action_view(self, view_id: str) -> None:
         self.show_view(view_id)
-
-    def action_tab(self, step: int) -> None:
-        ids = [view_id for view_id, _, key, _ in VIEWS if key]
-        at = ids.index(self._current) if self._current in ids else 0
-        self.show_view(ids[(at + step) % len(ids)])
 
     def action_refresh(self) -> None:
         self.reload_current()
@@ -160,11 +161,11 @@ class Shell(Screen):
         self.kohle.write(lambda: Redo(self.kohle.make_session()).execute(), reverted_text)
 
     def action_back(self) -> None:
-        if not self._back:
-            return
-        target = self._back.pop()
-        self._current = target
-        self._tabs().active = target
+        self._show(self._back.pop())
+
+    def action_help(self) -> None:
+        sections = keymap(self.active_bindings, self.current_view(), self._title(), self.kohle.get_key_display)
+        self.app.push_screen(HelpPopup(sections))
 
 
 class KohleApp(App):
@@ -180,7 +181,7 @@ class KohleApp(App):
         return self.shell
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        return not (action == "command_palette" and self.shell.busy)
+        return not (action == "command_palette" and (self.shell.busy or self.screen is not self.shell))
 
     def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
         for view_id, title, key, _ in VIEWS:
@@ -193,8 +194,9 @@ class KohleApp(App):
         yield SystemCommand("Undo", "Undo the newest change still in effect", self.shell.action_undo)
         yield SystemCommand("Redo", "Revert the newest undo", self.shell.action_redo)
         yield SystemCommand("Refresh", "Reload the current screen", self.shell.reload_current)
+        yield SystemCommand("Keys", "Show the keys this screen answers to", self.shell.action_help)
         # Theming waits for a later release, and screenshots are not a ledger action.
-        yield from (c for c in super().get_system_commands(screen) if c.title in ("Keys", "Quit"))
+        yield from (c for c in super().get_system_commands(screen) if c.title == "Quit")
 
     def say(self, text: str, error: bool = False) -> None:
         self.shell.status_bar.show(text, error)

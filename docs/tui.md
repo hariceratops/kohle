@@ -2,7 +2,7 @@
 
 `kohle-tui` is a terminal application over the same ledger and the same use
 cases as `kohle-cli`. This page lists what it shows and the keys it answers
-to. It starts with the Accounts screen.
+to. It starts with the Accounts view.
 
 ![kohle-tui tour](demo/tui.gif)
 
@@ -23,8 +23,7 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 ## The shell
 
 ```text
- kohle  ~/.local/share/kohle/kohle.db                                   READER
- Accounts
+ kohle  Accounts  ~/.local/share/kohle/kohle.db                         READER
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ account            type       IBAN                          parent        │
 │ ▾ Assets           asset      -                             -             │
@@ -32,18 +31,24 @@ the line `kohle-cli` prints for the same fault, such as `Error: no ledger at
 │ Groceries          expense    -                             -             │
 └──────────────────────────────────────────────────────────────────────────┘
  Last message or error
- 1 Accounts  2 Net worth  3 Spending  4 Budget  5 History  i Import  r Refresh  u Undo  ctrl+r Redo  : Palette  q Quit
 ```
 
-- The header shows the ledger path, and a `READER` badge on a device whose
-  `ledger.mode` is `reader`.
-- The tab bar lists the screens. The statement has no tab: it opens with `enter`
-  on an account, and importing opens a dialog with `i`.
+- The shell shows one view at a time, full screen. There is no tab bar and no
+  footer. Choose a view from the command palette (`:` or `ctrl+p`, which
+  matches fuzzily, so `networth` offers `Net worth`) or with `1` to `5`.
+  The statement is not in the palette: it opens with `enter` on an account,
+  and importing opens a dialog with `i`.
+- The header shows `kohle`, the name of the view you are on in bold, the
+  ledger path, and a `READER` badge on a device whose `ledger.mode` is
+  `reader`.
 - The status line shows the last message, or the last error in red, until the
   next one replaces it. A long message wraps to at most three lines.
-- The footer lists the keys of the screen you are on.
+- `?`, or `Keys` in the palette, opens a popup listing every key the shell and
+  the current view answer to right now, so it follows the state: on Net worth
+  `v` reads `Chart`, and `Table` after you press it. `escape` or `?` closes
+  it, `j` and `k` scroll it, and it writes nothing. In a text field `?` types.
 
-A screen loads when it is shown and again on `r`. kohle does not watch the
+A view loads when it is shown and again on `r`. kohle does not watch the
 ledger file, so a change made elsewhere shows after the next refresh.
 
 ## Keys
@@ -51,15 +56,15 @@ ledger file, so a change made elsewhere shows after the next refresh.
 | Key | Does |
 |---|---|
 | `1`, `2`, `3`, `4`, `5` | Show Accounts, Net worth, Spending, Budget, History |
-| `i` | Open the Import dialog over any screen |
-| `v` | On Net worth and Budget: switch between the table and the chart |
+| `?` | Show the keys this view answers to; `escape` or `?` closes them |
+| `i` | Open the Import dialog over any view |
+| `v` | On Net worth and Budget: switch between the table and the chart (the help shows `Chart` or `Table`) |
 | `s` | On the Net worth chart: cycle the sample dates |
-| `h` / `left`, `l` / `right` | Previous and next tab, where the screen does not use the key itself |
-| `r` | Refresh the current screen |
+| `r` | Refresh the current view |
 | `u` | Undo the newest change still in effect, anywhere in the ledger (on History, the selected group) |
 | `ctrl+r` | Redo: revert the newest undo |
-| `escape` | Go back to the previous tab; at the first tab it does nothing |
-| `:`, `ctrl+p` | Open the command palette, which lists the same screens, Import statement, the chart and table switches, Undo, Redo, Refresh, Keys and Quit |
+| `escape` | Go back to the previous view; on the first view it does nothing |
+| `:`, `ctrl+p` | Open the command palette, which lists the same views, Import statement, the chart and table switches, Undo, Redo, Refresh, Keys (the help) and Quit |
 | `q`, `ctrl+q` | Quit |
 
 In every table:
@@ -105,7 +110,7 @@ Press `e` on the cell to change. The edit is the same as the matching
 
 `escape` closes the input or the picker and writes nothing. While one is open
 every key types into it: `1` to `5`, `i`, `r`, `u` and `ctrl+r` do not switch
-screens, refresh, undo or redo, and `ctrl+p` does not open the palette.
+views, refresh, undo or redo, and `ctrl+p` does not open the palette.
 `ctrl+x` clears only in the IBAN input; in the account input it cuts selected
 text as usual.
 
@@ -257,7 +262,7 @@ switch, and `Net worth sample dates` for `s`.
 
 | Key | Does |
 |---|---|
-| `v` | Switch between the snapshot and the chart; the footer shows `Chart` or `Table`, whichever `v` leads to |
+| `v` | Switch between the snapshot and the chart; the help shows `Chart` or `Table`, whichever `v` leads to |
 | `s` | Cycle the sample dates: all, `mid-month`, `salary` |
 | `f` | Edit the range: focus the `from` field |
 | `tab`, `shift+tab` | Move between `from`, `to` and the chart |
@@ -306,7 +311,7 @@ Spending against caps over a date range, with the same rows as
 
 | Key | Does |
 |---|---|
-| `v` | Switch between the table and the bars; the footer shows `Chart` or `Table`, whichever `v` leads to |
+| `v` | Switch between the table and the bars; the help shows `Chart` or `Table`, whichever `v` leads to |
 | `f` | Edit the range: focus the `from` field |
 | `tab`, `shift+tab` | Move between `from`, `to` and the table or the bars |
 | `enter` in a field | Apply the typed range |
@@ -360,7 +365,7 @@ Imports a statement file through an installed importer plugin, as
 `kohle-cli import-statement` does: the plugin reads the file, then the same use
 case writes the entries as one operation group, which `kohle-cli
 list-operations` shows. Press `i`, or choose `Import statement` in the command
-palette, to open it as a dialog over the current screen; `escape` closes it.
+palette, to open it as a dialog over the current view; `escape` closes it.
 
 ```text
  plugin
@@ -397,7 +402,7 @@ nothing and leaves the dialog open with your fields as they were: a plugin
 error such as a file it cannot parse, a file that cannot be read, an account
 that does not exist, a statement that fails validation, or a failure part-way
 through the entries. These are the messages `kohle-cli
-import-statement` prints. The keys `1`-`5`, `h`, `l`, `r` and `q` type into a
+import-statement` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to close.
 
 ## History
@@ -464,7 +469,7 @@ it.
 |---|---|
 | `j` / `down`, `k` / `up` | Move the selected category; `gg` / `home` and `G` / `end` jump to the first and last. The rows scroll when there are more than fit |
 | `enter` | Show the selected category's sub-accounts over the same range |
-| `escape` | Go up one level; at the top level, go back to the previous tab |
+| `escape` | Go up one level; at the top level, go back to the previous view |
 | `f` | Edit the range: focus the `from` field |
 | `tab`, `shift+tab` | Move between `from`, `to` and the bars |
 | `enter` in a field | Apply the typed range |

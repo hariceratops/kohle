@@ -24,7 +24,7 @@ from kohle.services.unit_services import get_unit_by_identifier_service
 from kohle.use_cases.operations import ListOperations
 from kohle.use_cases.reporting import NetWorthHistory
 from kohle.use_cases.sampling import Role
-from tests.tui_helpers import cli, drive, status, table_rows
+from tests.tui_helpers import cli, drive, help_lines, status, table_rows
 
 TODAY = date(2026, 4, 10)
 ROLES = (None, Role.mid_month, Role.salary)
@@ -381,21 +381,21 @@ def test_only_the_visible_pane_is_read(session_factory, monkeypatch) -> None:
         drive(app, scenario)
 
 
-def test_the_footer_says_where_v_leads_and_offers_f_and_s_only_on_the_chart(session_factory) -> None:
+def test_the_help_says_where_v_leads_and_offers_f_and_s_only_on_the_chart(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
         await pilot.press("2")
         await pilot.pause()
-        bindings = app.screen.active_bindings
-        assert bindings["v"].binding.description == "Chart"
-        assert "s" not in bindings and "f" not in bindings
+        lines = dict(await help_lines(pilot))
+        assert lines["v"] == "Chart"
+        assert "s" not in lines and "f" not in lines
         await pilot.press("v")
         await pilot.pause()
-        bindings = app.screen.active_bindings
-        assert bindings["v"].binding.description == "Table"
-        assert bindings["s"].binding.description == "Samples"
-        assert bindings["f"].binding.description == "Range"
+        lines = dict(await help_lines(pilot))
+        assert lines["v"] == "Table"
+        assert lines["s"] == "Samples"
+        assert lines["f"] == "Range"
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

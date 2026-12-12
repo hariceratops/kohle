@@ -248,14 +248,14 @@ def test_a_rename_shows_in_the_heading_after_refresh(session_factory) -> None:
         drive(app, scenario)
 
 
-def test_the_statement_has_no_tab_of_its_own(session_factory) -> None:
+def test_the_palette_and_the_digits_offer_no_statement(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        tabs = app.shell._tabs()
-        assert not tabs.get_tab("statement").display
-        shown = [tab.id.removeprefix("--content-tab-") for tab in tabs.query("Tab") if tab.display]
-        assert shown == ["accounts", "net-worth", "spending", "budget", "history"]
+        assert "Statement" not in [c.title for c in app.get_system_commands(app.shell)]
+        for key in "12345":
+            await pilot.press(key)
+            assert app.shell._current != "statement"
 
     drive(app, scenario)
 

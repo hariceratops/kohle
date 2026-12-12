@@ -7,15 +7,19 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from textual.command import CommandList
+from textual.widgets import ContentSwitcher, Footer, TabbedContent, TabPane, Tabs
 
 from kohle.app.cli.cli import cli as kohle_cli
 from kohle.app.tui import tui
+from kohle.app.tui.help import HelpPopup
 from kohle.app.tui.tui import KohleApp, startup
+from kohle.app.tui.views.import_statement import ImportDialog
 from kohle.core.result import Result
 from kohle.domain.domain_errors import AccountError, DeviceIsReader
 from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AddAccount, ListAccount
-from tests.tui_helpers import cli, drive, status, table, table_rows
+from tests.tui_helpers import cli, drive, status, table, table_rows, until
 
 BEHIND = "d4e7a8c15b92"
 
@@ -162,7 +166,21 @@ def test_browsing_leaves_list_operations_unchanged(session_factory) -> None:
     before = cli(["list-operations"], session_factory).output
 
     async def scenario(pilot) -> None:
-        for key in ("j", "k", "h", "l", "G", "g", "g", "slash", "a", "escape", "r", "r"):
+        for key in ("j", "k", "h", "l", "G", "g", "g", "slash", "a", "escape", "r", "r", "question_mark", "escape", "2", "3", "4", "5", "1", "escape", "escape"):
+            await pilot.press(key)
+
+    drive(app, scenario)
+
+    assert cli(["list-operations"], session_factory).output == before
+
+
+def test_browsing_leaves_list_operations_unchanged_on_a_reader(session_factory) -> None:
+    app = _seed(session_factory)
+    app.reader = DeviceIsReader(Path("config.toml"))
+    before = cli(["list-operations"], session_factory).output
+
+    async def scenario(pilot) -> None:
+        for key in ("j", "k", "h", "l", "G", "g", "g", "slash", "a", "escape", "r", "r", "question_mark", "escape", "2", "3", "4", "5", "1", "escape", "escape"):
             await pilot.press(key)
 
     drive(app, scenario)
@@ -306,6 +324,11 @@ def test_the_palette_offers_the_screens_and_no_theme_or_screenshot(session_facto
             "Net worth chart", "Net worth table", "Net worth sample dates",
             "Budget chart", "Budget table", "Undo", "Redo", "Refresh", "Keys", "Quit",
         }
+        keys = next(c for c in app.get_system_commands(app.shell) if c.title == "Keys")
+        keys.callback()
+        await pilot.pause()
+        assert isinstance(app.screen, HelpPopup)
+        await pilot.press("escape")
         await pilot.press("colon")
         assert app.screen is not app.shell
         await pilot.press("escape")
@@ -314,7 +337,7 @@ def test_the_palette_offers_the_screens_and_no_theme_or_screenshot(session_facto
     drive(app, scenario)
 
 
-def test_escape_at_the_bottom_of_the_tab_stack_does_nothing(session_factory) -> None:
+def test_escape_at_the_bottom_of_the_view_stack_does_nothing(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
@@ -417,5 +440,109 @@ def test_a_long_message_wraps_to_at_most_three_lines(session_factory) -> None:
         app.say("short")
         await pilot.pause()
         assert app.shell.status_bar.size.height == 1
+
+    drive(app, scenario)
+
+
+def _header(app: KohleApp) -> str:
+    return str(app.shell.query_one("#header").render())
+
+
+def test_no_tab_bar_or_footer_is_mounted(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        for widget in (TabbedContent, Tabs, TabPane, Footer):
+            assert list(app.shell.query(widget)) == []
+
+    drive(app, scenario)
+
+
+def test_the_header_names_the_view_the_path_and_the_badge(session_factory) -> None:
+    app = KohleApp(session_factory, Path("/ledgers/home.db"), DeviceIsReader(Path("config.toml")))
+
+    async def scenario(pilot) -> None:
+        for key, title in (("1", "Accounts"), ("2", "Net worth"), ("3", "Spending"), ("4", "Budget"), ("5", "History")):
+            await pilot.press(key)
+            header = _header(app)
+            assert header.split()[: 1 + len(title.split())] == ["kohle", *title.split()]
+            assert "/ledgers/home.db" in header
+            assert header.rstrip().endswith("READER")
+
+    drive(app, scenario)
+
+
+def test_the_palette_shows_net_worth_for_a_fuzzy_name_and_offers_no_statement(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("colon")
+        await pilot.pause()
+        palette = app.screen
+        listed = palette.query_one(CommandList)
+        await pilot.press(*"networth")
+        await until(pilot, lambda: listed.option_count > 0 and "Net worth" in str(listed.get_option_at_index(0).prompt))
+        assert not any("Statement" in str(listed.get_option_at_index(i).prompt) for i in range(listed.option_count))
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.screen is app.shell
+        assert app.shell._current == "net-worth"
+        assert " Net worth " in _header(app)
+        assert app.shell.current_view().query_one(ContentSwitcher).current == "snapshot"
+
+    drive(app, scenario)
+
+
+def test_escape_walks_the_back_stack_and_stops_at_the_first_view(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("2", "4")
+        assert app.shell._current == "budget"
+        await pilot.press("escape")
+        assert app.shell._current == "net-worth"
+        await pilot.press("escape")
+        assert app.shell._current == "accounts"
+        await pilot.press("escape", "escape")
+        assert app.shell._current == "accounts"
+        assert app.is_running
+
+    drive(app, scenario)
+
+
+@pytest.mark.parametrize("view_id", ["2", "4", "5"])
+@pytest.mark.parametrize("key", ["h", "l", "left", "right"])
+def test_h_and_l_do_not_switch_views(session_factory, view_id, key) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press(view_id)
+        shown = app.shell._current
+        await pilot.press(key)
+        assert app.shell._current == shown
+        assert app.shell._back == ["accounts"]
+
+    drive(app, scenario)
+
+
+def test_import_refresh_undo_redo_and_quit_keep_their_meaning(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        assert isinstance(app.screen, ImportDialog)
+        await pilot.press("escape")
+        await pilot.pause()
+        AddAccount(session_factory()).execute("Rent", AccountType.expense).unwrap()
+        await pilot.press("r")
+        assert "Rent" in _names(app)
+        await pilot.press("u")
+        assert "Rent" not in _names(app)
+        await pilot.press("ctrl+r")
+        assert "Rent" in _names(app)
+        await pilot.press("q")
+        await pilot.pause()
+        assert not app.is_running
 
     drive(app, scenario)

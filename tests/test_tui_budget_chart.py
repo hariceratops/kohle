@@ -25,7 +25,7 @@ from kohle.core.result import Result
 from kohle.domain.domain_errors import CapError
 from kohle.use_cases.budgeting import BudgetReport, BudgetRow, Period, QueryBudget
 from tests.test_tui_reports import BUDGET_TODAY, _cli_budget, _seed_budget
-from tests.tui_helpers import chart_text, cli, drive, status, table_rows
+from tests.tui_helpers import chart_text, cli, drive, help_lines, status, table_rows
 
 SUMMARY = ("Unclassified Expense", "(uncapped)")
 
@@ -324,8 +324,7 @@ def test_resizing_drops_the_axis_then_the_label_then_the_note_but_never_the_over
     async def scenario(pilot) -> None:
         await pilot.press("4", "v")
         for width in (120, 80, 60, 50, 40):
-            # The chart's region is two cells narrower than the terminal.
-            await pilot.resize_terminal(width + 2, 30)
+            await pilot.resize_terminal(width, 30)
             await pilot.pause()
             assert _chart(app).size.width == width
             seen[width] = chart_text(app, "budget")
@@ -363,19 +362,22 @@ def test_below_the_minimum_the_message_points_to_v_and_resizing_back_restores_th
     assert "█" in seen[2] and "+650.00" in seen[2]
 
 
-def test_the_footer_says_where_v_leads(session_factory) -> None:
+def test_the_help_says_where_v_leads(session_factory) -> None:
     app = _seed_budget(session_factory)
+
+    async def v_reads(pilot) -> str:
+        return dict(await help_lines(pilot))["v"]
 
     async def scenario(pilot) -> None:
         await pilot.press("4")
         await pilot.pause()
-        assert app.screen.active_bindings["v"].binding.description == "Chart"
+        assert await v_reads(pilot) == "Chart"
         await pilot.press("v")
         await pilot.pause()
-        assert app.screen.active_bindings["v"].binding.description == "Table"
+        assert await v_reads(pilot) == "Table"
         await pilot.press("v")
         await pilot.pause()
-        assert app.screen.active_bindings["v"].binding.description == "Chart"
+        assert await v_reads(pilot) == "Chart"
 
     with time_machine.travel(BUDGET_TODAY, tick=True):
         drive(app, scenario)
