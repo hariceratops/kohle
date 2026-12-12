@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import ClassVar
 
@@ -24,6 +25,7 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
 from kohle.core.result import Result
+from kohle.domain.models import AccountType
 from kohle.use_cases.edits import Edited
 from kohle.use_cases.journal import (
     QueryAccountStatement,
@@ -32,6 +34,14 @@ from kohle.use_cases.journal import (
 )
 
 NO_ACCOUNT = "Open an account's statement with enter on the Accounts screen."
+
+# A debit raises an asset or expense account and lowers the others.
+_DEBIT_RAISES = frozenset({AccountType.asset, AccountType.expense})
+
+
+def signed(line: StatementLine, account_type: AccountType) -> StatementLine:
+    raises = line.is_debit == (account_type in _DEBIT_RAISES)
+    return line if raises else replace(line, quantity=-line.quantity)
 
 
 def default_range(today: date) -> tuple[date, date]:
@@ -46,15 +56,14 @@ def description_said(row: StatementLine, edited: Edited[str], shown: str) -> str
 def statement_table(
     make_session: Callable[[], Session],
 ) -> Result[TableController[StatementLine], TableEditorBuildFailed]:
-    columns = ["entry_date", "description", "is_debit", "quantity", "unit"]
+    columns = ["entry_date", "description", "quantity", "unit"]
     return (
         TableControllerBuilder.for_model(StatementLine, key="line_id")
         .edit_policy(
             EditPolicyBuilder.for_model(StatementLine)
             .visible(columns)
-            .headers({"entry_date": "date", "is_debit": "side"})
-            .render("is_debit", lambda row: "dr" if row.is_debit else "cr")
-            .render("quantity", lambda row: f"{row.quantity.normalize():f}")
+            .headers({"entry_date": "date"})
+            .render("quantity", lambda row: f"{row.quantity.normalize():+f}")
             .readonly([c for c in columns if c != "description"])
             .build()
         )
@@ -109,7 +118,7 @@ class StatementView(View):
             self.table.show([])
             return False
         self.heading.update(Text(f"Statement: {statement.account}"))
-        self.table.show(statement.lines)
+        self.table.show([signed(line, statement.account_type) for line in statement.lines])
         return True
 
     def reload(self) -> None:

@@ -4,18 +4,21 @@ Issue 154."""
 
 import re
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
+import pytest
 import time_machine
 from click.testing import CliRunner
 
 from kohle.app.cli.cli import cli as kohle_cli
 from kohle.app.tui.tui import KohleApp
 from kohle.app.tui.views import statement as statement_module
-from kohle.app.tui.views.statement import StatementView, default_range
+from kohle.app.tui.views.statement import StatementView, default_range, signed
 from kohle.domain.domain_errors import EndDatePrecedesStartDateError
 from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import AddAccount
+from kohle.use_cases.journal import StatementLine
 from tests.tui_helpers import cli, drive, status, table_rows
 
 TODAY = date(2026, 3, 30)
@@ -35,15 +38,15 @@ def _seed(session_factory) -> KohleApp:
 
 
 def _cli_cells(session_factory, start: str, end: str) -> list[list[str]]:
-    """The CLI's rows as date, description, side, quantity, unit."""
+    """The CLI's rows as date, description, signed quantity, unit, for the asset account Checking."""
     output = cli(["entries-in-period", "Checking", start, end], session_factory).output
     rows = [re.split(r"\s{2,}", line.strip()) for line in output.splitlines()[2:]]
-    return [[row[1], row[2], row[4], row[5], row[6]] for row in rows]
+    return [[row[1], row[2], ("+" if row[4] == "dr" else "-") + row[5], row[6]] for row in rows]
 
 
 def _same_cells(shown: list[list[str]], expected: list[list[str]]) -> None:
     # The CLI rounds quantities to cents; the view shows them in full.
-    assert [[*r[:3], float(r[3]), r[4]] for r in shown] == [[*r[:3], float(r[3]), r[4]] for r in expected]
+    assert [[*r[:2], float(r[2]), r[3]] for r in shown] == [[*r[:2], float(r[2]), r[3]] for r in expected]
 
 
 def _range(app: KohleApp) -> tuple[str, str]:
@@ -85,7 +88,7 @@ def test_statement_before_an_account_is_opened(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("2")
+        app.shell.show_view("statement")
         await pilot.pause()
         assert str(app.shell.query_one(StatementView).heading.content) == statement_module.NO_ACCOUNT
         assert table_rows(app, "statement") == []
@@ -243,3 +246,36 @@ def test_a_rename_shows_in_the_heading_after_refresh(session_factory) -> None:
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
+
+
+def test_the_statement_has_no_tab_of_its_own(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        tabs = app.shell._tabs()
+        assert not tabs.get_tab("statement").display
+        shown = [tab.id.removeprefix("--content-tab-") for tab in tabs.query("Tab") if tab.display]
+        assert shown == ["accounts", "net-worth", "spending", "budget", "history"]
+
+    drive(app, scenario)
+
+
+def _line(is_debit: bool) -> StatementLine:
+    return StatementLine(1, 1, date(2026, 3, 5), "x", None, is_debit, Decimal(5), "EUR", Decimal(5), None)
+
+
+@pytest.mark.parametrize(
+    ("account_type", "is_debit", "sign"),
+    [
+        (AccountType.asset, True, 1),
+        (AccountType.asset, False, -1),
+        (AccountType.expense, True, 1),
+        (AccountType.expense, False, -1),
+        (AccountType.liability, False, 1),
+        (AccountType.liability, True, -1),
+        (AccountType.income, False, 1),
+        (AccountType.income, True, -1),
+    ],
+)
+def test_a_line_is_signed_by_what_it_does_to_the_balance(account_type, is_debit, sign) -> None:
+    assert signed(_line(is_debit), account_type).quantity == 5 * sign

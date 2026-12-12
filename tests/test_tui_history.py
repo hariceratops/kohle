@@ -80,7 +80,7 @@ def test_refused_undo_names_the_blocking_groups(session_factory) -> None:
     before = _groups(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("6")
+        await pilot.press("5")
         await pilot.pause()
         await pilot.press("G")
         await pilot.press("u")
@@ -118,7 +118,7 @@ def test_history_lists_groups_and_undoes_the_selected_one(session_factory) -> No
     app = _app(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("6")
+        await pilot.press("5")
         await pilot.pause()
         rows = table_rows(app, "history")
         assert rows == [
@@ -144,7 +144,7 @@ def test_history_u_ignores_the_filter_input(session_factory) -> None:
     app = _app(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("6", "slash", "u")
+        await pilot.press("5", "slash", "u")
         await pilot.pause()
         assert table(app, "history").filter_input.value == "u"
         assert isinstance(app.focused, Input)

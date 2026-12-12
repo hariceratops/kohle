@@ -146,7 +146,7 @@ def test_tab_seven_starts_on_thirty_days_ending_today_and_matches_the_cli(sessio
     expected = _cli_levels(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         view = _view(app)
         assert app.shell._current == "spending"
@@ -165,7 +165,7 @@ def test_the_default_range_is_the_cli_default(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         assert _view(app).range == (date(2026, 6, 2), date(2026, 7, 1))
         total = _text(_view(app).strip).split(" · ")[0]
@@ -179,7 +179,7 @@ def test_bars_are_largest_first_and_share_one_scale(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         lines = chart_text(app, "spending").splitlines()
         assert [b.name for b in _chart(app).rows] == ["Food/", "Rent", "Unclassified Expense"]
@@ -197,7 +197,7 @@ def test_enter_drills_over_the_same_range_and_matches_the_cli_level(session_fact
     expected = _cli_levels(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "enter")
+        await pilot.press("3", "enter")
         await pilot.pause()
         view = _view(app)
         assert view.path == [(view.path[0][0], "Food")]
@@ -214,7 +214,7 @@ def test_enter_on_a_leaf_says_it_has_no_sub_accounts(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "j", "enter")
+        await pilot.press("3", "j", "enter")
         await pilot.pause()
         assert status(app) == "Rent has no sub-accounts"
         assert _status_style(app) == ""
@@ -229,7 +229,7 @@ def test_escape_goes_up_to_the_category_then_is_the_global_back(session_factory)
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("2", "7", "enter", "j")
+        await pilot.press("2", "3", "enter", "j")
         await pilot.pause()
         assert _chart(app).cursor == 1
         await pilot.press("escape")
@@ -241,7 +241,7 @@ def test_escape_goes_up_to_the_category_then_is_the_global_back(session_factory)
 
         await pilot.press("escape")
         await pilot.pause()
-        assert app.shell._current == "statement"
+        assert app.shell._current == "net-worth"
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -251,7 +251,7 @@ def test_brackets_step_by_the_range_length_and_a_step_past_today_is_refused(sess
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "left_square_bracket")
+        await pilot.press("3", "left_square_bracket")
         await pilot.pause()
         view = _view(app)
         assert view.range == (date(2026, 5, 2), date(2026, 5, 31))
@@ -277,7 +277,7 @@ def test_a_typed_range_applies_with_enter_and_keeps_the_level(session_factory) -
     expected = _cli_levels(session_factory, "--from", "2026-06-01", "--to", "2026-06-04")
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "enter", "f")
+        await pilot.press("3", "enter", "f")
         view = _view(app)
         view.bar.start_input.value = "2026-06-01"
         view.bar.end_input.value = "2026-06-04"
@@ -296,7 +296,7 @@ def test_a_range_change_that_empties_the_drilled_category_still_lets_escape_go_u
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "enter", "left_square_bracket")
+        await pilot.press("3", "enter", "left_square_bracket")
         await pilot.pause()
         assert chart_text(app, "spending").strip() == "No spending under Food in this range"
         await pilot.press("escape")
@@ -319,7 +319,7 @@ def test_bad_input_shows_the_clis_message_and_keeps_the_last_range(session_facto
     ]
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         view = _view(app)
         before = list(_chart(app).rows)
@@ -344,7 +344,7 @@ def test_an_emptied_field_means_its_default(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "f")
+        await pilot.press("3", "f")
         view = _view(app)
         view.bar.start_input.value = ""
         view.bar.end_input.value = "2026-06-20"
@@ -360,7 +360,7 @@ def test_no_spending_is_one_line(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "f")
+        await pilot.press("3", "f")
         view = _view(app)
         view.bar.start_input.value = "2026-01-01"
         view.bar.end_input.value = "2026-01-31"
@@ -378,7 +378,7 @@ def test_a_level_of_only_refunds_says_so_and_lists_them(session_factory) -> None
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "f")
+        await pilot.press("3", "f")
         view = _view(app)
         view.bar.start_input.value = "2026-06-10"
         view.bar.end_input.value = "2026-06-10"
@@ -395,7 +395,7 @@ def test_below_the_minimum_the_rows_are_plain_text_and_enter_still_drills(sessio
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.resize_terminal(34, 14)
         await pilot.pause()
         plain = chart_text(app, "spending")
@@ -424,7 +424,7 @@ def test_forty_categories_scroll_with_j_G_and_gg(session_factory) -> None:
     app = KohleApp(session_factory, Path("test.db"), None)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.resize_terminal(140, 30)
         await pilot.pause()
         chart = _chart(app)
@@ -453,7 +453,7 @@ def test_it_works_on_a_reader_device(session_factory) -> None:
     expected = _cli_levels(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7", "enter")
+        await pilot.press("3", "enter")
         await pilot.pause()
         assert _shown(app) == expected["Food"]
         assert not status(app)
@@ -466,7 +466,7 @@ def test_a_failed_read_shows_the_error_and_empties_the_screen(session_factory, m
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         assert _chart(app).rows
         monkeypatch.setattr(QuerySpending, "execute", lambda self, *a: Result.err(AccountError("the tree is gone")))
@@ -485,11 +485,11 @@ def test_the_tab_the_footer_keys_and_the_palette_entry_exist(session_factory) ->
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("7")
+        await pilot.press("3")
         await pilot.pause()
         assert app.shell.query_one("#spending").id == "spending"
         shown = {b.key for b in Binding.make_bindings(app.shell.BINDINGS) if b.show}
-        assert "7" in shown
+        assert "3" in shown
         keys = {b.key for b in Binding.make_bindings(SpendingView.BINDINGS) if b.show}
         assert keys == {"f", "left_square_bracket", "right_square_bracket"}
         assert "Spending" in [c.title for c in app.get_system_commands(app.shell)]

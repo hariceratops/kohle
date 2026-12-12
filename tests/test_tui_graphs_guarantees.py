@@ -11,13 +11,11 @@ from typing import Any
 import pytest
 import time_machine
 from textual.pilot import Pilot
-from textual.widgets import Input
 
 from kohle.app.tui.tui import KohleApp, startup
 from kohle.app.tui.widgets.charts.line_chart import LineChart
 from kohle.core.result import Result
 from kohle.domain.domain_errors import AccountError
-from kohle.use_cases.accounts import ListAccount
 from kohle.use_cases.journal import QueryAccountStatement
 from kohle.use_cases.operations import ListOperations
 from kohle.use_cases.reporting import ValuedNetWorth
@@ -89,9 +87,9 @@ def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(dev
 
     async def scenario(pilot: Pilot) -> None:
         for keys in (
-            ("3", "v", "r", "s", "r", "s", "s", "v", "r", "v"),
+            ("2", "v", "r", "s", "r", "s", "s", "v", "r", "v"),
             ("4", "r", "v", "r", "v"),
-            ("7", "enter", "r", "escape", "r", "left_square_bracket", "right_square_bracket", "r"),
+            ("3", "enter", "r", "escape", "r", "left_square_bracket", "right_square_bracket", "r"),
         ):
             for key in keys:
                 await _press(pilot, key)
@@ -108,8 +106,8 @@ def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(dev
     ("keys", "view_id", "text"),
     [
         (("4", "v"), "budget", lambda app: chart_text(app, "budget")),
-        (("3", "v"), "net-worth", lambda app: app.shell.query_one(LineChart).render().plain),
-        (("7",), "spending", lambda app: chart_text(app, "spending")),
+        (("2", "v"), "net-worth", lambda app: app.shell.query_one(LineChart).render().plain),
+        (("3",), "spending", lambda app: chart_text(app, "spending")),
     ],
     ids=["budget", "net-worth", "spending"],
 )
@@ -153,10 +151,9 @@ def _rows(view_id: str) -> Callable[[KohleApp], bool]:
 # Accounts, Budget, Spending and the Net worth chart have their own Result-error tests
 # (test_tui_shell, test_tui_budget_chart, test_tui_spending, test_tui_net_worth_chart).
 SCREENS = {
-    "statement": Screen(QueryAccountStatement, ("1", "enter", "2"), _rows("statement")),
-    "net-worth": Screen(ValuedNetWorth, ("3",), _rows("net-worth")),
-    "history": Screen(ListOperations, ("6",), _rows("history")),
-    "import": Screen(ListAccount, ("5",), lambda app: True),
+    "statement": Screen(QueryAccountStatement, ("1", "enter"), _rows("statement")),
+    "net-worth": Screen(ValuedNetWorth, ("2",), _rows("net-worth")),
+    "history": Screen(ListOperations, ("5",), _rows("history")),
 }
 
 
@@ -167,31 +164,17 @@ def test_a_result_error_from_the_read_empties_the_screen_and_r_restores_it(
     screen = SCREENS[name]
     original = screen.use_case.execute  # type: ignore[attr-defined]
 
-    async def suggestion(pilot: Pilot) -> str | None:
-        field = app.shell.query_one("#import").query_one("#import-cash", Input)
-        assert field.suggester is not None
-        return await field.suggester.get_suggestion("cas")
-
     async def scenario(pilot: Pilot) -> None:
         await _press(pilot, *screen.keys)
-        if name == "import":
-            assert await suggestion(pilot) == "Cash"
-        else:
-            assert screen.ready(app)
+        assert screen.ready(app)
         monkeypatch.setattr(screen.use_case, "execute", lambda self, *a: Result.err(AccountError("the read failed")))
         await _press(pilot, "r")
         assert status(app) == "the read failed"
-        if name == "import":
-            assert await suggestion(pilot) is None
-        else:
-            assert not screen.ready(app)
+        assert not screen.ready(app)
         assert app.is_running
         monkeypatch.setattr(screen.use_case, "execute", original)
         await _press(pilot, "r")
-        if name == "import":
-            assert await suggestion(pilot) == "Cash"
-        else:
-            assert screen.ready(app)
+        assert screen.ready(app)
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

@@ -26,16 +26,16 @@ Type "kohle-tui" Enter
 Sleep 2s
 Type "jjj" Sleep 1s
 Type "1" Sleep 1s
-Type "3" Sleep 2s
+Type "2" Sleep 2s
 Type "v" Sleep 3s
 Type "v" Sleep 1s
+Type "3" Sleep 3s
+Enter Sleep 2s
+Escape Sleep 2s
 Type "4" Sleep 2s
 Type "v" Sleep 3s
 Type "v" Sleep 1s
-Type "7" Sleep 3s
-Enter Sleep 2s
-Escape Sleep 2s
-Type "6" Sleep 2s
+Type "5" Sleep 2s
 Type "1" Sleep 1s
 Type "q"
 Sleep 1s

@@ -80,7 +80,7 @@ def test_net_worth_matches_the_cli(session_factory) -> None:
     cli_estimates = next(line for line in lines if "holdings estimated" in line)
 
     async def scenario(pilot) -> None:
-        await pilot.press("3")
+        await pilot.press("2")
         await pilot.pause()
         view = app.shell.query_one(NetWorthView)
         strip = view.strip.content
@@ -120,7 +120,7 @@ def test_net_worth_hides_subtotals_on_a_euro_only_ledger(session_factory) -> Non
     lines = _cli_lines(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("3")
+        await pilot.press("2")
         await pilot.pause()
         assert not any("in EUR" in line for line in lines)
         assert table_rows(app, "net-worth", 1) == []
