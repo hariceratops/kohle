@@ -221,7 +221,7 @@ def test_noop_edit_says_nothing_changed(ledger) -> None:
         await pilot.pause()
         assert status(app) == "Account Groceris already has that name; nothing changed"
         assert not table(app, "accounts").busy
-        await _edit(pilot, app, "Groceris", 1)
+        await _edit(pilot, app, "Groceris", 2)
         await pilot.press("ctrl+x")
         await pilot.pause()
         assert status(app) == "Groceris has no IBAN; nothing changed"
@@ -239,7 +239,7 @@ def test_iban_clear_and_parent_top_level_choice(ledger) -> None:
     before = _groups(ledger)
 
     async def scenario(pilot: Pilot) -> None:
-        await _edit(pilot, app, "Groceris", 1, "")
+        await _edit(pilot, app, "Groceris", 2, "")
         await pilot.press("enter")
         await pilot.pause()
         assert status(app) == str(EmptyIBAN())
@@ -250,7 +250,7 @@ def test_iban_clear_and_parent_top_level_choice(ledger) -> None:
         assert _account(ledger, "Groceris").iban == IBAN
         assert _groups(ledger) == before + 1
 
-        await _edit(pilot, app, "Groceris", 1)
+        await _edit(pilot, app, "Groceris", 2)
         assert _editor(app).value == IBAN
         await pilot.press("ctrl+x")
         await pilot.pause()
@@ -302,7 +302,7 @@ def test_a_clearable_editor_is_the_only_one_that_binds_ctrl_x(ledger) -> None:
         await _edit(pilot, app, "Groceris", 0)
         assert table(app, "accounts").check_action("clear_cell", ()) is False
         await pilot.press("escape")
-        await _edit(pilot, app, "Groceris", 1)
+        await _edit(pilot, app, "Groceris", 2)
         assert table(app, "accounts").check_action("clear_cell", ()) is True
 
     drive(app, scenario)
@@ -406,7 +406,7 @@ def test_the_cell_editor_sits_over_the_cursor_cell_after_scrolling(session_facto
 
     async def scenario(pilot: Pilot) -> None:
         await pilot.press("G")
-        await pilot.press("w")
+        await pilot.press("w", "w")
         await pilot.pause()
         grid = table(app, "accounts").grid
         assert grid.scroll_y > 0 and grid.scroll_x > 0

@@ -152,7 +152,7 @@ def test_write_use_cases_are_exactly_the_covered_set() -> None:
 def test_every_key_appears_in_the_guide() -> None:
     names = {
         "colon": ":", "slash": "/", "left_square_bracket": "[", "right_square_bracket": "]",
-        "question_mark": "?", "left_curly_bracket": "{", "right_curly_bracket": "}", "g": "gg",
+        "question_mark": "?", "less_than_sign": "<", "greater_than_sign": ">", "left_curly_bracket": "{", "right_curly_bracket": "}", "g": "gg",
     }
     guide = (Path(__file__).parent.parent / "docs" / "tui.md").read_text()
     shown: set[str] = set()

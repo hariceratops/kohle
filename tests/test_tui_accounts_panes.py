@@ -348,10 +348,10 @@ def test_the_tree_shows_the_indented_name_and_the_iban(session_factory) -> None:
 
     async def scenario(pilot) -> None:
         assert table_rows(app, "accounts") == [
-            ["▾ Assets", "-"],
-            ["    Checking", "DE89370400440532013000"],
-            ["    Savings", "-"],
-            ["  Groceries", "-"],
+            ["▾ Assets", "asset", "-"],
+            ["    Checking", "asset", "DE89370400440532013000"],
+            ["    Savings", "asset", "-"],
+            ["  Groceries", "expense", "-"],
         ]
 
     _run(app, scenario)
@@ -432,5 +432,71 @@ def test_m_on_a_reader_device_is_refused_before_the_picker_opens(session_factory
         assert status(app) == str(reader)
         assert app.screen is app.shell
         assert not table(app, "accounts").busy
+
+    _run(app, scenario)
+
+
+def _tree_share(app) -> float:
+    tree = app.shell.query_one("#accounts-tree")
+    return tree.size.width / (tree.size.width + app.shell.query_one("StatementPane").size.width)
+
+
+def test_the_tree_takes_30_percent_and_resizes_in_steps_within_limits(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        assert abs(_tree_share(app) - 0.30) < 0.03
+        await pilot.press("greater_than_sign")
+        await pilot.pause()
+        assert abs(_tree_share(app) - 0.35) < 0.03
+        for _ in range(20):
+            await pilot.press("greater_than_sign")
+        await pilot.pause()
+        assert abs(_tree_share(app) - 0.70) < 0.03
+        for _ in range(30):
+            await pilot.press("less_than_sign")
+        await pilot.pause()
+        assert abs(_tree_share(app) - 0.15) < 0.03
+
+    drive(app, scenario)
+
+
+def test_the_tree_width_survives_leaving_accounts_and_the_help_lists_the_keys(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("greater_than_sign", "greater_than_sign", "2", "1")
+        await pilot.pause()
+        assert abs(_tree_share(app) - 0.40) < 0.03
+        lines = await help_lines(pilot)
+        assert any("<" in keys and "Narrow" in what for keys, what in lines)
+        assert any(">" in keys and "Widen" in what for keys, what in lines)
+
+    drive(app, scenario)
+
+
+def test_the_tree_groups_top_level_accounts_by_type_and_sorts_siblings_by_name(session_factory) -> None:
+    for name, kind, parent in (
+        ("Salary", "income", None),
+        ("Food", "expense", None),
+        ("Loan", "liability", None),
+        ("Bank", "asset", None),
+        ("Zeta", "asset", "Bank"),
+        ("Alpha", "asset", "Bank"),
+    ):
+        args = ["add-account", name, "--type", kind, *(["--parent", parent] if parent else [])]
+        assert cli(args, session_factory).exit_code == 0
+    app = KohleApp(session_factory, Path("test.db"), None)
+
+    async def scenario(pilot) -> None:
+        rows = table_rows(app, "accounts")
+        assert [(r[0].strip(" ▾▸"), r[1]) for r in rows] == [
+            ("Bank", "asset"),
+            ("Alpha", "asset"),
+            ("Zeta", "asset"),
+            ("Loan", "liability"),
+            ("Salary", "income"),
+            ("Food", "expense"),
+        ]
 
     _run(app, scenario)

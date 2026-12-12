@@ -21,6 +21,7 @@ from kohle.app.tui.widgets.table_editor.table_editor_build_errors import (
     TableEditorBuildFailed,
 )
 from kohle.core.result import Result
+from kohle.domain.models import AccountType
 from kohle.use_cases.accounts import (
     AccountRow,
     ListAccount,
@@ -34,6 +35,19 @@ TOP_LEVEL = "(top level)"
 
 # Holding j or k must not read a statement per row passed.
 FOLLOW_DELAY = 0.15
+
+TREE_SHARE = 30
+RESIZE_STEP = 5
+MIN_SHARE, MAX_SHARE = 15, 70
+
+
+_TYPE_ORDER = {AccountType.asset: 0, AccountType.liability: 1, AccountType.income: 2, AccountType.expense: 3}
+
+
+def grouped(rows: Sequence[AccountRow]) -> list[AccountRow]:
+    """Top-level accounts by type, then every sibling set by name: the tree
+    keeps the order it is given within each parent."""
+    return sorted(rows, key=lambda row: (_TYPE_ORDER[row.type], row.name.casefold()))
 
 
 def renamed_said(row: AccountRow, edited: Edited[str], shown: str) -> str:
@@ -61,8 +75,10 @@ def accounts_table(
         .tree(parent="parent_id")
         .edit_policy(
             EditPolicyBuilder.for_model(AccountRow)
-            .visible(["name", "iban"])
+            .visible(["name", "type", "iban"])
             .headers({"name": "account", "iban": "IBAN"})
+            .render("type", lambda row: row.type.value)
+            .readonly(["type"])
             .build()
         )
         .editor("name", ColumnEditorBuilder.for_use_case(RenameAccount, AccountRow, key="id", said=renamed_said).build())
@@ -87,6 +103,8 @@ class AccountsView(View):
         Binding("h,left", "pane('left')", "Accounts pane"),
         Binding("l,right", "pane('right')", "Lines pane"),
         Binding("m", "move", "Move"),
+        Binding("less_than_sign", f"resize({-RESIZE_STEP})", "Narrow tree"),
+        Binding("greater_than_sign", f"resize({RESIZE_STEP})", "Widen tree"),
         Binding("f", "edit_range", "Range"),
         Binding("left_square_bracket", "shift(False)", "Earlier"),
         Binding("right_square_bracket", "shift(True)", "Later"),
@@ -94,16 +112,17 @@ class AccountsView(View):
 
     DEFAULT_CSS = """
     AccountsView > Horizontal { height: 1fr; }
-    AccountsView #accounts-tree { width: 40%; }
     """
 
     def __init__(self, make_session: Callable[[], Session]) -> None:
         super().__init__(make_session)
         self._follow: Timer | None = None
+        self._share = TREE_SHARE
 
     def compose(self) -> ComposeResult:
         self.accounts = TableEditor(accounts_table(self.make_session))
         self.accounts.id = "accounts-tree"
+        self.accounts.styles.width = f"{self._share}%"
         self.pane = StatementPane(self.make_session)
         with Horizontal():
             yield self.accounts
@@ -111,7 +130,7 @@ class AccountsView(View):
 
     def reload(self) -> None:
         rows = self.kohle.read(lambda: ListAccount(self.make_session()).execute())
-        self.accounts.show(rows or [])
+        self.accounts.show(grouped(rows or []))
         self._stop_follow()
         self.pane.reload(self.accounts.chosen_row())
 
@@ -125,6 +144,10 @@ class AccountsView(View):
         if action == "move":
             return self.accounts.grid.has_focus
         return True
+
+    def action_resize(self, step: int) -> None:
+        self._share = min(MAX_SHARE, max(MIN_SHARE, self._share + step))
+        self.accounts.styles.width = f"{self._share}%"
 
     def action_move(self) -> None:
         self.accounts.edit_column("parent_id", "parent")

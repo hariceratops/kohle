@@ -82,14 +82,22 @@ until it closes.
 ## Accounts
 
 Accounts has two panes. The left pane is the accounts tree, each account with
-its name and IBAN, children indented under their parent. `-` means the account
+its name, type and IBAN, children indented under their parent. Top-level
+accounts are grouped by type (asset, liability, income, expense) and every
+set of siblings is sorted by name. `-` means the account
 has no IBAN. The right pane shows the lines posted to the
 account the cursor is on, and follows the cursor: move down the tree and the
 right pane shows the next account. It reads once the cursor has rested for a
 moment, so a quick run of `j` presses reads once, and always ends on the
 highlighted account.
 
-Accounts opens with the left pane focused.
+A line whose description starts with `Classify: ` or `Reclassify: ` (the entry
+classifying a line posts) shows without that prefix; the stored text, the CLI
+and History keep it.
+
+Accounts opens with the left pane focused. The tree takes 30% of the width and
+the lines the rest; `<` and `>` change the split, and kohle keeps it while it
+runs.
 
 | Key | Does |
 |---|---|
@@ -99,6 +107,7 @@ Accounts opens with the left pane focused.
 | `enter` | In the tree, collapse or expand an account that has children; on an account with none it does nothing |
 | `e` | Edit the cell: account or IBAN in the tree, the description on a line |
 | `m` | In the tree, move the account under another parent (see below) |
+| `<` / `>` | Narrow or widen the tree by 5 points of the width, between 15% and 70% |
 | `f`, `[`, `]` | The range keys, from either pane (see below) |
 
 Both panes keep a cursor. The focused pane's cursor is in reverse video and
