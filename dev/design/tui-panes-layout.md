@@ -1704,6 +1704,10 @@ Discoveries made while building go here, slice by slice, as in TG §14.
 
 ### 173
 
+- **No code changed**: the calendar was already live on the three headers from 172; this slice is `tests/test_tui_calendar_views.py` and the docs wording.
+- **The exactness test runs both fields on four headers**: Spending, Budget, Net worth with `from` emptied, and Net worth with a typed `from` (`2026-02-01`). The view's use case is wrapped by patching `execute` on its class; the other field is put back with `bar.show(applied)` each day, and the view's own range attribute is not restored (the refusal depends on the field texts and today only). The file takes about three minutes, nearly all of it this test (one key press and pause per day, 8 cases of about 100 days).
+- **`docs/tui.md`**: each of the three range descriptions gets a calendar bullet; "Dates and the calendar" gains a paragraph on what the three dim, the one-day range, the tomorrow refusal and the every-`from`-dims case (§12 G1).
+
 ### 174
 
 ## Gaps accepted

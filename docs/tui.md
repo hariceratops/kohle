@@ -199,7 +199,8 @@ and Net worth ranges.
 month and year above the days. It opens on the date in the field, else on the
 range's applied date, else on today. Focusing a field opens nothing, so `tab`
 still walks the fields. It is described here on the Accounts range; the same
-field opens it on the other range views.
+field opens it on the Spending, Budget and Net worth ranges, which dim their
+own refused days (see each range's description).
 
 ```text
  from [2026-03-01] to [2026-03-30]
@@ -237,6 +238,13 @@ pressing `enter` still works as before.
 While the calendar is open the view's keys, the shell's keys and the command
 palette do not act. It writes nothing, so it works on a reader device, and it
 fits an 80 by 24 terminal. `?` lists its keys under Calendar.
+
+On Spending, Budget and the Net worth chart the `from` calendar dims the days
+after the `to`, and the `to` calendar dims the days before the `from` and after
+today. A one-day range is allowed, so the `to` calendar does not dim the `from`
+day. Choosing tomorrow as a `to` changes nothing and shows, for example, `to:
+2026-12-13 is after today`. When the `to` is already after today in its
+field, every `from` day is dim, since each would be refused with that message.
 
 ### Editing a description
 
@@ -315,6 +323,11 @@ switch, and `Net worth sample dates` for `s`.
   ledger entry through today, as the CLI does. An emptied `from` means the
   earliest entry and shows `earliest`; an emptied `to` is today. There is no
   stepping. The range stays as you applied it until you change it.
+- `down` in either field opens the calendar (see [Dates and the
+  calendar](#dates-and-the-calendar)). The `from` calendar dims the days after
+  the `to`; the `to` calendar dims the days before the `from` and after today.
+  With `from` emptied, which means `earliest`, the `to` calendar dims only the
+  days after today, and a chosen `to` applies with `from` still `earliest`.
 - `s` cycles the sample dates through all, `mid-month` and `salary`, starting
   at all, as `--role` does. The sample dated `to` is always shown. The line
   above the chart starts with the selection, then gives the first and last
@@ -360,6 +373,10 @@ Spending against caps over a date range, with the same rows as
   default: an empty `to` is today, an empty `from` is 1 January of the `to`
   year. The range stays as you applied it until you change it. There is no
   stepping.
+- `down` in either field opens the calendar (see [Dates and the
+  calendar](#dates-and-the-calendar)). The `from` calendar dims the days after
+  the `to`; the `to` calendar dims the days before the `from` and after today.
+  With `from` emptied, the `to` calendar dims only the days after today.
 - Each cap period that overlaps the range has a row with its own start and end,
   which may reach past the range, its cap, what was spent in it, how far over
   (positive) or under (negative) the cap it is, and a note: `over`, `short`,
@@ -523,6 +540,12 @@ it.
   today, as `kohle-cli spending` does. An emptied field means its default: an
   empty `to` is today, an empty `from` is 29 days before the `to`. The range
   stays as you applied it until you change it.
+- `down` in either field opens the calendar (see [Dates and the
+  calendar](#dates-and-the-calendar)). The `from` calendar dims the days after
+  the `to`; the `to` calendar dims the days before the `from` and after today.
+  With `from` emptied, the `to` calendar dims only the days after today. A
+  chosen day applies the range at once, so the bars are those `kohle-cli
+  spending` prints for it.
 - Categories that net below zero, because refunds outweigh spending, are not
   bars. They are listed as text under the chart: `Below zero: Gifts -10.00`.
 - The strip on top shows the net spending of the level you are looking at,
