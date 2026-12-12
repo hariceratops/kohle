@@ -264,7 +264,7 @@ def test_iban_clear_and_parent_top_level_choice(ledger) -> None:
         assert status(app) == "Moved Groceris under Home"
         assert _account(ledger, "Groceris").parent_name == "Home"
         assert _groups(ledger) == before + 3
-        assert table_rows(app, "accounts")[_names(app).index("Groceris")][0] == "    Groceris"
+        assert table_rows(app, "accounts")[_names(app).index("Groceris")][0] == "      Groceris"
 
         await _move(pilot, app, "Groceris")
         picker = app.screen

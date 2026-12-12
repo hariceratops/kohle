@@ -202,7 +202,7 @@ def test_smoke_start_import_edit_undo(
         return [row[0].strip(" ▾▸") for row in table_rows(app, "accounts")]
 
     async def scenario(pilot: Pilot) -> None:
-        assert names() == ["Checking", "People"]
+        assert names() == ["Assets", "Checking", "People"]
         await _import(pilot, app, "Checking", str(tmp_path / "s.csv"))
         assert status(app) == "Import succeeded, 1 entries imported"
         await pilot.press("1")

@@ -1,4 +1,5 @@
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import ClassVar
 
 from sqlalchemy.orm import Session
@@ -41,13 +42,29 @@ RESIZE_STEP = 5
 MIN_SHARE, MAX_SHARE = 15, 70
 
 
-_TYPE_ORDER = {AccountType.asset: 0, AccountType.liability: 1, AccountType.income: 2, AccountType.expense: 3}
+_GROUPS = (
+    (AccountType.income, "Income"),
+    (AccountType.asset, "Assets"),
+    (AccountType.liability, "Liabilities"),
+    (AccountType.expense, "Expenses"),
+)
+
+
+def is_heading(row: AccountRow) -> bool:
+    return row.id < 0
 
 
 def grouped(rows: Sequence[AccountRow]) -> list[AccountRow]:
-    """Top-level accounts by type, then every sibling set by name: the tree
-    keeps the order it is given within each parent."""
-    return sorted(rows, key=lambda row: (_TYPE_ORDER[row.type], row.name.casefold()))
+    """A heading per type, in order, with that type's top-level accounts under
+    it. The tree keeps the order it is given within each parent, so the
+    accounts are sorted by name. A heading has a negative id and is no account."""
+    headings = {kind: AccountRow(-(i + 1), title, kind, None, None, None) for i, (kind, title) in enumerate(_GROUPS)}
+    used = {row.type for row in rows if row.parent_id is None}
+    placed = [
+        replace(row, parent_id=headings[row.type].id) if row.parent_id is None else row
+        for row in sorted(rows, key=lambda row: row.name.casefold())
+    ]
+    return [*(headings[kind] for kind, _ in _GROUPS if kind in used), *placed]
 
 
 def renamed_said(row: AccountRow, edited: Edited[str], shown: str) -> str:
@@ -64,7 +81,7 @@ def moved_said(row: AccountRow, edited: Edited[int | None], shown: str) -> str:
 
 def parent_choices(rows: Sequence[AccountRow], row: AccountRow) -> list[tuple[str, int | None]]:
     # Which parents are allowed is `MoveAccount`'s rule; only the account itself is left out.
-    return [(TOP_LEVEL, None), *((r.name, r.id) for r in rows if r.id != row.id)]
+    return [(TOP_LEVEL, None), *((r.name, r.id) for r in rows if r.id != row.id and not is_heading(r))]
 
 
 def accounts_table(
@@ -118,11 +135,13 @@ class AccountsView(View):
         super().__init__(make_session)
         self._follow: Timer | None = None
         self._share = TREE_SHARE
+        self._placed = False
 
     def compose(self) -> ComposeResult:
         self.accounts = TableEditor(accounts_table(self.make_session))
         self.accounts.id = "accounts-tree"
         self.accounts.styles.width = f"{self._share}%"
+        self.accounts.fixed = is_heading
         self.pane = StatementPane(self.make_session)
         with Horizontal():
             yield self.accounts
@@ -131,8 +150,16 @@ class AccountsView(View):
     def reload(self) -> None:
         rows = self.kohle.read(lambda: ListAccount(self.make_session()).execute())
         self.accounts.show(grouped(rows or []))
+        if not self._placed and self.accounts.grid.row_count > 1:
+            # Open on the first account, not on the heading above it.
+            self._placed = True
+            self.accounts.grid.move_cursor(row=1)
         self._stop_follow()
-        self.pane.reload(self.accounts.chosen_row())
+        self.pane.reload(self._account())
+
+    def _account(self) -> AccountRow | None:
+        row = self.accounts.chosen_row()
+        return None if row is None or is_heading(row) else row
 
     def focus_table(self) -> None:
         self.accounts.focus_table()
@@ -174,4 +201,4 @@ class AccountsView(View):
     def follow_cursor(self) -> None:
         self._follow = None
         if self.display:
-            self.pane.show_account(self.accounts.chosen_row())
+            self.pane.show_account(self._account())

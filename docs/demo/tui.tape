@@ -24,7 +24,8 @@ Show
 
 Type "kohle-tui" Enter
 Sleep 2s
-Type "jjj" Sleep 2s
+Type "jj" Sleep 2s
+Type ">>" Sleep 2s
 Type "l" Sleep 1s
 Type "h" Sleep 1s
 Type "?" Sleep 2s
@@ -45,6 +46,7 @@ Type "4" Sleep 2s
 Type "v" Sleep 3s
 Type "v" Sleep 1s
 Type "5" Sleep 2s
+Type "6" Sleep 2s
 Type "1" Sleep 1s
 Type "q"
 Sleep 1s

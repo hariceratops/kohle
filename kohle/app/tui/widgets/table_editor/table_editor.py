@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
@@ -199,6 +199,8 @@ class TableEditor[R: "DataclassInstance"](Container):
         self.filter_input = Input(placeholder="filter", id="filter")
         self.cell_editor = TableCellEditor()
         self.context: CellContext | None = None
+        # Rows a view adds for structure only, such as a group heading.
+        self.fixed: Callable[[Any], bool] = lambda row: False
 
     def _cursor_type(self) -> Any:
         # Several editable columns need a cell to say which one `e` edits.
@@ -386,6 +388,9 @@ class TableEditor[R: "DataclassInstance"](Container):
         row = self.chosen_row()
         if controller is None or row is None:
             return
+        if self.fixed(row):
+            self.kohle.say("This row cannot be edited", error=True)
+            return
         reader = self.kohle.reader
         if reader is not None:
             self.kohle.say(str(reader), error=True)
@@ -404,6 +409,9 @@ class TableEditor[R: "DataclassInstance"](Container):
         the column is shown. A column that is not shown has a picker editor."""
         row = self.chosen_row()
         if self.controller is None or row is None:
+            return
+        if self.fixed(row):
+            self.kohle.say("This row cannot be edited", error=True)
             return
         reader = self.kohle.reader
         if reader is not None:

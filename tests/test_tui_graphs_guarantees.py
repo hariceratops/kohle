@@ -151,7 +151,7 @@ def _rows(view_id: str) -> Callable[[KohleApp], bool]:
 # Accounts, Budget, Spending and the Net worth chart have their own Result-error tests
 # (test_tui_shell, test_tui_budget_chart, test_tui_spending, test_tui_net_worth_chart).
 SCREENS = {
-    "account-lines": Screen(QueryAccountStatement, ("1",), lambda app: bool(table_rows(app, "accounts", 1))),
+    "account-lines": Screen(QueryAccountStatement, ("1", "j", "j", "r"), lambda app: bool(table_rows(app, "accounts", 1))),
     "net-worth": Screen(ValuedNetWorth, ("2",), _rows("net-worth")),
     "history": Screen(ListOperations, ("5",), _rows("history")),
 }

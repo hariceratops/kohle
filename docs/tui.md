@@ -82,9 +82,12 @@ until it closes.
 ## Accounts
 
 Accounts has two panes. The left pane is the accounts tree, each account with
-its name, type and IBAN, children indented under their parent. Top-level
-accounts are grouped by type (asset, liability, income, expense) and every
-set of siblings is sorted by name. `-` means the account
+its name, type and IBAN, children indented under their parent. A heading row
+for each type that has accounts comes first: Income, Assets, Liabilities,
+Expenses, in that order, with that type's top-level accounts under it. Every
+set of siblings is sorted by name. A heading is not an account: the right pane
+shows no lines for it and `e` and `m` refuse it, but `enter` collapses it and
+the filter matches it. Accounts opens on the first account. `-` means the account
 has no IBAN. The right pane shows the lines posted to the
 account the cursor is on, and follows the cursor: move down the tree and the
 right pane shows the next account. It reads once the cursor has rested for a

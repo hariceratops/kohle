@@ -156,11 +156,11 @@ def test_enter_toggles_a_parent_and_does_nothing_on_a_leaf(session_factory) -> N
 
     async def scenario(pilot) -> None:
         await pilot.press("enter")
-        assert _names(app) == ["Assets", "Groceries"]
+        assert _names(app) == ["Assets", "Assets", "Expenses", "Groceries"]
         await pilot.press("enter")
-        assert _names(app) == ["Assets", "Checking", "Savings", "Groceries"]
+        assert _names(app) == ["Assets", "Assets", "Checking", "Savings", "Expenses", "Groceries"]
         await pilot.press("j", "enter")
-        assert _names(app) == ["Assets", "Checking", "Savings", "Groceries"]
+        assert _names(app) == ["Assets", "Assets", "Checking", "Savings", "Expenses", "Groceries"]
         assert app.shell._current == "accounts"
         await pilot.press("l", "enter")
         assert app.shell._current == "accounts"
@@ -178,7 +178,7 @@ def test_l_and_h_move_between_panes_and_the_arrows_mirror_them(session_factory) 
         assert app.focused is lines
         await pilot.press("h")
         assert app.focused is tree
-        assert tree.cursor_row == 1
+        assert tree.cursor_row == 2
         await pilot.press("right")
         assert app.focused is lines
         await pilot.press("left")
@@ -290,7 +290,7 @@ def test_both_panes_reload_after_a_write(session_factory) -> None:
         await until(pilot, lambda: _heading(app) == "Checking")
         await pilot.press("e", "ctrl+u", *"Current", "enter")
         await pilot.pause()
-        assert _names(app)[1] == "Current"
+        assert _names(app)[2] == "Current"
         assert _heading(app) == "Current"
         assert len(table_rows(app, "accounts", 1)) == 1
         await pilot.press("u")
@@ -314,7 +314,7 @@ def test_a_failed_read_empties_only_the_right_pane(session_factory, monkeypatch)
         await pilot.press("r")
         assert status(app) == "the read failed"
         assert table_rows(app, "accounts", 1) == []
-        assert len(table_rows(app, "accounts")) == 4
+        assert len(table_rows(app, "accounts")) == 6
         monkeypatch.setattr(QueryAccountStatement, "execute", original)
         await pilot.press("r")
         assert len(table_rows(app, "accounts", 1)) == 1
@@ -349,9 +349,11 @@ def test_the_tree_shows_the_indented_name_and_the_iban(session_factory) -> None:
     async def scenario(pilot) -> None:
         assert table_rows(app, "accounts") == [
             ["▾ Assets", "asset", "-"],
-            ["    Checking", "asset", "DE89370400440532013000"],
-            ["    Savings", "asset", "-"],
-            ["  Groceries", "expense", "-"],
+            ["  ▾ Assets", "asset", "-"],
+            ["      Checking", "asset", "DE89370400440532013000"],
+            ["      Savings", "asset", "-"],
+            ["▾ Expenses", "expense", "-"],
+            ["    Groceries", "expense", "-"],
         ]
 
     _run(app, scenario)
@@ -475,7 +477,7 @@ def test_the_tree_width_survives_leaving_accounts_and_the_help_lists_the_keys(se
     drive(app, scenario)
 
 
-def test_the_tree_groups_top_level_accounts_by_type_and_sorts_siblings_by_name(session_factory) -> None:
+def test_the_tree_puts_each_type_under_a_heading_in_order_with_names_sorted(session_factory) -> None:
     for name, kind, parent in (
         ("Salary", "income", None),
         ("Food", "expense", None),
@@ -491,12 +493,63 @@ def test_the_tree_groups_top_level_accounts_by_type_and_sorts_siblings_by_name(s
     async def scenario(pilot) -> None:
         rows = table_rows(app, "accounts")
         assert [(r[0].strip(" ▾▸"), r[1]) for r in rows] == [
+            ("Income", "income"),
+            ("Salary", "income"),
+            ("Assets", "asset"),
             ("Bank", "asset"),
             ("Alpha", "asset"),
             ("Zeta", "asset"),
+            ("Liabilities", "liability"),
             ("Loan", "liability"),
-            ("Salary", "income"),
+            ("Expenses", "expense"),
             ("Food", "expense"),
         ]
+
+    _run(app, scenario)
+
+
+def test_the_tree_opens_on_the_first_account_not_its_heading(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.pause()
+        assert table(app, "accounts").grid.cursor_row == 1
+        assert _heading(app) == "Assets"
+
+    _run(app, scenario)
+
+
+def test_a_heading_shows_no_lines_and_cannot_be_edited_or_moved(session_factory) -> None:
+    app = _seed(session_factory)
+    before = _tree(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("k")
+        _view(app).follow_cursor()
+        await pilot.pause()
+        assert table(app, "accounts").chosen_row().name == "Assets"
+        assert _heading(app) == NO_ACCOUNT
+        assert table_rows(app, "accounts", 1) == []
+        for key in ("e", "m"):
+            await pilot.press(key)
+            await pilot.pause()
+            assert status(app) == "This row cannot be edited"
+            assert not table(app, "accounts").busy
+            assert not isinstance(app.screen, FuzzyPicker)
+            app.shell.status_bar.show("")
+        assert _tree(session_factory) == before
+
+    _run(app, scenario)
+
+
+def test_the_parent_picker_lists_accounts_and_no_heading(session_factory) -> None:
+    app = _seed(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("G", "m")
+        await pilot.pause()
+        picker = app.screen
+        assert isinstance(picker, FuzzyPicker)
+        assert [name for name, _ in picker.choices] == ["(top level)", "Assets", "Checking", "Savings"]
 
     _run(app, scenario)

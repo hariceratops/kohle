@@ -59,8 +59,9 @@ def test_starts_and_shows_the_accounts_tree(ledger) -> None:
     async def scenario(pilot) -> None:
         assert table_rows(app, "accounts") == [
             ["▾ Assets", "asset", "-"],
-            ["    Checking", "asset", "DE89370400440532013000"],
-            ["  People", "asset", "-"],
+            ["  ▾ Assets", "asset", "-"],
+            ["      Checking", "asset", "DE89370400440532013000"],
+            ["    People", "asset", "-"],
         ]
 
     drive(app, scenario)
@@ -151,14 +152,14 @@ def test_error_shows_in_status_bar_and_tui_stays_up(session_factory, monkeypatch
     original = ListAccount.execute
 
     async def scenario(pilot) -> None:
-        assert _names(app) == ["Assets", "Checking", "Savings", "Groceries"]
+        assert _names(app) == ["Assets", "Assets", "Checking", "Savings", "Expenses", "Groceries"]
         monkeypatch.setattr(ListAccount, "execute", lambda self: Result.err(AccountError("the ledger is on fire")))
         await pilot.press("r")
         assert status(app) == "the ledger is on fire"
         assert table_rows(app, "accounts") == []
         monkeypatch.setattr(ListAccount, "execute", original)
         await pilot.press("r")
-        assert len(table_rows(app, "accounts")) == 4
+        assert len(table_rows(app, "accounts")) == 6
 
     drive(app, scenario)
 
@@ -220,19 +221,20 @@ def test_vim_keys_move_the_cursor(session_factory) -> None:
 
     async def scenario(pilot) -> None:
         grid = table(app, "accounts").grid
-        await pilot.press("j")
         assert grid.cursor_row == 1
+        await pilot.press("j")
+        assert grid.cursor_row == 2
         await pilot.press("down")
-        assert grid.cursor_row == 2
-        await pilot.press("G")
         assert grid.cursor_row == 3
+        await pilot.press("G")
+        assert grid.cursor_row == 5
         await pilot.press("k")
-        assert grid.cursor_row == 2
+        assert grid.cursor_row == 4
         await pilot.press("up")
         await pilot.press("g", "g")
         assert grid.cursor_row == 0
         await pilot.press("end")
-        assert grid.cursor_row == 3
+        assert grid.cursor_row == 5
         await pilot.press("home")
         assert grid.cursor_row == 0
 
@@ -245,7 +247,7 @@ def test_a_lone_g_followed_by_another_key_does_not_jump(session_factory) -> None
     async def scenario(pilot) -> None:
         grid = table(app, "accounts").grid
         await pilot.press("G", "g", "k", "g")
-        assert grid.cursor_row == 2
+        assert grid.cursor_row == 4
 
     drive(app, scenario)
 
@@ -255,14 +257,14 @@ def test_collapse_and_expand_the_tree(session_factory) -> None:
 
     async def scenario(pilot) -> None:
         await pilot.press("enter")
-        assert _names(app) == ["Assets", "Groceries"]
-        assert table_rows(app, "accounts")[0][0] == "▸ Assets"
+        assert _names(app) == ["Assets", "Assets", "Expenses", "Groceries"]
+        assert table_rows(app, "accounts")[1][0] == "  ▸ Assets"
         await pilot.press("enter")
-        assert _names(app) == ["Assets", "Checking", "Savings", "Groceries"]
+        assert _names(app) == ["Assets", "Assets", "Checking", "Savings", "Expenses", "Groceries"]
         await pilot.press("j", "enter")
-        assert len(table_rows(app, "accounts")) == 4
+        assert len(table_rows(app, "accounts")) == 6
         assert app.shell._current == "accounts"
-        assert table(app, "accounts").grid.cursor_row == 1
+        assert table(app, "accounts").grid.cursor_row == 2
 
     drive(app, scenario)
 
@@ -274,8 +276,8 @@ def test_collapsed_state_and_cursor_survive_a_reload(session_factory) -> None:
         await pilot.press("enter", "j")
         AddAccount(session_factory()).execute("Rent", AccountType.expense).unwrap()
         await pilot.press("r")
-        assert _names(app) == ["Assets", "Groceries", "Rent"]
-        assert table(app, "accounts").grid.cursor_row == 1
+        assert _names(app) == ["Assets", "Assets", "Expenses", "Groceries", "Rent"]
+        assert table(app, "accounts").grid.cursor_row == 2
 
     drive(app, scenario)
 
@@ -285,14 +287,14 @@ def test_filter_keeps_ancestors_and_enter_keeps_the_filter(session_factory) -> N
 
     async def scenario(pilot) -> None:
         await pilot.press("slash", "s", "a", "v")
-        assert _names(app) == ["Assets", "Savings"]
+        assert _names(app) == ["Assets", "Assets", "Savings"]
         await pilot.press("enter")
-        assert _names(app) == ["Assets", "Savings"]
+        assert _names(app) == ["Assets", "Assets", "Savings"]
         assert not table(app, "accounts").busy
         await pilot.press("r")
-        assert _names(app) == ["Assets", "Savings"]  # reapplied on reload
+        assert _names(app) == ["Assets", "Assets", "Savings"]  # reapplied on reload
         await pilot.press("slash", "ctrl+u", "escape")
-        assert len(_names(app)) == 4
+        assert len(_names(app)) == 6
 
     drive(app, scenario)
 
@@ -302,9 +304,9 @@ def test_filter_is_case_insensitive_and_clears_on_escape(session_factory) -> Non
 
     async def scenario(pilot) -> None:
         await pilot.press("slash", "G", "R", "O")
-        assert _names(app) == ["Groceries"]
+        assert _names(app) == ["Expenses", "Groceries"]
         await pilot.press("escape")
-        assert len(_names(app)) == 4
+        assert len(_names(app)) == 6
         assert not table(app, "accounts").busy
 
     drive(app, scenario)
@@ -326,7 +328,7 @@ def test_while_the_filter_is_open_the_shells_keys_are_off(session_factory) -> No
         assert not editor.busy
         assert editor.filter_input.value == ""
         assert not editor.filter_input.display
-        assert len(_names(app)) == 4
+        assert len(_names(app)) == 6
         assert app.screen is app.shell
         await pilot.press("ctrl+p")
         assert app.screen is not app.shell
