@@ -341,13 +341,13 @@ def test_the_palette_offers_the_screens_and_no_theme_or_screenshot(session_facto
 
     async def scenario(pilot) -> None:
         titles = [c.title for c in app.get_system_commands(app.shell)]
-        assert titles[:14] == [
-            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement",
+        assert titles[:15] == [
+            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement", "Import trades",
             "Net worth chart", "Net worth table", "Net worth sample dates",
             "Budget chart", "Budget table", "Undo", "Redo",
         ]
         assert set(titles) == {
-            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement",
+            "Accounts", "Net worth", "Spending", "Budget", "History", "About", "Import statement", "Import trades",
             "Net worth chart", "Net worth table", "Net worth sample dates",
             "Budget chart", "Budget table", "Undo", "Redo", "Refresh", "Keys", "Quit",
         }

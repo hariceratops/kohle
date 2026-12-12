@@ -234,7 +234,7 @@ def test_browsing_every_screen_writes_no_group(ledger, monkeypatch: pytest.Monke
             await pilot.pause()
             await pilot.press("r")
             await pilot.pause()
-        await pilot.press("i", "escape")
+        await pilot.press("i", "escape", "t", "escape")
         await pilot.pause()
         await pilot.press("1")
         await _goto(pilot, app, "Checking")

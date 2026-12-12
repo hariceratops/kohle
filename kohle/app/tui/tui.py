@@ -39,7 +39,7 @@ VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
     ("about", "About", "6", AboutView),
 )
 
-_GLOBAL_ACTIONS = frozenset({"view", "refresh", "back", "undo", "redo", "import", "help"})
+_GLOBAL_ACTIONS = frozenset({"view", "refresh", "back", "undo", "redo", "import", "import_trades", "help"})
 
 
 class StatusBar(Static):
@@ -58,6 +58,7 @@ class Shell(Screen):
     BINDINGS: ClassVar[list[BindingType]] = [
         *(Binding(key, f"view('{view_id}')", title) for view_id, title, key, _ in VIEWS),
         Binding("i", "import", "Import"),
+        Binding("t", "import_trades", "Import trades"),
         Binding("r", "refresh", "Refresh"),
         Binding("escape", "back", "Back", show=False),
         Binding("u", "undo", "Undo"),
@@ -138,11 +139,14 @@ class Shell(Screen):
     def on_mount(self) -> None:
         self._show(self._current)
 
-    def open_import(self) -> None:
-        self.app.push_screen(ImportDialog())
+    def open_import(self, trades: bool = False) -> None:
+        self.app.push_screen(ImportDialog(trades))
 
     def action_import(self) -> None:
         self.open_import()
+
+    def action_import_trades(self) -> None:
+        self.open_import(trades=True)
 
     def action_view(self, view_id: str) -> None:
         self.show_view(view_id)
@@ -184,6 +188,7 @@ class KohleApp(App):
         for view_id, title, _, _ in VIEWS:
             yield SystemCommand(title, f"Show {title}", partial(self.shell.show_view, view_id))
         yield SystemCommand("Import statement", "Import a statement file through an importer plugin", self.shell.open_import)
+        yield SystemCommand("Import trades", "Import a broker file; trades also need an instrument account", self.shell.action_import_trades)
         for view_id, _, _, view in VIEWS:
             for title, helptext, action in view.COMMANDS:
                 yield SystemCommand(title, helptext, partial(self.shell.run_view_command, view_id, action))

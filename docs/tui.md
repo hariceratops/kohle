@@ -57,7 +57,8 @@ ledger file, so a change made elsewhere shows after the next refresh.
 |---|---|
 | `1`, `2`, `3`, `4`, `5`, `6` | Show Accounts, Net worth, Spending, Budget, History, About |
 | `?` | Show the keys this view answers to; `escape` or `?` closes them |
-| `i` | Open the Import dialog over any view |
+| `i` | Open the Import dialog for a bank statement over any view |
+| `t` | Open the Import trades dialog, for a broker file, over any view |
 | `v` | On Net worth and Budget: switch between the table and the chart (the help shows `Chart` or `Table`) |
 | `s` | On the Net worth chart: cycle the sample dates |
 | `r` | Refresh the current view |
@@ -586,30 +587,42 @@ check which ledger you are in, since the header does not carry the path.
 Imports a statement file through an installed importer plugin, as
 `kohle-cli import-statement` does: the plugin reads the file, then the same use
 case writes the entries as one operation group, which `kohle-cli
-list-operations` shows. Press `i`, or choose `Import statement` in the command
-palette, to open it as a dialog over the current view; `escape` closes it.
+list-operations` shows. There are two dialogs over the current view, and
+`escape` closes either:
+
+- `i`, or `Import statement` in the command palette, for a bank statement. Every
+  row posts to one account.
+- `t`, or `Import trades` in the palette, for a broker file. Trades also move
+  securities, so this dialog adds the instrument account that holds them.
 
 ```text
+          Import a statement
  plugin
  [kohle-deutsche-bank        v]
  cash account
  [Checking                    ]
- instrument account (trades only)
- [                            ]
  file
  [~/statements/march.csv      ]
- [ Import ]
+ right completes a suggestion
+            [ Import ]
 ```
+
+The trades dialog has an `instrument account` field between `cash account` and
+`file`.
 
 - `plugin` lists the installed importer plugins, the ones `kohle-cli
   list-importer-plugins` prints. With none installed the status line says `No
   plugins found` in the dialog and the button is off.
 - `cash account` and `instrument account` are typed account names, exactly as
-  in the CLI, with suggestions from your accounts as you type (`right` accepts
-  one). Leave the instrument account empty unless the file holds trades: a
-  trades file imported without it is refused with the CLI's message.
+  in the CLI, with suggestions from your accounts as you type. `right` at the
+  end of the text accepts one. A trades file imported without the instrument
+  account is refused with the CLI's message.
 - `file` is a typed path. `~` is expanded and a relative path is relative to
-  the directory `kohle-tui` was started in. There is no file browser.
+  the directory `kohle-tui` was started in. As you type, the first entry in the
+  directory that starts with what you typed after the last `/` is suggested,
+  and `right` accepts it; a directory ends in `/`, so `right` again goes on into
+  it. Hidden files are suggested only once you type the dot. There is no file
+  browser.
 
 | Key | Does |
 |---|---|
