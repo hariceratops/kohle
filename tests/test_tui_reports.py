@@ -234,10 +234,13 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         view = _budget_view(app)
         before = table_rows(app, "budget")
         await pilot.press("f")
+        view.bar.end_input.focus()
         view.bar.end_input.value = "2026-02-13"
         await pilot.press("enter")
         await pilot.pause()
         assert status(app) == "to: 2026-02-13 is after today"
+        assert view.bar.end_input.has_class("-refused")
+        assert not view.bar.start_input.has_class("-refused")
         refused = cli(["budget", "--to", "2026-02-13"], session_factory)
         assert "Invalid value for --to: 2026-02-13 is after today" in refused.output
 
@@ -254,6 +257,8 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         await pilot.press("enter")
         await pilot.pause()
         assert status(app) == "from: '2026-13-01' is not a date YYYY-MM-DD"
+        assert view.bar.start_input.has_class("-refused")
+        assert not view.bar.end_input.has_class("-refused")
         assert table_rows(app, "budget") == before
         assert view.range == (date(2026, 1, 1), BUDGET_TODAY)
 

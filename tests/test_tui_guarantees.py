@@ -24,7 +24,7 @@ from kohle.use_cases.accounts import PEOPLE_ROOT
 from tests.oracle_blocks import without_list_operations
 from tests.test_tui_edits import _goto
 from tests.test_tui_import import _cash, _FakePlugin, _import, _plugins, _submit
-from tests.tui_helpers import cli, drive, status, table, table_rows
+from tests.tui_helpers import cli, drive, status, table, table_rows, until
 from tests.tui_wiring_baseline import BASELINE, run_script
 
 TODAY = date(2026, 3, 30)
@@ -119,17 +119,17 @@ async def _import_driver(pilot: Pilot, app: KohleApp, arm: Callable[[], None]) -
     await _submit(pilot, app, "Checking", str(Path("s.csv")))
 
 
-async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], column: int) -> None:
+async def _edit_account(pilot: Pilot, app: KohleApp, arm: Callable[[], None], column: int, key: str = "e") -> None:
     await _goto(pilot, app, "Groceris", column)
     arm()
-    await pilot.press("e")
+    await pilot.press(key)
     await pilot.pause()
 
 
 async def _edit_description(pilot: Pilot, app: KohleApp, arm: Callable[[], None]) -> None:
     await _goto(pilot, app, "Checking")
-    await pilot.press("enter")
-    await pilot.pause()
+    await until(pilot, lambda: bool(table_rows(app, "accounts", 1)))
+    await pilot.press("l")
     arm()
     await pilot.press("e")
     await pilot.pause()
@@ -148,8 +148,8 @@ WRITE_DRIVERS: dict[str, Driver] = {
     "Undo": lambda pilot, app, arm: _press(pilot, "u", arm),
     "Redo": lambda pilot, app, arm: _press(pilot, "ctrl+r", arm),
     "RenameAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 0),
-    "SetAccountIban": lambda pilot, app, arm: _edit_account(pilot, app, arm, 2),
-    "MoveAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 3),
+    "SetAccountIban": lambda pilot, app, arm: _edit_account(pilot, app, arm, 1),
+    "MoveAccount": lambda pilot, app, arm: _edit_account(pilot, app, arm, 0, "m"),
     "SetEntryDescription": _edit_description,
 }
 
@@ -202,7 +202,7 @@ def test_smoke_start_import_edit_undo(
         return [row[0].strip(" ▾▸") for row in table_rows(app, "accounts")]
 
     async def scenario(pilot: Pilot) -> None:
-        assert names() == ["Checking", "People"]
+        assert names() == ["Assets", "Checking", "People"]
         await _import(pilot, app, "Checking", str(tmp_path / "s.csv"))
         assert status(app) == "Import succeeded, 1 entries imported"
         await pilot.press("1")
@@ -234,11 +234,11 @@ def test_browsing_every_screen_writes_no_group(ledger, monkeypatch: pytest.Monke
             await pilot.pause()
             await pilot.press("r")
             await pilot.pause()
-        await pilot.press("i", "escape")
+        await pilot.press("i", "escape", "t", "escape")
         await pilot.pause()
         await pilot.press("1")
         await _goto(pilot, app, "Checking")
-        await pilot.press("enter")
+        await pilot.press("l", "h", *"jjjj")
         await pilot.pause()
         await pilot.press("right_square_bracket", "left_square_bracket", "slash", *"mar", "enter", "escape")
         await pilot.pause()

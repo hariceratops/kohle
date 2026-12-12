@@ -1,4 +1,4 @@
-"""The Spending screen on tab 7. Design `dev/design/tui-graphs.md` §5, §9, §12 (165)."""
+"""The Spending view. Design `dev/design/tui-graphs.md` §5, §9, §12 (165)."""
 
 import re
 from datetime import date
@@ -22,7 +22,7 @@ from kohle.app.tui.widgets.charts.bar_chart import BarChart
 from kohle.core.result import Result
 from kohle.domain.domain_errors import AccountError, DeviceIsReader
 from kohle.use_cases.spending import QuerySpending, SpendingRow
-from tests.tui_helpers import chart_text, cli, drive, status
+from tests.tui_helpers import chart_text, cli, drive, help_lines, status
 
 TODAY = date(2026, 6, 30)
 
@@ -141,7 +141,7 @@ def test_the_strip_totals_the_level_with_negatives_and_names_the_path() -> None:
 # the screen
 
 
-def test_tab_seven_starts_on_thirty_days_ending_today_and_matches_the_cli(session_factory) -> None:
+def test_spending_starts_on_thirty_days_ending_today_and_matches_the_cli(session_factory) -> None:
     app = _seed(session_factory)
     expected = _cli_levels(session_factory)
 
@@ -267,6 +267,8 @@ def test_brackets_step_by_the_range_length_and_a_step_past_today_is_refused(sess
         assert status(app) == "to: 2026-07-30 is after today"
         assert view.range == (date(2026, 6, 1), TODAY)
         assert _shown(app)
+        assert not view.bar.start_input.has_class("-refused")
+        assert not view.bar.end_input.has_class("-refused")
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -481,17 +483,18 @@ def test_a_failed_read_shows_the_error_and_empties_the_screen(session_factory, m
         drive(app, scenario)
 
 
-def test_the_tab_the_footer_keys_and_the_palette_entry_exist(session_factory) -> None:
+def test_the_key_the_help_and_the_palette_entry_exist(session_factory) -> None:
     app = _seed(session_factory)
 
     async def scenario(pilot) -> None:
         await pilot.press("3")
         await pilot.pause()
         assert app.shell.query_one("#spending").id == "spending"
-        shown = {b.key for b in Binding.make_bindings(app.shell.BINDINGS) if b.show}
-        assert "3" in shown
-        keys = {b.key for b in Binding.make_bindings(SpendingView.BINDINGS) if b.show}
-        assert keys == {"f", "left_square_bracket", "right_square_bracket"}
+        shown = dict(await help_lines(pilot))
+        assert shown["3"] == "Spending"
+        assert {"f", "[", "]"} <= set(shown)
+        keys = {b.key for b in Binding.make_bindings(SpendingView.BINDINGS)}
+        assert keys == {"f", "left_square_bracket", "right_square_bracket", "escape"}
         assert "Spending" in [c.title for c in app.get_system_commands(app.shell)]
 
     with time_machine.travel(TODAY, tick=True):

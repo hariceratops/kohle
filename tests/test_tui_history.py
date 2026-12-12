@@ -38,15 +38,15 @@ def test_undo_and_redo_act_on_the_newest_group(session_factory) -> None:
     label = _groups(session_factory)[0].label
 
     async def scenario(pilot) -> None:
-        assert [r[0].strip() for r in table_rows(app, "accounts")] == ["Checking", "Savings"]
+        assert [r[0].strip(" ▾") for r in table_rows(app, "accounts")] == ["Assets", "Checking", "Savings"]
         await pilot.press("u")
         await pilot.pause()
         assert status(app) == f"Undid group 2: {label}"
-        assert [r[0].strip() for r in table_rows(app, "accounts")] == ["Checking"]
+        assert [r[0].strip(" ▾") for r in table_rows(app, "accounts")] == ["Assets", "Checking"]
         await pilot.press("ctrl+r")
         await pilot.pause()
         assert status(app) == f"Redid group 2: {label}"
-        assert [r[0].strip() for r in table_rows(app, "accounts")] == ["Checking", "Savings"]
+        assert [r[0].strip(" ▾") for r in table_rows(app, "accounts")] == ["Assets", "Checking", "Savings"]
 
     drive(app, scenario)
 

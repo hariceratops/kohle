@@ -94,7 +94,8 @@ async def _import(pilot, app: KohleApp, cash: str, path: str, instrument: str = 
 async def _submit(pilot, app: KohleApp, cash: str, path: str, instrument: str = "") -> None:
     dialog = app.screen
     dialog.query_one("#import-cash", Input).value = cash
-    dialog.query_one("#import-instrument", Input).value = instrument
+    if instrument:
+        dialog.query_one("#import-instrument", Input).value = instrument
     dialog.query_one("#import-file", Input).value = path
     await pilot.click("#import-button")
     await pilot.pause()
@@ -138,7 +139,7 @@ def test_a_broker_file_takes_the_instrument_account(session_factory) -> None:
     app = _app(session_factory)
 
     async def scenario(pilot) -> None:
-        await pilot.press("i")
+        await pilot.press("t")
         await pilot.pause()
         app.screen.query_one("#import-plugin", Select).value = "kohle-simple-broker"
         await _import_after_select(pilot, app, "Checking", broker, "")
@@ -154,7 +155,8 @@ def test_a_broker_file_takes_the_instrument_account(session_factory) -> None:
 async def _import_after_select(pilot, app: KohleApp, cash: str, path: str, instrument: str) -> None:
     dialog = app.screen
     dialog.query_one("#import-cash", Input).value = cash
-    dialog.query_one("#import-instrument", Input).value = instrument
+    if dialog.query("#import-instrument"):
+        dialog.query_one("#import-instrument", Input).value = instrument
     dialog.query_one("#import-file", Input).value = path
     dialog.query_one("#import-file", Input).focus()
     await pilot.press("enter")
@@ -322,5 +324,65 @@ def test_a_failed_account_read_shows_in_the_status_bar_and_gives_no_suggestions(
         assert app.screen.query_one("#import-cash", Input).suggester is not None
         assert await app.screen.query_one("#import-cash", Input).suggester.get_suggestion("che") is None
         assert app.is_running
+
+    drive(app, scenario)
+
+
+def test_i_opens_the_bank_dialog_and_t_the_trades_dialog(session_factory) -> None:
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        assert isinstance(app.screen, ImportDialog)
+        assert not app.screen.query("#import-instrument")
+        assert str(app.screen.query_one("#import-title").content) == "Import a statement"
+        await pilot.press("escape", "t")
+        await pilot.pause()
+        assert isinstance(app.screen, ImportDialog)
+        assert app.screen.query("#import-instrument")
+        assert str(app.screen.query_one("#import-title").content) == "Import trades"
+
+    drive(app, scenario)
+
+
+def test_the_palette_offers_both_imports(session_factory) -> None:
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        titles = [c.title for c in app.get_system_commands(app.shell)]
+        assert "Import statement" in titles and "Import trades" in titles
+
+    drive(app, scenario)
+
+
+def test_the_import_button_sits_in_the_middle_of_the_dialog(session_factory) -> None:
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        form = app.screen.query_one("#import-form")
+        button = app.screen.query_one("#import-button")
+        assert abs((button.region.x + button.region.width / 2) - (form.region.x + form.region.width / 2)) <= 1
+
+    drive(app, scenario)
+
+
+def test_right_completes_a_file_path(session_factory, tmp_path) -> None:
+    (tmp_path / "march.csv").write_text("")
+    app = _app(session_factory)
+
+    async def scenario(pilot) -> None:
+        await pilot.press("i")
+        await pilot.pause()
+        field = app.screen.query_one("#import-file", Input)
+        field.focus()
+        field.value = f"{tmp_path}/mar"
+        field.action_end()
+        await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        assert field.value == f"{tmp_path}/march.csv"
 
     drive(app, scenario)

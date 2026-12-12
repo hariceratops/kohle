@@ -12,7 +12,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.widgets import ContentSwitcher, Static
 
-from kohle.app.parsing import budget_range
+from kohle.app.parsing import ParseError, RangeError, budget_range
 from kohle.app.texts import budget_note
 from kohle.app.tui.colours import ERROR
 from kohle.app.tui.ranges import typed_range
@@ -160,7 +160,7 @@ class BudgetView(View):
 
     def compose(self) -> ComposeResult:
         self.strip = Static("", id="strip")
-        self.bar = RangeBar()
+        self.bar = RangeBar(self.check_range)
         self.table = TableEditor(budget_table(self.make_session))
         self.table.id = "budget-table"
         self.chart = BarChart(hint="v shows the table.")
@@ -229,13 +229,14 @@ class BudgetView(View):
     def action_edit_range(self) -> None:
         self.bar.focus_start()
 
+    def check_range(self, start: str, end: str) -> Result[tuple[date, date], ParseError | RangeError]:
+        return typed_range(start, end, lambda first, last: budget_range(first, last, self._today()))
+
     def on_range_bar_applied(self, event: RangeBar.Applied) -> None:
         event.stop()
         # The Results are chained, not opened: only `KohleApp` opens a Result.
-        (
-            typed_range(event.start, event.end, lambda start, end: budget_range(start, end, self._today()))
-            .map(self._apply)
-            .map_err(lambda err: self.kohle.say(str(err), error=True))
+        self.check_range(event.start, event.end).map(self._apply).map_err(
+            lambda err: self.bar.refuse(err, event.field)
         )
 
     def _apply(self, span: tuple[date, date]) -> None:

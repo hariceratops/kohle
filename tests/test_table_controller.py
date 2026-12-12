@@ -386,3 +386,21 @@ class _Owner:
 
     def hide_filter(self) -> None:
         self.hidden += 1
+
+
+def test_an_editor_on_a_hidden_column_needs_choices() -> None:
+    plain = ColumnEditorBuilder.for_use_case(Rename, Row, key="id", said=_said)
+    picker = ColumnEditorBuilder.for_use_case(Rename, Row, key="id", said=_said).choices(lambda rows, row: [("x", 1)])
+
+    def build(hidden):
+        return (
+            TableControllerBuilder.for_model(Row, key="id")
+            .edit_policy(EditPolicyBuilder.for_model(Row).visible(["name"]).build())
+            .editor("name", plain.build())
+            .editor("note", hidden.build())
+            .build(lambda: None)
+        )
+
+    assert _errors(build(plain)) == [EditorOnReadonlyColumn]
+    assert str(build(plain).unwrap_err().errors[0]) == "Column note is read-only, or hidden without choices, but has an editor"
+    assert build(picker).is_ok

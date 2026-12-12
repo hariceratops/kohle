@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import Vertical
+from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.suggester import SuggestFromList
 from textual.widgets import Button, Input, Label, Select, Static
@@ -10,6 +10,7 @@ from textual.widgets import Button, Input, Label, Select, Static
 from kohle.app.importing import import_statement_file
 from kohle.app.parsing import parse_path
 from kohle.app.texts import NO_PLUGINS, import_done_text
+from kohle.app.tui.widgets.path_suggester import PathSuggester
 from kohle.plugin.importer_plugin import StatementImporterPlugin
 from kohle.plugin.plugin_manager import load_plugins
 from kohle.use_cases.accounts import ListAccount
@@ -19,18 +20,25 @@ if TYPE_CHECKING:
 
 
 class ImportDialog(ModalScreen[None]):
+    """`trades=True` adds the instrument account that a broker file's
+    securities post to."""
+
     BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "dismiss", "Close")]
 
     DEFAULT_CSS = """
     ImportDialog { align: center middle; }
     ImportDialog #import-form { width: 70; height: auto; border: round $primary; background: $surface; padding: 0 2 1 2; }
     ImportDialog Label { padding: 1 0 0 0; }
+    ImportDialog #import-title { width: 100%; text-align: center; }
+    ImportDialog #import-hint { color: $text-muted; padding-top: 1; }
+    ImportDialog #import-actions { height: auto; align-horizontal: center; }
     ImportDialog Button { margin-top: 1; }
     ImportDialog #import-error { color: red; height: auto; }
     """
 
-    def __init__(self) -> None:
+    def __init__(self, trades: bool = False) -> None:
         super().__init__()
+        self.trades = trades
         self.plugins: dict[str, StatementImporterPlugin] = {}
 
     @property
@@ -39,16 +47,19 @@ class ImportDialog(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="import-form"):
-            yield Label("Import a statement")
+            yield Label("Import trades" if self.trades else "Import a statement", id="import-title")
             yield Label("plugin")
             yield Select([], id="import-plugin", prompt="no plugins")
             yield Label("cash account")
             yield Input(id="import-cash")
-            yield Label("instrument account (trades only)")
-            yield Input(id="import-instrument")
+            if self.trades:
+                yield Label("instrument account")
+                yield Input(id="import-instrument")
             yield Label("file")
             yield Input(id="import-file", placeholder="path to the statement")
-            yield Button("Import", id="import-button")
+            yield Static("right completes a suggestion", id="import-hint")
+            with Horizontal(id="import-actions"):
+                yield Button("Import", id="import-button")
             yield Static("", id="import-error")
 
     @property
@@ -72,7 +83,9 @@ class ImportDialog(ModalScreen[None]):
         accounts = self.kohle.read(lambda: ListAccount(self.kohle.make_session()).execute())
         suggester = SuggestFromList([a.name for a in accounts or []], case_sensitive=False)
         self._input("cash").suggester = suggester
-        self._input("instrument").suggester = suggester
+        if self.trades:
+            self._input("instrument").suggester = suggester
+        self._input("file").suggester = PathSuggester()
         self._input("cash").focus()
 
     def _show_error(self, text: str) -> None:
@@ -82,7 +95,7 @@ class ImportDialog(ModalScreen[None]):
     def _submit(self) -> None:
         plugin = self._select.value
         cash = self._input("cash").value.strip()
-        instrument = self._input("instrument").value.strip()
+        instrument = self._input("instrument").value.strip() if self.trades else ""
         (
             parse_path("file", self._input("file").value)
             .map(

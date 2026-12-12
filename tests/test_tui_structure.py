@@ -42,6 +42,16 @@ def test_every_tui_module_imports() -> None:
         importlib.import_module(name)
 
 
+def test_no_module_imports_the_tab_widgets_or_the_footer() -> None:
+    found = []
+    for path in _modules():
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom):
+                found += [f"{path.name}: {a.name}" for a in node.names if a.name in ("Footer", "TabbedContent", "TabPane", "Tabs")]
+
+    assert found == []
+
+
 def test_tui_imports_no_services_or_uow() -> None:
     found = []
     for path in _modules():
@@ -129,7 +139,7 @@ def _referenced_use_cases() -> set[str]:
 def test_write_use_cases_are_exactly_the_covered_set() -> None:
     read = {
         "ListAccount", "ListOperations", "NetWorthHistory", "QueryAccountStatement", "QueryBudget", "QuerySpending",
-        "ValuedNetWorth",
+        "QueryRangeBalances", "ValuedNetWorth",
     }
     write = _referenced_use_cases() - read
 
@@ -139,25 +149,28 @@ def test_write_use_cases_are_exactly_the_covered_set() -> None:
     }
 
 
-def test_footer_keys_appear_in_the_guide() -> None:
-    names = {"colon": ":", "slash": "/", "left_square_bracket": "[", "right_square_bracket": "]"}
+def test_every_key_appears_in_the_guide() -> None:
+    names = {
+        "colon": ":", "slash": "/", "left_square_bracket": "[", "right_square_bracket": "]",
+        "question_mark": "?", "less_than_sign": "<", "greater_than_sign": ">", "left_curly_bracket": "{", "right_curly_bracket": "}", "g": "gg",
+    }
     guide = (Path(__file__).parent.parent / "docs" / "tui.md").read_text()
     shown: set[str] = set()
     for info in pkgutil.walk_packages(kohle.app.tui.__path__, "kohle.app.tui."):
         module = importlib.import_module(info.name)
         for cls in vars(module).values():
             if isinstance(cls, type) and cls.__module__ == module.__name__ and "BINDINGS" in vars(cls):
-                shown |= {b.key for b in Binding.make_bindings(vars(cls)["BINDINGS"]) if b.show}
+                shown |= {b.key for b in Binding.make_bindings(vars(cls)["BINDINGS"])}
 
     assert {"1", "u", "ctrl+r", "colon", "e", "slash"} <= shown
     missing = [key for key in sorted(shown) if f"`{names.get(key, key)}`" not in guide]
     assert missing == []
 
 
-def test_view_commands_are_footer_bindings_of_their_view() -> None:
+def test_view_commands_are_bindings_of_their_view() -> None:
     commanded = 0
     for *_, view in VIEWS:
-        shown = {b.action for b in Binding.make_bindings(view.BINDINGS) if b.show}
+        shown = {b.action for b in Binding.make_bindings(view.BINDINGS)}
         for title, helptext, action in view.COMMANDS:
             commanded += 1
             assert title and helptext

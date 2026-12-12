@@ -11,12 +11,13 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
-from kohle.app.parsing import DEFAULT_DAYS, spending_range
+from kohle.app.parsing import DEFAULT_DAYS, ParseError, RangeError, spending_range
 from kohle.app.texts import NO_SPENDING, net_spending_text, share_text
 from kohle.app.tui.ranges import shifted, typed_range
 from kohle.app.tui.views import View
 from kohle.app.tui.widgets.charts.bar_chart import BarChart, BarRow, Tick
 from kohle.app.tui.widgets.range_bar import RangeBar
+from kohle.core.result import Result
 from kohle.use_cases.spending import QuerySpending, SpendingRow
 
 
@@ -66,7 +67,7 @@ class SpendingView(View):
 
     def compose(self) -> ComposeResult:
         self.strip = Static("", id="strip")
-        self.bar = RangeBar()
+        self.bar = RangeBar(self.check_range)
         self.chart = BarChart(hint="", plain_when_small=True)
         self.below = Static("", id="below-zero")
         yield self.strip
@@ -143,12 +144,14 @@ class SpendingView(View):
         self.bar.show(*span)
         self.focus_table()
 
+    def check_range(self, start: str, end: str) -> Result[tuple[date, date], ParseError | RangeError]:
+        return typed_range(start, end, lambda first, last: spending_range(first, last, self._today()))
+
     def on_range_bar_applied(self, event: RangeBar.Applied) -> None:
         event.stop()
-        (
-            typed_range(event.start, event.end, lambda start, end: spending_range(start, end, self._today()))
-            .map(self._apply)
-            .map_err(lambda err: self.kohle.say(str(err), error=True))
+        # The Results are chained, not opened: only `KohleApp` opens a Result.
+        self.check_range(event.start, event.end).map(self._apply).map_err(
+            lambda err: self.bar.refuse(err, event.field)
         )
 
     def on_range_bar_cancelled(self, event: RangeBar.Cancelled) -> None:

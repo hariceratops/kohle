@@ -5,7 +5,7 @@ writers (design §2.1)."""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import assert_never, overload
 
@@ -19,7 +19,11 @@ from kohle.domain.domain_errors import (
 from kohle.domain.models import UnitKind
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
-from kohle.services.account_services import get_account_by_name_service
+from kohle.services.account_services import (
+    descendant_account_ids_service,
+    get_account_by_name_service,
+)
+from kohle.services.journal_services import account_lines_service
 from kohle.services.price_services import price_bindings_service
 from kohle.services.state_services import list_state_entries_service
 from kohle.services.unit_services import get_unit_by_identifier_service
@@ -33,7 +37,7 @@ from kohle.use_cases.journal import (
     net_worth,
     net_worth_lines,
 )
-from kohle.use_cases.lots import FifoHolding, replay_ledger
+from kohle.use_cases.lots import FifoHolding, line_costs, replay_ledger
 from kohle.use_cases.prices import Fresh, LatestClose, NoClose, Stale, latest_close
 from kohle.use_cases.sampling import Role, current_sampling_rules, sample_dates
 
@@ -351,6 +355,46 @@ class QueryValuedBalance(UnitOfWork[list[ValuedBalance], ValuationError]):
                 return Result.err(valued_res.unwrap_err())
 
             return Result.ok(valued_res.unwrap())
+
+        return self._run(use_case)
+
+
+@dataclass(frozen=True, slots=True)
+class RangeBalances:
+    opening: Decimal
+    closing: Decimal
+
+
+class QueryRangeBalances(UnitOfWork[RangeBalances, ValuationError]):
+    """An account subtree valued in the base currency the day before a range
+    starts and on its last day, signed as `balance` and the statement lines
+    are: debits positive, so the opening plus the signed lines of an
+    euro-only account is the closing."""
+
+    def execute(
+        self, account_id: int, start: date, end: date, max_age_days: int = DEFAULT_MAX_AGE_DAYS
+    ) -> Result[RangeBalances, ValuationError]:
+        def use_case(ctx: DbTransactionContext) -> Result[RangeBalances, ValuationError]:
+            ids_res = descendant_account_ids_service(ctx, account_id)
+            if ids_res.is_err:
+                return Result.err(ids_res.unwrap_err())
+            lines_res = account_lines_service(ctx, ids_res.unwrap())
+            if lines_res.is_err:
+                return Result.err(lines_res.unwrap_err())
+            lines = lines_res.unwrap()
+            costs_res = line_costs(ctx, lines)
+            if costs_res.is_err:
+                return Result.err(costs_res.unwrap_err())
+
+            eve = start - timedelta(days=1) if start > date.min else start
+            days = [eve, end]
+            totals: list[Decimal] = []
+            for day, balances in zip(days, aggregate_by_unit_through(lines, days, costs_res.unwrap()), strict=True):
+                valued_res = value_balances(ctx, balances, day, max_age_days)
+                if valued_res.is_err:
+                    return Result.err(valued_res.unwrap_err())
+                totals.append(at_market(valued_res.unwrap()))
+            return Result.ok(RangeBalances(*totals))
 
         return self._run(use_case)
 
