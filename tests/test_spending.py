@@ -205,7 +205,7 @@ def ledger(session_factory):
         ["account", "add", "IndianBank", "--type", "asset"],
         ["account", "add", "Anna", "--parent", "People"],
         ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
-        ["move-state", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
         ["record", "2026-01-01", "Remit", "90000", "--from", "Cash", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
     ):
         run(*args)
@@ -228,7 +228,7 @@ def _spend(run, day: str, amount: str, account: str, refund: bool = False) -> No
     ids=["monthly", "non-monthly", "parent with children", "currency expense"],
 )
 def test_a_period_equals_the_budget_spent_for_that_period(session_factory, ledger, cap_account, rule, periods) -> None:
-    ledger("set-cap", cap_account, "300", rule, "--from", "2026-01-01")
+    ledger("spending-cap", "set", cap_account, "300", rule, "--from", "2026-01-01")
     for day, amount, account in (
         ("2026-02-03", "40", "Groceries"), ("2026-02-10", "25", "Bakery"), ("2026-02-12", "9", "Fun"),
         ("2026-02-20", "13", "Fun"), ("2026-03-05", "70", "Groceries"), ("2026-03-07", "5", "Anna"),

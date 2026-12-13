@@ -319,12 +319,12 @@ def broken_ledger(ledger: sessionmaker, tmp_path: Path) -> sessionmaker:
 
 
 def test_an_unrelated_cap_is_still_undone_and_redone(broken_ledger: sessionmaker) -> None:
-    _ok(broken_ledger, "set-cap", "Rent", "900", "day 1", "--from", "2026-01-01")
+    _ok(broken_ledger, "spending-cap", "set", "Rent", "900", "day 1", "--from", "2026-01-01")
 
     _ok(broken_ledger, "undo")
     _ok(broken_ledger, "redo")
 
-    assert "900.00" in _ok(broken_ledger, "list-caps")
+    assert "900.00" in _ok(broken_ledger, "spending-cap", "list")
 
 
 def test_an_unrelated_entry_and_account_are_still_undone_and_redone(broken_ledger: sessionmaker) -> None:

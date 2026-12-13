@@ -755,17 +755,17 @@ changes that entry:
 ```console
 $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
-$ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 250 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 250.00, day 1
 $ kohle-cli history
-  group  time              label                                  undo          change
--------  ----------------  -------------------------------------  ------------  -------------------------------
-      4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
-      3  2026-06-17 09:00  set-cap Groceries 200 from 2026-01-01                cap_entries 1 created
-      2  2026-06-17 09:00  account add Groceries                                accounts 2 created
-      1  2026-06-17 09:00  init                                   not undoable  state_entries 1 created
+  group  time              label                                           undo          change
+-------  ----------------  ----------------------------------------------  ------------  -------------------------------
+      4  2026-06-17 09:00  spending-cap set Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
+      3  2026-06-17 09:00  spending-cap set Groceries 200 from 2026-01-01                cap_entries 1 created
+      2  2026-06-17 09:00  account add Groceries                                         accounts 2 created
+      1  2026-06-17 09:00  init                                            not undoable  state_entries 1 created
 ```
 
 A column the command left as it was, here the rule, has no line, and a command

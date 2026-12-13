@@ -100,8 +100,8 @@ TOUCHED = [
     ["redo"],
     ["history"],
     ["account", "list"],
-    ["set-cap", "--from", "yesterday", "Groceries", "50", "day 1"],
-    ["move-state", "--from", "yesterday", "BY"],
+    ["spending-cap", "set", "--from", "yesterday", "Groceries", "50", "day 1"],
+    ["workday-calendar", "set", "--from", "yesterday", "BY"],
     ["record", "2026-02-01", "bad", "twelve", "--from", "Checking", "--to", "Groceries"],
 ]
 

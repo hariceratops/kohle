@@ -15,7 +15,7 @@ is 17 June 2026 throughout.
 ## Caps
 
 A cap is an amount in euros plus a recurrence. The recurrence is written in the
-same rule vocabulary as `set-sampling-rules`, which is listed under
+same rule vocabulary as `kohle-cli net-worth-sampling set`, which is listed under
 [Sampling rules](reports.md#sampling-rules), and it defines the cap's period:
 `day 1` gives calendar months, and `workday 25` runs from payday to payday. An
 `every N months from DATE` rule gives periods of N months in step with the date.
@@ -29,10 +29,10 @@ and cap. Income, asset and liability accounts, People accounts and
 `Unclassified Expense` are refused: that account has its own row in the report.
 An amount is 0 or more, and 0 makes any spending an overshoot.
 
-`set-cap ACCOUNT AMOUNT RULE --from DATE` sets a cap, `end-cap ACCOUNT --from
-DATE` records "no cap" from a date, and `list-caps` shows every account's full
+`kohle-cli spending-cap set ACCOUNT AMOUNT RULE --from DATE` sets a cap, `kohle-cli spending-cap end ACCOUNT --from
+DATE` records "no cap" from a date, and `kohle-cli spending-cap list` shows every account's full
 history. The history is sorted by account name and then oldest first, and an
-`end-cap` entry shows `-` and `no cap`. An invalid account, amount, rule or date
+`kohle-cli spending-cap end` entry shows `-` and `no cap`. An invalid account, amount, rule or date
 writes nothing, and the error names the bad part and lists the valid choices.
 Each change is one group in `kohle-cli history`, and replacing an entry shows the
 amount or rule before and after.
@@ -51,17 +51,17 @@ $ kohle-cli account add Internet --type expense
 Added account Internet (expense) with id 5
 $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
-$ kohle-cli set-cap Groceries 400 "day 1" --from 2026-03-10
+$ kohle-cli spending-cap set Groceries 400 "day 1" --from 2026-03-10
 Set cap on Groceries from 2026-03-10: 400.00, day 1
-$ kohle-cli set-cap Restaurants 150 "workday 25" --from 2026-01-01
+$ kohle-cli spending-cap set Restaurants 150 "workday 25" --from 2026-01-01
 Set cap on Restaurants from 2026-01-01: 150.00, workday 25
-$ kohle-cli set-cap Internet 39.90 "every 3 months from 2026-01-15" --from 2026-01-01
+$ kohle-cli spending-cap set Internet 39.90 "every 3 months from 2026-01-15" --from 2026-01-01
 Set cap on Internet from 2026-01-01: 39.90, every 3 months from 2026-01-15
-$ kohle-cli end-cap Restaurants --from 2026-06-01
+$ kohle-cli spending-cap end Restaurants --from 2026-06-01
 Ended cap on Restaurants from 2026-06-01
-$ kohle-cli list-caps
+$ kohle-cli spending-cap list
 account      from           cap  rule
 -----------  ----------  ------  ------------------------------
 Groceries    2026-01-01  300.00  day 1
@@ -69,27 +69,27 @@ Groceries    2026-03-10  400.00  day 1
 Internet     2026-01-01   39.90  every 3 months from 2026-01-15
 Restaurants  2026-01-01  150.00  workday 25
 Restaurants  2026-06-01    -     no cap
-$ kohle-cli set-cap Checking 100 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Checking 100 "day 1" --from 2026-01-01
 Error: cannot cap 'Checking': it is an asset account; accounts that can be capped: Groceries, Internet, Restaurants
-$ kohle-cli set-cap "Unclassified Expense" 100 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set "Unclassified Expense" 100 "day 1" --from 2026-01-01
 Error: cannot cap 'Unclassified Expense': it has its own row in budget; accounts that can be capped: Groceries, Internet, Restaurants
-$ kohle-cli set-cap Groceries 100 "day 40" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 100 "day 40" --from 2026-01-01
 Error: invalid rule 'day 40'; expected day N with N from 1 to 31
-$ kohle-cli end-cap Internet --from 2025-12-01
-Error: Internet has no cap in force on 2025-12-01; list-caps shows its history
-$ kohle-cli set-cap Groceries --from 2026-01-01 -- -5 "day 1"
+$ kohle-cli spending-cap end Internet --from 2025-12-01
+Error: Internet has no cap in force on 2025-12-01; `kohle-cli spending-cap list` shows its history
+$ kohle-cli spending-cap set Groceries --from 2026-01-01 -- -5 "day 1"
 Error: invalid cap amount -5; expected a number of 0 or more
 ```
 
 ## Effective dating
 
 Caps are an effective-dated history per account. `--from` is required, takes a
-date only (there is no `start` here, unlike `move-state`) and may be in the
+date only (there is no `start` here, unlike `kohle-cli workday-calendar set`) and may be in the
 future. An account has one entry in force at a time. Repeating a date replaces
-that entry, which is how you correct a wrong amount or rule. A `set-cap` or
-`end-cap` run with the wrong date is removed with `undo` (see
-[Undo and redo](undo.md)) and run again with the right one. `end-cap` is refused
-when the account has no cap in force on that date, as the `end-cap` error above
+that entry, which is how you correct a wrong amount or rule. A `kohle-cli spending-cap set` or
+`kohle-cli spending-cap end` run with the wrong date is removed with `undo` (see
+[Undo and redo](undo.md)) and run again with the right one. `kohle-cli spending-cap end` is refused
+when the account has no cap in force on that date, as the `kohle-cli spending-cap end` error above
 shows.
 
 ## Periods
@@ -97,7 +97,7 @@ shows.
 A period runs from one occurrence of the cap's rule to the day before the next.
 The shifting kinds (`workday N`, `<nth> <weekday>` and `last workday`) move
 under the Bundesland in force, see [Bundesland history](reports.md#bundesland-history).
-`kohle-cli report budget` refuses and points to `move-state --from start <code>` when a cap uses
+`kohle-cli report budget` refuses and points to `kohle-cli workday-calendar set --from start <code>` when a cap uses
 one and the ledger has no `start` entry. A ledger made with `init` always has
 one, and caps using only the other kinds work without it.
 
@@ -105,7 +105,7 @@ An entry taking effect at D cuts: it ends the running period on D-1 and starts a
 new one at D, which ends the day before the new rule's next occurrence after D.
 A cap's first period starts at its D the same way. A period cut short by D, or
 one that starts off an occurrence of the rule, is marked `short`, and its cap is
-not prorated. In the first report below the Groceries history from the `list-caps`
+not prorated. In the first report below the Groceries history from the `kohle-cli spending-cap list`
 output above gives a March of 1 to 9 March (short, cap 300) and 10 to 31 March
 (short, cap 400), and then a full April at 400. `Internet` shows the other kind:
 its rule falls on the 15th of January, April, July and October, so its first
@@ -113,7 +113,7 @@ period is 1 to 14 January, short, and every later one runs from the 15th.
 
 An entry that falls on an occurrence of the running rule is not a cut, and an
 entry identical to the one before it (the same amount and rule, or two
-`end-cap`s) is listed but cuts nothing.
+`kohle-cli spending-cap end` entries) is listed but cuts nothing.
 
 Here the raise was meant to start on 1 March, not on 10 March. `undo 5` names
 the group that set it, whose number `kohle-cli history` shows, and once the cap is
@@ -124,9 +124,9 @@ $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 3
-$ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
-$ kohle-cli set-cap Groceries 400 "day 1" --from 2026-03-10
+$ kohle-cli spending-cap set Groceries 400 "day 1" --from 2026-03-10
 Set cap on Groceries from 2026-03-10: 400.00, day 1
 $ kohle-cli record 2026-03-04 "Weekly shop" 112 --from Checking --to Groceries
 Recorded 112 EUR: credited Checking, debited Groceries
@@ -141,10 +141,10 @@ Groceries             2026-04-01  2026-04-30  400.00     0.00       -400.00  -
 Unclassified Expense  2026-03-01  2026-04-30    -        0.00          -     -
 (uncapped)            2026-03-01  2026-04-30    -        0.00          -     -
 $ kohle-cli undo 5
-Undid group 5: set-cap Groceries 400 from 2026-03-10
-$ kohle-cli set-cap Groceries 400 "day 1" --from 2026-03-01
+Undid group 5: spending-cap set Groceries 400 from 2026-03-10
+$ kohle-cli spending-cap set Groceries 400 "day 1" --from 2026-03-01
 Set cap on Groceries from 2026-03-01: 400.00, day 1
-$ kohle-cli list-caps
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  300.00  day 1
@@ -191,15 +191,15 @@ $ kohle-cli account add Fitness --type expense
 Added account Fitness (expense) with id 6
 $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
-$ kohle-cli set-cap Groceries 400 "day 1" --from 2026-03-10
+$ kohle-cli spending-cap set Groceries 400 "day 1" --from 2026-03-10
 Set cap on Groceries from 2026-03-10: 400.00, day 1
-$ kohle-cli set-cap Restaurants 150 "workday 25" --from 2026-01-01
+$ kohle-cli spending-cap set Restaurants 150 "workday 25" --from 2026-01-01
 Set cap on Restaurants from 2026-01-01: 150.00, workday 25
-$ kohle-cli set-cap Internet 39.90 "every 3 months from 2026-01-15" --from 2026-01-01
+$ kohle-cli spending-cap set Internet 39.90 "every 3 months from 2026-01-15" --from 2026-01-01
 Set cap on Internet from 2026-01-01: 39.90, every 3 months from 2026-01-15
-$ kohle-cli end-cap Restaurants --from 2026-06-01
+$ kohle-cli spending-cap end Restaurants --from 2026-06-01
 Ended cap on Restaurants from 2026-06-01
 $ kohle-cli record 2026-01-10 "Weekly shop" 320.50 --from Checking --to Groceries
 Recorded 320.50 EUR: credited Checking, debited Groceries

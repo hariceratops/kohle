@@ -68,9 +68,9 @@ _GHOSTS: dict[str, dict[str, object]] = {
 
 _READ_ARGV: list[list[str]] = [
     ["setting", "list"],
-    ["list-sampling-rules"],
-    ["list-states"],
-    ["list-caps"],
+    ["net-worth-sampling", "list"],
+    ["workday-calendar", "list"],
+    ["spending-cap", "list"],
     ["report", "budget", "--from", "2026-01-01"],
     ["report", "spending", "--from", "2026-01-01", "--to", "2026-01-31"],
     ["account", "list"],

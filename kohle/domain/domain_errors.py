@@ -972,7 +972,7 @@ class StateNotASetting(SettingError):
     def __str__(self) -> str:
         return (
             "state is not a setting; record a move with "
-            "`kohle-cli move-state --from <start|YYYY-MM-DD> <code>`"
+            "`kohle-cli workday-calendar set --from <start|YYYY-MM-DD> <code>`"
         )
 
 
@@ -1086,7 +1086,7 @@ class NoStartState(StateError):
     def __str__(self) -> str:
         return (
             "no state from the start of the ledger; "
-            "record it with `kohle-cli move-state --from start <code>`"
+            "record it with `kohle-cli workday-calendar set --from start <code>`"
         )
 
 
@@ -1098,7 +1098,7 @@ class StartStateDiffers(StateError):
         self.wanted = wanted
 
     def __str__(self) -> str:
-        mover = f"`kohle-cli move-state --from start {self.wanted}`"
+        mover = f"`kohle-cli workday-calendar set --from start {self.wanted}`"
         if self.stored is None:
             return f"ledger at {self.path} has no state from the start; record it with {mover}"
         return (
@@ -1170,7 +1170,7 @@ class NoCapInForce(CapError):
         self.on = on
 
     def __str__(self) -> str:
-        return f"{self.name} has no cap in force on {self.on}; list-caps shows its history"
+        return f"{self.name} has no cap in force on {self.on}; `kohle-cli spending-cap list` shows its history"
 
 
 CapWriteError = CapError | AccountError | InvalidRecurrence

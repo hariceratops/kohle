@@ -180,7 +180,7 @@ def _expense_ledger(session_factory) -> None:
     _purchase_ledger(session_factory)
     for args in (
         ["account", "add", "Groceries", "--type", "expense"],
-        ["set-cap", "Groceries", "2000", "day 1", "--from", "2026-01-01"],
+        ["spending-cap", "set", "Groceries", "2000", "day 1", "--from", "2026-01-01"],
     ):
         result = _run(session_factory, *args)
         assert result.exit_code == 0, result.output

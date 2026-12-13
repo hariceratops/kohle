@@ -152,5 +152,5 @@ def test_set_setting_state_points_to_move_state(session_factory) -> None:
     result = CliRunner().invoke(cli, ["setting", "set", "state", "BY"], obj=session_factory)
 
     assert result.exit_code == 1
-    assert "move-state --from" in result.output
+    assert "workday-calendar set --from" in result.output
     assert _counts(session_factory) == (0, 0, 0)

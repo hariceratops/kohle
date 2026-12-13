@@ -32,7 +32,7 @@ COMMANDS = [
     ["account", "add", "Rent"],
     ["account", "add", "Cash", "--type", "asset"],
     ["account", "add", "Opening", "--type", "income"],
-    ["set-cap", "Food", "300", "day 1", "--from", "2026-01-01"],
+    ["spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01"],
     ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Cash"],
     ["record", "2026-03-05", "market", "200", "--from", "Cash", "--to", "Groceries"],
     ["record", "2026-03-10", "landlord", "150", "--from", "Cash", "--to", "Rent"],
@@ -40,7 +40,7 @@ COMMANDS = [
 MEMORY_ONLY = [
     ["account", "add", "People", "--type", "asset"],
     ["unit", "add", "EUR", "Euro", "--kind", "currency"],
-    ["move-state", "--from", "start", "BY"],
+    ["workday-calendar", "set", "--from", "start", "BY"],
 ]
 
 

@@ -144,17 +144,17 @@ Run against an existing ledger, `init` never writes:
   entry, it says `already initialized` and exits 0;
 - behind, it exits non-zero and points to `migrate`;
 - with a `start` state that differs or is missing, it exits non-zero and
-  points to `move-state --from start <code>`.
+  points to `kohle-cli workday-calendar set --from start <code>`.
 
 A failed or interrupted first `init` leaves no ledger.
 
 `kohle-cli setting set <key> <value>` changes a ledger setting after `init`.
 `state` is not a setting, and `kohle-cli setting set state` points to
-`move-state`:
+`kohle-cli workday-calendar set`:
 
 ```console
 $ kohle-cli setting set state BY
-Error: state is not a setting; record a move with `kohle-cli move-state --from <start|YYYY-MM-DD> <code>`
+Error: state is not a setting; record a move with `kohle-cli workday-calendar set --from <start|YYYY-MM-DD> <code>`
 ```
 
 An unknown key lists the known keys and an invalid value lists the valid
@@ -207,4 +207,4 @@ The other outcomes cannot be shown from a fresh ledger:
 
 A ledger migrated from before settings existed has no `start` Bundesland, and
 `kohle-cli report net-worth-history` refuses without one. Record it with
-`move-state --from start <code>`.
+`kohle-cli workday-calendar set --from start <code>`.

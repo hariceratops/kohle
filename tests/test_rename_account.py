@@ -93,13 +93,13 @@ def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_fa
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "account", "add", "Groceris")
     _ok(session_factory, "record", "2026-03-05", "Corner shop", "80", "--from", "Checking", "--to", "Groceris")
-    _ok(session_factory, "set-cap", "Groceris", "200", "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Groceris", "200", "day 1", "--from", "2026-01-01")
 
     def figures(name: str) -> list[str]:
         return [
             _ok(session_factory, "report", "balance", name),
             _ok(session_factory, "ledger-entries", "list", name, "--from", "2026-03-01", "--to", "2026-03-31"),
-            _ok(session_factory, "list-caps"),
+            _ok(session_factory, "spending-cap", "list"),
         ]
 
     before = figures("Groceris")

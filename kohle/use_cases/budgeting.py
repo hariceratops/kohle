@@ -53,7 +53,7 @@ class BudgetAccounts:
     unclassified: frozenset[int]  # empty before the first import creates the account
 
     def cappable(self) -> list[Account]:
-        """Expense accounts outside both subtrees, by name: what set-cap
+        """Expense accounts outside both subtrees, by name: what `kohle-cli spending-cap set`
         accepts, and the accounts whose lines the uncapped row counts."""
         return [
             a for _, a in sorted(self.accounts.items())
@@ -131,7 +131,7 @@ class SetCap(UnitOfWork[CapEntry, CapWriteError]):
             account_res = check_cappable(accounts_res.unwrap(), account_name)
             if account_res.is_err:
                 return Result.err(account_res.unwrap_err())
-            ctx.label = f"set-cap {account_name} {amount.normalize():f} from {effective_from.isoformat()}"
+            ctx.label = f"spending-cap set {account_name} {amount.normalize():f} from {effective_from.isoformat()}"
             put_res = put_cap_entry_service(ctx, account_res.unwrap().id, effective_from, amount, canonical)
             if put_res.is_err:
                 return Result.err(put_res.unwrap_err())
@@ -164,7 +164,7 @@ class EndCap(UnitOfWork[CapEntry, CapWriteError]):
             # An end entry at D itself is a replay; an earlier one leaves nothing to end.
             if latest is None or (latest.amount is None and latest.effective_from < effective_from):
                 return Result.err(NoCapInForce(account_name, effective_from))
-            ctx.label = f"end-cap {account_name} from {effective_from.isoformat()}"
+            ctx.label = f"spending-cap end {account_name} from {effective_from.isoformat()}"
             put_res = put_cap_entry_service(ctx, account.id, effective_from, None, None)
             if put_res.is_err:
                 return Result.err(put_res.unwrap_err())

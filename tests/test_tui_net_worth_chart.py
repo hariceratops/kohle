@@ -40,7 +40,7 @@ def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
         ["account", "add", "Opening", "--type", "income"],
         ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["unit", "add", "ACME", "ACME", "--kind", "security"],
-        ["move-state", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
         ["record", "2026-01-03", "Buy", "10", "--from", "Opening", "--to", "Demat", "--to-unit", "ACME", "--total", "100"],
     ]

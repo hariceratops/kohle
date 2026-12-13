@@ -75,8 +75,8 @@ done
 "${cli[@]}" record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100 >/dev/null
 "${cli[@]}" record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40 >/dev/null
 
-"${cli[@]}" set-cap Groceries 300 "day 1" --from 2026-01-01 >/dev/null
-"${cli[@]}" set-cap Restaurants 150 "workday 25" --from 2026-01-01 >/dev/null
+"${cli[@]}" spending-cap set Groceries 300 "day 1" --from 2026-01-01 >/dev/null
+"${cli[@]}" spending-cap set Restaurants 150 "workday 25" --from 2026-01-01 >/dev/null
 
 cat > "$box/import/prices.csv" <<'P'
 identifier,date,close

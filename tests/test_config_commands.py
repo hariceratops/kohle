@@ -158,4 +158,4 @@ def test_set_setting_for_ledger_keys_refuses_unknown_and_state(session_factory) 
 
     result = CliRunner().invoke(cli, ["setting", "set", "state", "HE"], obj=session_factory)
     assert result.exit_code == 1
-    assert "move-state --from" in result.output
+    assert "workday-calendar set --from" in result.output

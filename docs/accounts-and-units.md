@@ -91,11 +91,11 @@ $ kohle-cli account add Groceris
 Added account Groceris (expense) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceris
 Recorded 80 EUR: credited Checking, debited Groceris
-$ kohle-cli set-cap Groceris 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceris 200 "day 1" --from 2026-01-01
 Set cap on Groceris from 2026-01-01: 200.00, day 1
 $ kohle-cli account rename Groceris Groceries
 Renamed account Groceris to Groceries
-$ kohle-cli list-caps
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
@@ -112,7 +112,7 @@ $ kohle-cli account rename Groceries Groceries
 Account Groceries already has that name; nothing changed
 $ kohle-cli undo
 Undid group 6: account rename Groceris → Groceries
-$ kohle-cli list-caps
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceris   2026-01-01  200.00  day 1

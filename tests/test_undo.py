@@ -69,7 +69,7 @@ def _ok(session_factory: sessionmaker, *args: str) -> str:
 
 
 def _set_cap(session_factory: sessionmaker, amount: str) -> None:
-    _ok(session_factory, "set-cap", "Groceries", amount, "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Groceries", amount, "day 1", "--from", "2026-01-01")
 
 
 def _snapshot(session_factory: sessionmaker) -> dict[str, list[tuple]]:
@@ -91,7 +91,7 @@ def _refused(session_factory: sessionmaker, *args: str) -> str:
 
 
 def _cap(session_factory: sessionmaker) -> str:
-    return _ok(session_factory, "list-caps").splitlines()[2].split()[2]
+    return _ok(session_factory, "spending-cap", "list").splitlines()[2].split()[2]
 
 
 @pytest.fixture
@@ -106,14 +106,14 @@ def capped(session_factory: sessionmaker) -> sessionmaker:
 
 
 def test_undo_restores_the_cap_and_redo_puts_the_raise_back(capped: sessionmaker) -> None:
-    assert _ok(capped, "undo") == "Undid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "undo") == "Undid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _cap(capped) == "200.00"
 
-    assert _ok(capped, "redo") == "Redid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "redo") == "Redid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _cap(capped) == "250.00"
 
     # The redone write is live again, so a bare undo takes it once more.
-    assert _ok(capped, "undo") == "Undid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "undo") == "Undid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _cap(capped) == "200.00"
 
 
@@ -121,7 +121,7 @@ def test_each_revert_is_one_group_linked_to_what_it_reverted(capped: sessionmake
     undone = Undo(capped()).execute(3).unwrap()
     redone = Redo(capped()).execute().unwrap()
 
-    label = "set-cap Groceries 250 from 2026-01-01"
+    label = "spending-cap set Groceries 250 from 2026-01-01"
     assert undone == Reverted(group_id=4, reverted_group_id=3, base_group_id=3, label=label, redo=False)
     assert redone == Reverted(group_id=5, reverted_group_id=4, base_group_id=3, label=label, redo=True)
     redo_group, undo_group, original = ListOperations(capped()).execute().unwrap()[:3]
@@ -134,19 +134,19 @@ def test_each_revert_is_one_group_linked_to_what_it_reverted(capped: sessionmake
 def test_naming_an_undo_group_redoes_it(capped: sessionmaker) -> None:
     _ok(capped, "undo")
 
-    assert _ok(capped, "undo", "4") == "Redid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "undo", "4") == "Redid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _cap(capped) == "250.00"
 
 
 def test_columns_a_check_ties_together_are_restored_in_one_write(capped: sessionmaker) -> None:
-    # end-cap on the entry's own date clears amount and rule, which a CHECK
+    # spending-cap end on the entry's own date clears amount and rule, which a CHECK
     # requires to be both set or both NULL.
-    _ok(capped, "end-cap", "Groceries", "--from", "2026-01-01")
+    _ok(capped, "spending-cap", "end", "Groceries", "--from", "2026-01-01")
 
     _ok(capped, "undo")
     assert _cap(capped) == "250.00"
     _ok(capped, "redo")
-    assert "no cap" in _ok(capped, "list-caps")
+    assert "no cap" in _ok(capped, "spending-cap", "list")
 
 
 def test_a_replaced_state_is_restored(session_factory: sessionmaker) -> None:
@@ -155,7 +155,7 @@ def test_a_replaced_state_is_restored(session_factory: sessionmaker) -> None:
 
     _ok(session_factory, "undo")
 
-    assert "BY" in _ok(session_factory, "list-states")
+    assert "BY" in _ok(session_factory, "workday-calendar", "list")
 
 
 def test_a_replaced_setting_is_restored(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -183,8 +183,8 @@ def test_a_later_change_to_the_same_row_blocks_the_undo(capped: sessionmaker) ->
     _set_cap(capped, "300")
 
     assert _refused(capped, "undo", "3") == (
-        "Error: Cannot undo group 3 (set-cap Groceries 250 from 2026-01-01): "
-        "group 4 (set-cap Groceries 300 from 2026-01-01) changed the same rows later. Undo 4 first.\n"
+        "Error: Cannot undo group 3 (spending-cap set Groceries 250 from 2026-01-01): "
+        "group 4 (spending-cap set Groceries 300 from 2026-01-01) changed the same rows later. Undo 4 first.\n"
     )
 
 
@@ -197,8 +197,8 @@ def test_every_blocking_group_is_named_newest_first(capped: sessionmaker) -> Non
     assert isinstance(error, UndoBlocked)
     assert (error.reason, error.redo, error.group_id) == (BlockReason.later_change, False, 3)
     assert error.blockers == (
-        Blocker(5, "set-cap Groceries 350 from 2026-01-01"),
-        Blocker(4, "set-cap Groceries 300 from 2026-01-01"),
+        Blocker(5, "spending-cap set Groceries 350 from 2026-01-01"),
+        Blocker(4, "spending-cap set Groceries 300 from 2026-01-01"),
     )
     assert "Undo 5, then 4 first." in str(error)
 
@@ -208,8 +208,8 @@ def test_a_new_write_keeps_redo_but_the_redo_is_refused_if_it_touched_the_row(ca
     _set_cap(capped, "300")
 
     assert _refused(capped, "redo") == (
-        "Error: Cannot redo group 3 (set-cap Groceries 250 from 2026-01-01): "
-        "group 5 (set-cap Groceries 300 from 2026-01-01) changed the same rows later. Undo 5 first.\n"
+        "Error: Cannot redo group 3 (spending-cap set Groceries 250 from 2026-01-01): "
+        "group 5 (spending-cap set Groceries 300 from 2026-01-01) changed the same rows later. Undo 5 first.\n"
     )
 
 
@@ -303,22 +303,22 @@ TODAY = date(2026, 6, 15)
 
 # One command per kind of row issue 140 lets undo remove. Each creates a row.
 _COMMANDS: dict[str, list[str]] = {
-    "set-cap": ["set-cap", "Groceries", "250", "day 1", "--from", "2026-03-01"],
-    "end-cap": ["end-cap", "Groceries", "--from", "2026-05-01"],
-    "move-state": ["move-state", "--from", "2026-03-01", "NW"],
-    "set-sampling-rules": ["set-sampling-rules", "mid-month: day 4; salary: workday 4"],
+    "spending-cap set": ["spending-cap", "set", "Groceries", "250", "day 1", "--from", "2026-03-01"],
+    "spending-cap end": ["spending-cap", "end", "Groceries", "--from", "2026-05-01"],
+    "workday-calendar set": ["workday-calendar", "set", "--from", "2026-03-01", "NW"],
+    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: day 4; salary: workday 4"],
     "setting set": ["setting", "set", "shape", "round"],
     "price set-source": ["price", "set-source", "X2", "file", "X2"],
     "price fetch": ["price", "fetch"],
 }
 # The rows of these have a unique key, which a redo can find taken.
-_KEYED = sorted(set(_COMMANDS) - {"set-sampling-rules"})
+_KEYED = sorted(set(_COMMANDS) - {"net-worth-sampling set"})
 
 _REPORTS: list[list[str]] = [
-    ["list-caps"],
+    ["spending-cap", "list"],
     ["report", "budget", "--from", "2026-01-01"],
-    ["list-states"],
-    ["list-sampling-rules"],
+    ["workday-calendar", "list"],
+    ["net-worth-sampling", "list"],
     ["setting", "list"],
     ["report", "net-worth"],
     ["report", "net-worth-history", "--from", "2026-01-01"],
@@ -351,14 +351,14 @@ def ledger(
         ["account", "add", "Groceries"],
         ["unit", "add", "X1", "Fictional fund", "--kind", "security"],
         ["unit", "add", "X2", "Fictional bond", "--kind", "security"],
-        ["move-state", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
         ["record", "2026-01-10", "buy X1", "10", "--from", "Checking", "--to", "Depot",
          "--to-unit", "X1", "--to-price", "100"],
         ["record", "2026-02-10", "buy X2", "5", "--from", "Checking", "--to", "Depot",
          "--to-unit", "X2", "--to-price", "40"],
         ["record", "2026-03-05", "shop", "80", "--from", "Checking", "--to", "Groceries"],
         ["price", "set-source", "X1", "file", "X1"],
-        ["set-cap", "Groceries", "200", "day 1", "--from", "2026-01-01"],
+        ["spending-cap", "set", "Groceries", "200", "day 1", "--from", "2026-01-01"],
         ["setting", "set", "colour", "red"],
     ):
         _ok(session_factory, *args)
@@ -416,22 +416,22 @@ def test_a_redo_over_a_new_row_with_the_same_key_is_refused(ledger: sessionmaker
 
 
 def test_the_redo_goes_through_once_the_blocking_group_is_undone(ledger: sessionmaker) -> None:
-    _ok(ledger, *_COMMANDS["move-state"])  # group n
+    _ok(ledger, *_COMMANDS["workday-calendar set"])  # group n
     original = _newest_group(ledger)
     _ok(ledger, "undo")
     undo = _newest_group(ledger)
-    _ok(ledger, "move-state", "--from", "2026-03-01", "HB")
+    _ok(ledger, "workday-calendar", "set", "--from", "2026-03-01", "HB")
     again = _newest_group(ledger)
 
     assert _refused(ledger, "redo") == (
-        f"Error: Cannot redo group {original} (move-state 2026-03-01 NW): "
-        f"a row from group {again} (move-state 2026-03-01 HB) holds the same unique key. Undo {again} first.\n"
+        f"Error: Cannot redo group {original} (workday-calendar set 2026-03-01 NW): "
+        f"a row from group {again} (workday-calendar set 2026-03-01 HB) holds the same unique key. Undo {again} first.\n"
     )
 
     _ok(ledger, "undo", str(again))
     # A bare redo would now bring the HB move back, so the first undo is named.
     _ok(ledger, "undo", str(undo))
-    assert "2026-03-01  NW" in _ok(ledger, "list-states")
+    assert "2026-03-01  NW" in _ok(ledger, "workday-calendar", "list")
 
 
 def test_a_refused_redo_names_every_blocker_newest_first(
@@ -478,7 +478,7 @@ def test_a_row_no_group_recorded_is_named_by_table_and_id(session_factory: sessi
     assert error.reason == BlockReason.same_key
     assert error.blockers == (Blocker(None, None, RowRef("state_entries", 2)),)
     assert str(error) == (
-        "Cannot redo group 1 (move-state start BY): state_entries 2 holds the same unique key."
+        "Cannot redo group 1 (workday-calendar set start BY): state_entries 2 holds the same unique key."
     )
 
 
@@ -536,7 +536,7 @@ _RULE = '[[rule]]\naccount = "Groceries"\n[rule.when]\nany_field = "REWE"\n'
 
 
 def _add_people(session_factory: sessionmaker) -> None:
-    # The migration seeds People without a group, and set-cap needs it.
+    # The migration seeds People without a group, and spending-cap set needs it.
     with session_factory() as session:
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
@@ -681,7 +681,7 @@ def test_edit_rules_is_undone_like_apply_rules(
 def test_an_account_with_a_live_cap_cannot_be_undone(capped: sessionmaker) -> None:
     assert _refused(capped, "undo", "1") == (
         "Error: Cannot undo group 1 (account add Groceries): "
-        "what it created is still used by group 2 (set-cap Groceries 200 from 2026-01-01). Undo 2 first.\n"
+        "what it created is still used by group 2 (spending-cap set Groceries 200 from 2026-01-01). Undo 2 first.\n"
     )
 
 
@@ -747,7 +747,7 @@ def test_a_refusal_names_the_newest_group_that_set_the_column(session_factory: s
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "account", "add", "Cash", "--type", "asset")
     _ok(session_factory, "account", "add", "Rent")
-    _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Rent", "100", "day 1", "--from", "2026-01-01")
     _ok(session_factory, "account", "add", "Savings")
     # A cap that group 5 moved onto Cash (id 3; People is id 1).
     with session_factory() as session:
@@ -766,19 +766,19 @@ def test_a_refusal_names_the_newest_group_that_set_the_column(session_factory: s
 def test_a_redo_is_refused_when_what_it_restores_uses_an_undone_account(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
     _ok(session_factory, "account", "add", "Rent")
-    _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Rent", "100", "day 1", "--from", "2026-01-01")
     _ok(session_factory, "undo")  # 3 undoes the cap
     _ok(session_factory, "undo")  # 4 undoes the account
 
     assert _refused(session_factory, "undo", "3") == (
-        "Error: Cannot redo group 2 (set-cap Rent 100 from 2026-01-01): "
+        "Error: Cannot redo group 2 (spending-cap set Rent 100 from 2026-01-01): "
         "it would use what group 4 (undo 1: account add Rent) undid. Undo 4 first.\n"
     )
 
     # Undoing the undo of the account redoes it, and then the cap can come back.
     _ok(session_factory, "undo", "4")
     _ok(session_factory, "undo", "3")
-    assert "Rent" in _ok(session_factory, "list-caps")
+    assert "Rent" in _ok(session_factory, "spending-cap", "list")
 
 
 def test_undoing_a_retirement_is_refused_when_the_rules_account_was_undone(
@@ -1040,7 +1040,7 @@ def test_a_revert_that_touches_no_entry_is_not_checked_against_the_lots(session_
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "unit", "add", "X1", "Fictional fund", "--kind", "security")
     _ok(session_factory, "account", "add", "Rent")
-    _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Rent", "100", "day 1", "--from", "2026-01-01")
     with session_factory() as session:
         # A sale of units nobody bought: the replay already fails.
         entry = JournalEntry(entry_date=TODAY, reference="sale")
@@ -1050,7 +1050,7 @@ def test_a_revert_that_touches_no_entry_is_not_checked_against_the_lots(session_
         session.add(entry)
         session.commit()
 
-    assert _ok(session_factory, "undo").startswith("Undid group 5: set-cap Rent")
+    assert _ok(session_factory, "undo").startswith("Undid group 5: spending-cap set Rent")
 
 
 def test_a_redo_is_refused_when_the_entry_uses_an_undone_account(session_factory: sessionmaker) -> None:
@@ -1652,9 +1652,9 @@ def test_a_group_that_changed_a_column_and_changed_it_back_is_undone_as_an_empty
     # and a bare undo goes on to the write before it.
     assert _snapshot(capped)["operations"] == before["operations"]
     assert len(_snapshot(capped)["operation_groups"]) == len(before["operation_groups"]) + 1
-    assert _ok(capped, "undo") == "Undid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "undo") == "Undid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _cap(capped) == "200.00"
-    assert _ok(capped, "redo") == "Redid group 3: set-cap Groceries 250 from 2026-01-01\n"
+    assert _ok(capped, "redo") == "Redid group 3: spending-cap set Groceries 250 from 2026-01-01\n"
     assert _ok(capped, "redo") == "Redid group 4: there and back\n"
     assert _cap(capped) == "250.00"
 
@@ -1664,10 +1664,10 @@ def test_a_group_written_before_before_values_were_kept_is_refused_with_a_messag
 ) -> None:
     _ok(session_factory, "account", "add", "Groceries")
     with session_factory() as session:
-        session.add(OperationGroup(id=2, label="set-cap Groceries 250 from 2026-01-01"))
+        session.add(OperationGroup(id=2, label="spending-cap set Groceries 250 from 2026-01-01"))
         session.add(Operation(group_id=2, entity_type="cap_entries", entity_id=1, action="update"))
         session.commit()
 
     assert _refused(session_factory, "undo", "2") == (
-        "Error: Group 2 (set-cap Groceries 250 from 2026-01-01) cannot be undone\n"
+        "Error: Group 2 (spending-cap set Groceries 250 from 2026-01-01) cannot be undone\n"
     )

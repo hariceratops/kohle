@@ -374,6 +374,13 @@ RENAMED_COMMANDS: dict[str, str] = {
     "spending": "report spending",
     "who-owes-what": "report owed",
     "settle-up": "report settle-up",
+    "list-caps": "spending-cap list",
+    "set-cap": "spending-cap set",
+    "end-cap": "spending-cap end",
+    "list-states": "workday-calendar list",
+    "move-state": "workday-calendar set --from",
+    "list-sampling-rules": "net-worth-sampling list",
+    "set-sampling-rules": "net-worth-sampling set",
 }
 REMOVED_COMMANDS: dict[str, str] = {
     "list-child-accounts": "account list ACCOUNT",
@@ -475,6 +482,21 @@ def split_group_group() -> None:
 @cli.group(name="report")
 def report_group() -> None:
     """Reports: balances, net worth, positions, gains, budget, spending and who owes what."""
+
+
+@cli.group(name="spending-cap")
+def spending_cap_group() -> None:
+    """Spending caps on expense accounts."""
+
+
+@cli.group(name="workday-calendar")
+def workday_calendar_group() -> None:
+    """The state whose public holidays count as non-workdays."""
+
+
+@cli.group(name="net-worth-sampling")
+def net_worth_sampling_group() -> None:
+    """The rules that choose which dates the net-worth history samples."""
 
 
 def _init_file_path() -> Path:
@@ -598,12 +620,12 @@ def setting_set_cmd(make_session, config: DeviceConfig, key: str, value: str):
     click.echo(f"Set {key} to {value}")
 
 
-@cli.command(writes=True)
+@workday_calendar_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
               help="start or YYYY-MM-DD: the first day the state applies")
 @click.argument("state")
 @click.pass_obj
-def move_state_cmd(make_session, effective_from: date, state: str):
+def workday_calendar_set_cmd(make_session, effective_from: date, state: str):
     """Change the state the ledger applies, from a given date."""
     res = MoveState(make_session()).execute(effective_from, state)
     if res.is_err:
@@ -612,16 +634,16 @@ def move_state_cmd(make_session, effective_from: date, state: str):
     click.echo(f"Set state from {label} to {res.unwrap().state}")
 
 
-@cli.command(writes=False)
+@workday_calendar_group.command(name="list", writes=False)
 @click.pass_obj
-def list_states_cmd(make_session):
+def workday_calendar_list_cmd(make_session):
     """List the states and the dates they take effect."""
     res = ListStates(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo("No state recorded; run `kohle-cli move-state --from start <code>`")
+        click.echo("No state recorded; run `kohle-cli workday-calendar set --from start <code>`")
         return
     rows = [
         {"from": "start" if e.effective_from == START else e.effective_from, "state": e.state}
@@ -630,14 +652,14 @@ def list_states_cmd(make_session):
     click.echo(tabulate(rows, headers="keys"))
 
 
-@cli.command(writes=True)
+@spending_cap_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=click.DateTime(formats=["%Y-%m-%d"]), required=True,
               help="YYYY-MM-DD: the first day the cap applies")
 @click.argument("account")
 @click.argument("amount", type=DECIMAL)
 @click.argument("rule")
 @click.pass_obj
-def set_cap_cmd(make_session, effective_from: datetime, account: str, amount: Decimal, rule: str):
+def spending_cap_set_cmd(make_session, effective_from: datetime, account: str, amount: Decimal, rule: str):
     """Set a spending cap on an account, from a given date."""
     res = SetCap(make_session()).execute(account, amount, rule, effective_from.date())
     if res.is_err:
@@ -646,12 +668,12 @@ def set_cap_cmd(make_session, effective_from: datetime, account: str, amount: De
     click.echo(f"Set cap on {account} from {entry.effective_from.isoformat()}: {entry.amount:.2f}, {entry.rule}")
 
 
-@cli.command(writes=True)
+@spending_cap_group.command(name="end", writes=True)
 @click.option("--from", "effective_from", type=click.DateTime(formats=["%Y-%m-%d"]), required=True,
               help="YYYY-MM-DD: the first day with no cap")
 @click.argument("account")
 @click.pass_obj
-def end_cap_cmd(make_session, effective_from: datetime, account: str):
+def spending_cap_end_cmd(make_session, effective_from: datetime, account: str):
     """End an account's spending cap from a given date."""
     res = EndCap(make_session()).execute(account, effective_from.date())
     if res.is_err:
@@ -659,16 +681,16 @@ def end_cap_cmd(make_session, effective_from: datetime, account: str):
     click.echo(f"Ended cap on {account} from {res.unwrap().effective_from.isoformat()}")
 
 
-@cli.command(writes=False)
+@spending_cap_group.command(name="list", writes=False)
 @click.pass_obj
-def list_caps_cmd(make_session):
+def spending_cap_list_cmd(make_session):
     """List the spending caps."""
     res = ListCaps(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo('No caps; set one with `kohle-cli set-cap <account> <amount> "<rule>" --from YYYY-MM-DD`')
+        click.echo('No caps; set one with `kohle-cli spending-cap set <account> <amount> "<rule>" --from YYYY-MM-DD`')
         return
     rows = [
         {
@@ -682,10 +704,10 @@ def list_caps_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(writes=True)
+@net_worth_sampling_group.command(name="set", writes=True)
 @click.argument("rules")
 @click.pass_obj
-def set_sampling_rules_cmd(make_session, rules: str):
+def net_worth_sampling_set_cmd(make_session, rules: str):
     """Set the rules that choose which dates the history samples."""
     res = SetSamplingRules(make_session()).execute(rules)
     if res.is_err:
@@ -693,9 +715,9 @@ def set_sampling_rules_cmd(make_session, rules: str):
     click.echo(f"Set sampling rules to {res.unwrap()}")
 
 
-@cli.command(writes=False)
+@net_worth_sampling_group.command(name="list", writes=False)
 @click.pass_obj
-def list_sampling_rules_cmd(make_session):
+def net_worth_sampling_list_cmd(make_session):
     """List the history sampling rules."""
     res = ListSamplingRules(make_session()).execute()
     if res.is_err:

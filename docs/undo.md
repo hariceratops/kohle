@@ -8,7 +8,7 @@ that reports read as if the command had never run, and `redo` puts it back.
 Every command that changes the ledger can be undone, and so can the groups that
 did nothing but replace values:
 
-- `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`,
+- `kohle-cli spending-cap set`, `kohle-cli spending-cap end`, `kohle-cli workday-calendar set`, `kohle-cli net-worth-sampling set`,
   `kohle-cli setting set`, `kohle-cli price set-source` and `kohle-cli price fetch`;
 - `kohle-cli account add`, `kohle-cli unit add` and `kohle-cli split-group add`;
 - `kohle-cli account set-iban` (see
@@ -53,31 +53,31 @@ newest undo. Here a cap is raised, the raise is undone and then redone:
 ```console
 $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
-$ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 250 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 250.00, day 1
 $ kohle-cli undo
-Undid group 4: set-cap Groceries 250 from 2026-01-01
-$ kohle-cli list-caps
+Undid group 4: spending-cap set Groceries 250 from 2026-01-01
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
 $ kohle-cli redo
-Redid group 4: set-cap Groceries 250 from 2026-01-01
-$ kohle-cli list-caps
+Redid group 4: spending-cap set Groceries 250 from 2026-01-01
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  250.00  day 1
 $ kohle-cli history
-  group  time              label                                          undo          change
--------  ----------------  ---------------------------------------------  ------------  -------------------------------
-      6  2026-06-17 09:00  redo 4: set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
-      5  2026-06-17 09:00  undo 4: set-cap Groceries 250 from 2026-01-01  undone by 6   cap_entries 1: amount 250 → 200
-      4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                        cap_entries 1: amount 200 → 250
-      3  2026-06-17 09:00  set-cap Groceries 200 from 2026-01-01                        cap_entries 1 created
-      2  2026-06-17 09:00  account add Groceries                                        accounts 2 created
-      1  2026-06-17 09:00  init                                           not undoable  state_entries 1 created
+  group  time              label                                                   undo          change
+-------  ----------------  ------------------------------------------------------  ------------  -------------------------------
+      6  2026-06-17 09:00  redo 4: spending-cap set Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
+      5  2026-06-17 09:00  undo 4: spending-cap set Groceries 250 from 2026-01-01  undone by 6   cap_entries 1: amount 250 → 200
+      4  2026-06-17 09:00  spending-cap set Groceries 250 from 2026-01-01                        cap_entries 1: amount 200 → 250
+      3  2026-06-17 09:00  spending-cap set Groceries 200 from 2026-01-01                        cap_entries 1 created
+      2  2026-06-17 09:00  account add Groceries                                                 accounts 2 created
+      1  2026-06-17 09:00  init                                                    not undoable  state_entries 1 created
 ```
 
 An undo or a redo is a group of its own, so nothing is erased from the trail.
@@ -101,26 +101,26 @@ that added the account, which nothing uses any longer:
 ```console
 $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
-$ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 250 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 250.00, day 1
-$ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
 $ kohle-cli undo 4
-Error: Cannot undo group 4 (set-cap Groceries 250 from 2026-01-01): group 5 (set-cap Groceries 300 from 2026-01-01) changed the same rows later. Undo 5 first.
+Error: Cannot undo group 4 (spending-cap set Groceries 250 from 2026-01-01): group 5 (spending-cap set Groceries 300 from 2026-01-01) changed the same rows later. Undo 5 first.
 $ kohle-cli undo 5
-Undid group 5: set-cap Groceries 300 from 2026-01-01
+Undid group 5: spending-cap set Groceries 300 from 2026-01-01
 $ kohle-cli undo 4
-Undid group 4: set-cap Groceries 250 from 2026-01-01
-$ kohle-cli list-caps
+Undid group 4: spending-cap set Groceries 250 from 2026-01-01
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
 $ kohle-cli undo 4
 Error: Group 4 is already undone by group 7; redo, or undo 7
 $ kohle-cli undo
-Undid group 3: set-cap Groceries 200 from 2026-01-01
+Undid group 3: spending-cap set Groceries 200 from 2026-01-01
 $ kohle-cli undo
 Undid group 2: account add Groceries
 $ kohle-cli undo
@@ -141,12 +141,12 @@ The message names the group, which you undo first:
 ```console
 $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
 $ kohle-cli undo 2
-Error: Cannot undo group 2 (account add Groceries): what it created is still used by group 3 (set-cap Groceries 200 from 2026-01-01). Undo 3 first.
+Error: Cannot undo group 2 (account add Groceries): what it created is still used by group 3 (spending-cap set Groceries 200 from 2026-01-01). Undo 3 first.
 $ kohle-cli undo 3
-Undid group 3: set-cap Groceries 200 from 2026-01-01
+Undid group 3: spending-cap set Groceries 200 from 2026-01-01
 $ kohle-cli undo 2
 Undid group 2: account add Groceries
 ```
@@ -170,19 +170,19 @@ would bring back what you have just undone, which is now the newest undo.
 ```console
 $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
 $ kohle-cli undo
-Undid group 3: set-cap Groceries 200 from 2026-01-01
-$ kohle-cli set-cap Groceries 220 "day 1" --from 2026-01-01
+Undid group 3: spending-cap set Groceries 200 from 2026-01-01
+$ kohle-cli spending-cap set Groceries 220 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 220.00, day 1
 $ kohle-cli redo
-Error: Cannot redo group 3 (set-cap Groceries 200 from 2026-01-01): a row from group 5 (set-cap Groceries 220 from 2026-01-01) holds the same unique key. Undo 5 first.
+Error: Cannot redo group 3 (spending-cap set Groceries 200 from 2026-01-01): a row from group 5 (spending-cap set Groceries 220 from 2026-01-01) holds the same unique key. Undo 5 first.
 $ kohle-cli undo 5
-Undid group 5: set-cap Groceries 220 from 2026-01-01
+Undid group 5: spending-cap set Groceries 220 from 2026-01-01
 $ kohle-cli undo 4
-Redid group 3: set-cap Groceries 200 from 2026-01-01
-$ kohle-cli list-caps
+Redid group 3: spending-cap set Groceries 200 from 2026-01-01
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1

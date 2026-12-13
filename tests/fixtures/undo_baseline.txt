@@ -83,15 +83,15 @@ account     type    iban
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ move-state --from start BY
+$ workday-calendar set --from start BY
 [exit 0]
 Set state from start to BY
 
-$ move-state --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 NW
 [exit 0]
 Set state from 2026-03-01 to NW
 
-$ list-states
+$ workday-calendar list
 [exit 0]
 from        state
 ----------  -------
@@ -144,19 +144,19 @@ $ split-group add Trip
 [exit 0]
 Added split group Trip with id 1
 
-$ set-cap --from 2026-01-01 Groceries 100 day 1
+$ spending-cap set --from 2026-01-01 Groceries 100 day 1
 [exit 0]
 Set cap on Groceries from 2026-01-01: 100.00, day 1
 
-$ set-cap --from 2026-01-01 Rent 950 day 1
+$ spending-cap set --from 2026-01-01 Rent 950 day 1
 [exit 0]
 Set cap on Rent from 2026-01-01: 950.00, day 1
 
-$ end-cap --from 2026-05-01 Rent
+$ spending-cap end --from 2026-05-01 Rent
 [exit 0]
 Ended cap on Rent from 2026-05-01
 
-$ list-caps
+$ spending-cap list
 [exit 0]
 account    from           cap  rule
 ---------  ----------  ------  ------
@@ -164,19 +164,19 @@ Groceries  2026-01-01  100.00  day 1
 Rent       2026-01-01  950.00  day 1
 Rent       2026-05-01    -     no cap
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 15; salary: last workday
 
-$ set-sampling-rules mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 10; salary: last workday
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 10; salary: last workday
 
-$ set-sampling-rules mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 

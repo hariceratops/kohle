@@ -497,8 +497,8 @@ the future, which `kohle-cli report net-worth` counts and the history does not.
 ### Sampling rules
 
 The rule list is stored in the ledger and applies to its whole history.
-`set-sampling-rules` replaces it as a whole, so changing it re-samples every
-past month. `list-sampling-rules` prints it. The default is
+`kohle-cli net-worth-sampling set` replaces it as a whole, so changing it re-samples every
+past month. `kohle-cli net-worth-sampling list` prints it. The default is
 `mid-month: day 15; salary: last workday`:
 
 ```console
@@ -521,11 +521,11 @@ unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli list-sampling-rules
+$ kohle-cli net-worth-sampling list
 mid-month: day 15; salary: last workday
-$ kohle-cli set-sampling-rules "mid-month: day 15; salary: 3rd fri"
+$ kohle-cli net-worth-sampling set "mid-month: day 15; salary: 3rd fri"
 Set sampling rules to mid-month: day 15; salary: 3rd fri
-$ kohle-cli list-sampling-rules
+$ kohle-cli net-worth-sampling list
 mid-month: day 15; salary: 3rd fri
 $ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17
 date          at cost    at market  estimated    role
@@ -537,9 +537,9 @@ date          at cost    at market  estimated    role
 2026-05-15     131.50       131.50  2 of 2       mid-month, salary
 2026-06-15     131.50       153.00  2 of 2       mid-month
 2026-06-17     131.50       180.50  1 of 2       -
-$ kohle-cli set-sampling-rules "mid-month: day 15; salary: every 3 years from 2026-01-15"
+$ kohle-cli net-worth-sampling set "mid-month: day 15; salary: every 3 years from 2026-01-15"
 Error: invalid rule 'every 3 years from 2026-01-15'; expected a unit days, weeks or months; for years write months, e.g. every 24 months
-$ kohle-cli set-sampling-rules "bogus: day 3"
+$ kohle-cli net-worth-sampling set "bogus: day 3"
 Error: unknown role 'bogus' in 'bogus: day 3'; roles: mid-month, salary
 ```
 
@@ -576,9 +576,9 @@ the ledger is in `BW`, and stays put after a move to `NI`. The 4th of April is a
 Good Friday, so that sample lands on Thursday 2 April in both. The ledger here is empty, so the values are zero:
 
 ```console
-$ kohle-cli set-sampling-rules "salary: workday 4"
+$ kohle-cli net-worth-sampling set "salary: workday 4"
 Set sampling rules to salary: workday 4
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from    state
 ------  -------
 start   BW
@@ -590,9 +590,9 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-03       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli move-state --from 2026-06-01 NI
+$ kohle-cli workday-calendar set --from 2026-06-01 NI
 Set state from 2026-06-01 to NI
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from        state
 ----------  -------
 start       BW
@@ -605,41 +605,41 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-04       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli move-state --from 2026-06-01 XX
+$ kohle-cli workday-calendar set --from 2026-06-01 XX
 Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
-$ kohle-cli move-state --from 2026-06-01 HB
+$ kohle-cli workday-calendar set --from 2026-06-01 HB
 Set state from 2026-06-01 to HB
 $ kohle-cli history
-  group  time              label                                 undo          change
--------  ----------------  ------------------------------------  ------------  ------------------------------
-      4  2026-06-17 09:00  move-state 2026-06-01 HB                            state_entries 2: state NI → HB
-      3  2026-06-17 09:00  move-state 2026-06-01 NI                            state_entries 2 created
-      2  2026-06-17 09:00  set-sampling-rules salary: workday 4                sampling_rule_lists 2 created
-      1  2026-06-17 09:00  init                                  not undoable  state_entries 1 created
+  group  time              label                                     undo          change
+-------  ----------------  ----------------------------------------  ------------  ------------------------------
+      4  2026-06-17 09:00  workday-calendar set 2026-06-01 HB                      state_entries 2: state NI → HB
+      3  2026-06-17 09:00  workday-calendar set 2026-06-01 NI                      state_entries 2 created
+      2  2026-06-17 09:00  net-worth-sampling set salary: workday 4                sampling_rule_lists 2 created
+      1  2026-06-17 09:00  init                                      not undoable  state_entries 1 created
 ```
 
 `--from` is required and takes a date or `start`, the entry that applies from
 the start of the ledger. The date may be in the future. Repeating a date
 replaces that entry, which is how you correct a wrong state, and a later entry
-wins from its own date onward. `list-states` shows the history oldest first, with
+wins from its own date onward. `kohle-cli workday-calendar list` shows the history oldest first, with
 `start` for the first entry. An invalid code writes nothing and lists the valid
 ones. Each successful change is one group in `kohle-cli history`, labelled with
 the command; replacing an entry shows the state before and after, and `init`'s
 group is marked `not undoable`. A ledger
 with no `start` entry makes `kohle-cli report net-worth-history` exit with an error that points
-to `move-state --from start <code>`.
+to `kohle-cli workday-calendar set --from start <code>`.
 
 A move entered with the wrong date is removed with `undo` (see
 [Undo and redo](undo.md)) and entered again. Here the move was in June, not May:
 
 ```console
-$ kohle-cli move-state --from 2026-05-01 NI
+$ kohle-cli workday-calendar set --from 2026-05-01 NI
 Set state from 2026-05-01 to NI
 $ kohle-cli undo
-Undid group 2: move-state 2026-05-01 NI
-$ kohle-cli move-state --from 2026-06-01 NI
+Undid group 2: workday-calendar set 2026-05-01 NI
+$ kohle-cli workday-calendar set --from 2026-06-01 NI
 Set state from 2026-06-01 to NI
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from        state
 ----------  -------
 start       BW

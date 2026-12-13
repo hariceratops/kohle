@@ -503,7 +503,7 @@ class Setting(base, SoftDeletable):
 
 
 class SamplingRuleList(base, SoftDeletable):
-    """The ledger's sampling rules, as the canonical text set-sampling-rules
+    """The ledger's sampling rules, as the canonical text `kohle-cli net-worth-sampling set`
     takes. The live row with the highest id applies to the whole history. Earlier
     rows are kept so the audit trail's creates still point at what was set;
     nothing reads them for sampling."""
@@ -533,7 +533,7 @@ class StateEntry(base, SoftDeletable):
 class CapEntry(base, SoftDeletable):
     """A spending cap on an expense account from `effective_from` onward, until
     the account's next entry. `amount` and `rule` both NULL: no cap from that
-    date (end-cap)."""
+    date (`kohle-cli spending-cap end`)."""
 
     __tablename__ = "cap_entries"
 

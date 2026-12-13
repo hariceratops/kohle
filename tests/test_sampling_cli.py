@@ -1,4 +1,4 @@
-"""Layer 3 — set/list-sampling-rules, move-state, list-states, net-worth-history --role (issues 065, 068-070). Design §18.7."""
+"""Layer 3 — net-worth-sampling set/list, workday-calendar set/list, net-worth-history --role (issues 065, 068-070). Design §18.7."""
 
 from datetime import date
 
@@ -118,11 +118,11 @@ def _counts(session_factory) -> tuple[int, int, int]:
 
 
 def _set(runner: CliRunner, session_factory, rules: str):
-    return runner.invoke(cli, ["set-sampling-rules", rules], obj=session_factory)
+    return runner.invoke(cli, ["net-worth-sampling", "set", rules], obj=session_factory)
 
 
 def _list(runner: CliRunner, session_factory) -> str:
-    result = runner.invoke(cli, ["list-sampling-rules"], obj=session_factory)
+    result = runner.invoke(cli, ["net-worth-sampling", "list"], obj=session_factory)
     assert result.exit_code == 0, result.output
     return result.output
 
@@ -254,7 +254,7 @@ def test_list_states_prints_the_history_oldest_first_and_leaves_no_group(session
         session.commit()
     before = _counts(session_factory)
 
-    result = CliRunner().invoke(cli, ["list-states"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["workday-calendar", "list"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert [ln.split() for ln in result.output.splitlines()] == [
@@ -264,18 +264,18 @@ def test_list_states_prints_the_history_oldest_first_and_leaves_no_group(session
 
 
 def test_list_states_on_an_empty_history_points_to_move_state(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["list-states"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["workday-calendar", "list"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
-    assert result.output == "No state recorded; run `kohle-cli move-state --from start <code>`\n"
+    assert result.output == "No state recorded; run `kohle-cli workday-calendar set --from start <code>`\n"
 
 
 def _move(runner: CliRunner, session_factory, *args: str):
-    return runner.invoke(cli, ["move-state", *args], obj=session_factory)
+    return runner.invoke(cli, ["workday-calendar", "set", *args], obj=session_factory)
 
 
 def _states(runner: CliRunner, session_factory) -> list[list[str]]:
-    result = runner.invoke(cli, ["list-states"], obj=session_factory)
+    result = runner.invoke(cli, ["workday-calendar", "list"], obj=session_factory)
     assert result.exit_code == 0, result.output
     return [ln.split() for ln in result.output.splitlines()[2:]]
 

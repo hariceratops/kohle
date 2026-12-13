@@ -24,7 +24,7 @@ _SETUP = [
 
 
 def _seed_state(session_factory, state: str) -> None:
-    result = CliRunner().invoke(cli, ["move-state", "--from", "start", state], obj=session_factory)
+    result = CliRunner().invoke(cli, ["workday-calendar", "set", "--from", "start", state], obj=session_factory)
     assert result.exit_code == 0, result.output
 
 
@@ -215,7 +215,7 @@ def test_net_worth_history_without_a_state_refuses_and_points_to_move_state(sess
     result = runner.invoke(cli, _HISTORY_OCT, obj=session_factory)
 
     assert result.exit_code == 1
-    assert "move-state --from start <code>" in result.output
+    assert "workday-calendar set --from start <code>" in result.output
 
 
 def test_net_worth_history_uses_a_stored_state_and_leaves_no_group(session_factory, monkeypatch):

@@ -46,7 +46,7 @@ class MoveState(UnitOfWork[StateEntry, StateError]):
 
         def use_case(ctx: DbTransactionContext) -> Result[StateEntry, StateError]:
             since = "start" if effective_from == START else effective_from.isoformat()
-            ctx.label = f"move-state {since} {code}"
+            ctx.label = f"workday-calendar set {since} {code}"
             return put_state_entry_service(ctx, effective_from, code)
 
         return self._run(use_case)

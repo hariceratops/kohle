@@ -103,7 +103,7 @@ def _guarded_sources() -> dict[str, str]:
     callback = cli_module.import_cmd.callback
     assert callback is not None
     sources["cli.import_cmd"] = inspect.getsource(callback)
-    for name in ("set_sampling_rules_cmd", "list_sampling_rules_cmd"):
+    for name in ("net_worth_sampling_set_cmd", "net_worth_sampling_list_cmd"):
         command_callback = getattr(cli_module, name).callback
         assert command_callback is not None
         sources[f"cli.{name}"] = inspect.getsource(command_callback)

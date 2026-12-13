@@ -93,7 +93,7 @@ def test_no_old_name_remains_outside_the_hint_table(old: str) -> None:
     patterns = [
         re.compile(rf"`{name}[ `]"),
         re.compile(rf"kohle-cli {name}(?![\w-])"),
-        re.compile(rf"^\$ {name}\b", re.MULTILINE),
+        re.compile(rf"^\$ {name}(?![\w-])", re.MULTILINE),
     ]
     if "-" in old and old not in _current_names():
         patterns.append(re.compile(rf"(?<![\w-]){name}(?![\w-])"))

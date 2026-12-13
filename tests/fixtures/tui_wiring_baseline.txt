@@ -83,15 +83,15 @@ account     type    iban
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ move-state --from start BY
+$ workday-calendar set --from start BY
 [exit 0]
 Set state from start to BY
 
-$ move-state --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 NW
 [exit 0]
 Set state from 2026-03-01 to NW
 
-$ list-states
+$ workday-calendar list
 [exit 0]
 from        state
 ----------  -------
@@ -144,19 +144,19 @@ $ split-group add Trip
 [exit 0]
 Added split group Trip with id 1
 
-$ set-cap --from 2026-01-01 Groceries 100 day 1
+$ spending-cap set --from 2026-01-01 Groceries 100 day 1
 [exit 0]
 Set cap on Groceries from 2026-01-01: 100.00, day 1
 
-$ set-cap --from 2026-01-01 Rent 950 day 1
+$ spending-cap set --from 2026-01-01 Rent 950 day 1
 [exit 0]
 Set cap on Rent from 2026-01-01: 950.00, day 1
 
-$ end-cap --from 2026-05-01 Rent
+$ spending-cap end --from 2026-05-01 Rent
 [exit 0]
 Ended cap on Rent from 2026-05-01
 
-$ list-caps
+$ spending-cap list
 [exit 0]
 account    from           cap  rule
 ---------  ----------  ------  ------
@@ -164,19 +164,19 @@ Groceries  2026-01-01  100.00  day 1
 Rent       2026-01-01  950.00  day 1
 Rent       2026-05-01    -     no cap
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 15; salary: last workday
 
-$ set-sampling-rules mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 10; salary: last workday
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 10; salary: last workday
 
-$ set-sampling-rules mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 
@@ -541,11 +541,11 @@ $ history
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
      26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
@@ -556,8 +556,8 @@ $ history
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
      14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
      13  2026-12-06 12:18  unit add X3                                                         units 4 created
      12  2026-12-06 12:18  unit add X2                                                         units 3 created
@@ -853,11 +853,11 @@ $ history
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
      26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
@@ -868,8 +868,8 @@ $ history
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
      14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
      13  2026-12-06 12:18  unit add X3                                                         units 4 created
      12  2026-12-06 12:18  unit add X2                                                         units 3 created
@@ -1009,11 +1009,11 @@ $ history
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
      26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
@@ -1024,8 +1024,8 @@ $ history
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
      14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
      13  2026-12-06 12:18  unit add X3                                                         units 4 created
      12  2026-12-06 12:18  unit add X2                                                         units 3 created
@@ -1172,11 +1172,11 @@ $ history
                                                                                                       classifications 3 created
                                                                                                       journal_entries 13 created
                                                                                                       classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday                 sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday                 sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                               cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                           cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                                      cap_entries 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday                 sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday                 sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                               cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                           cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                                      cap_entries 1 created
      26  2026-12-06 12:18  split-group add Trip                                                             split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                              journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                       journal_entries 8 created
@@ -1187,8 +1187,8 @@ $ history
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                                journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                                 journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                              journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                                   state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                        state_entries 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                                   state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                        state_entries 1 created
      14  2026-12-06 12:18  unit add DE0005190003                                                      units 5 created
      13  2026-12-06 12:18  unit add X3                                                                units 4 created
      12  2026-12-06 12:18  unit add X2                                                                units 3 created
@@ -1220,17 +1220,17 @@ Savings/              asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ set-cap --from yesterday Groceries 50 day 1
+$ spending-cap set --from yesterday Groceries 50 day 1
 [exit 2]
-Usage: cli set-cap [OPTIONS] ACCOUNT AMOUNT RULE
-Try 'cli set-cap --help' for help.
+Usage: cli spending-cap set [OPTIONS] ACCOUNT AMOUNT RULE
+Try 'cli spending-cap set --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ move-state --from yesterday BY
+$ workday-calendar set --from yesterday BY
 [exit 2]
-Usage: cli move-state [OPTIONS] STATE
-Try 'cli move-state --help' for help.
+Usage: cli workday-calendar set [OPTIONS] STATE
+Try 'cli workday-calendar set --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' is not start or a date YYYY-MM-DD
 
