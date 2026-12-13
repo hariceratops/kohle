@@ -40,6 +40,25 @@ def test_the_reference_anchors_full_command_paths() -> None:
     assert "  - attr_list\n" in (ROOT / "docs" / "mkdocs.yml").read_text()
 
 
+def test_top_level_is_the_everyday_verbs_and_the_groups() -> None:
+    verbs = {name for name, command in cli.commands.items() if not isinstance(command, click.Group)}
+
+    assert verbs == {
+        "init",
+        "migrate",
+        "snapshot",
+        "import",
+        "record",
+        "record-split",
+        "undo",
+        "redo",
+        "history",
+    }
+    top = _help()
+    for name in cli.commands:
+        assert _row(top, name)
+
+
 def test_config_and_setting_help_say_which_is_which() -> None:
     top = _help()
     assert "config.toml" in _row(top, "config")

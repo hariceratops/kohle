@@ -5,6 +5,7 @@ Design: dev/design/cli-command-naming.md §4.4, §8.2.
 
 import re
 
+import click
 import pytest
 from click.testing import CliRunner
 
@@ -72,7 +73,19 @@ def test_hint_table_is_a_subset_of_the_spec_mapping() -> None:
         removed = _REMOVED_CELL.fullmatch(rows[old])
         assert removed is not None
         assert removed.group(1) == new
-    # TODO 181: also assert the reverse, every spec row is in the table.
+
+
+def test_every_spec_mapping_row_is_kept_or_hinted() -> None:
+    rows = _spec_rows()
+
+    assert len(rows) == 59
+    for old, cell in rows.items():
+        if cell.replace("`", "") == old:
+            assert isinstance(cli.commands.get(old), click.Command)
+            assert not isinstance(cli.commands[old], click.Group)
+        else:
+            assert (old in RENAMED_COMMANDS) != (old in REMOVED_COMMANDS), old
+    assert set(_ALL) <= set(rows)
 
 
 def _sweep_files():
