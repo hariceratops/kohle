@@ -44,7 +44,7 @@ def test_accounts_a_to_equal_to_the_from_keeps_the_lines_and_marks_to(session_fa
         pane.bar.end_input.value = "2026-03-10"
         await pilot.press("enter")
         await pilot.pause()
-        refused = cli(["entries-in-period", "Checking", "2026-03-10", "2026-03-10"], session_factory)
+        refused = cli(["ledger-entries", "list", "Checking", "--from", "2026-03-10", "--to", "2026-03-10"], session_factory)
         assert refused.output == f"Error: {status(app)}\n"
         assert status(app) == str(EndDatePrecedesStartDateError("2026-03-10", "2026-03-10"))
         assert reads == []

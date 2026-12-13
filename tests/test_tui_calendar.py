@@ -305,7 +305,7 @@ def test_on_a_reader_device_it_opens_picks_and_writes_nothing(session_factory) -
         assert lines._range(app) == ("2026-03-01", "2026-04-30")
 
     _run(app, scenario)
-    assert lines.cli(["entries-in-period", "Checking", "2026-03-01", "2026-04-30"], session_factory).exit_code == 0
+    assert lines.cli(["ledger-entries", "list", "Checking", "--from", "2026-03-01", "--to", "2026-04-30"], session_factory).exit_code == 0
 
 
 def test_the_help_lists_the_calendar_keys_under_their_own_heading(session_factory) -> None:

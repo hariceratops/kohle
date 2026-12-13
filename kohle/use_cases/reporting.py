@@ -367,7 +367,7 @@ class RangeBalances:
 
 class QueryRangeBalances(UnitOfWork[RangeBalances, ValuationError]):
     """An account subtree valued in the base currency the day before a range
-    starts and on its last day, signed as `balance` and the statement lines
+    starts and on its last day, signed as `kohle-cli report balance` and the statement lines
     are: debits positive, so the opening plus the signed lines of an
     euro-only account is the closing."""
 

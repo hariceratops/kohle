@@ -238,7 +238,7 @@ def test_the_classify_prefixes_are_dropped_from_display_only(session_factory) ->
     async def scenario(pilot) -> None:
         await pilot.pause()
         assert [r[1] for r in table_rows(app, "accounts", 1)][-2:] == ["rewe", "aldi"]
-        stored = cli(["entries-in-period", "Checking", "2026-03-01", "2026-03-30"], session_factory).output
+        stored = cli(["ledger-entries", "list", "Checking", "--from", "2026-03-01", "--to", "2026-03-30"], session_factory).output
         assert "Classify: rewe" in stored
         assert "Reclassify: aldi" in stored
 

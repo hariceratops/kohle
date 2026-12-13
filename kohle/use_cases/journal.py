@@ -644,7 +644,7 @@ class Statement:
 def period_range(
     start: date, end: date, start_text: str, end_text: str
 ) -> Result[tuple[date, date], EndDatePrecedesStartDateError]:
-    """The range rule of `entries-in-period` and the Accounts lines: `to` after
+    """The range rule of `kohle-cli ledger-entries list` and the Accounts lines: `to` after
     `from`. The texts are what the refusal quotes."""
     if start >= end:
         return Result.err(EndDatePrecedesStartDateError(start_text, end_text))
