@@ -48,7 +48,7 @@ def test_opening_remittance_purchase_sale_and_reconversion(session_factory, pin_
     ):
         _run(session_factory, *args)
 
-    realised = _run(session_factory, "realised")
+    realised = _run(session_factory, "report", "realised-gains")
     rows = [line.split() for line in realised.splitlines()[2:] if line.startswith("2026")]
     by_unit = {row[2]: row for row in rows}
     # INFY: 20 of 50 shares at 1500 INR each, paid from the first lot (1000 EUR / 90000 INR)
@@ -66,7 +66,7 @@ def test_opening_remittance_purchase_sale_and_reconversion(session_factory, pin_
         add_price_service(ctx, inr.id, date(2026, 6, 12), Decimal("0.0106"), "file", "EUR").unwrap()
         session.commit()
 
-    net_worth = _run(session_factory, "net-worth")
+    net_worth = _run(session_factory, "report", "net-worth")
     worth_rows = {ln.split()[2]: ln.split() for ln in net_worth.splitlines() if ln.startswith("Own accounts")}
     # 30 INFY at 1700 INR and 127,000 INR (190,000 - 75,000 + 32,000 - 20,000), both at 0.0106 EUR
     assert worth_rows["INFY"][3] == "30.00"

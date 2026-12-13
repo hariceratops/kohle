@@ -158,63 +158,63 @@ Transfers             asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1968.80  -        -                    1968.80  -                   1.00
 Total (base currency)     1968.80  -        -                    1968.80  -                   -
 
-$ balance Savings
+$ report balance Savings
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.40  -        -                     500.40  -                   1.00
 Total (base currency)      500.40  -        -                     500.40  -                   -
 
-$ balance Checking2
+$ report balance Checking2
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1968.80  -        -                    1968.80  -                   1.00
 Total (base currency)     1968.80  -        -                    1968.80  -                   -
 
-$ balance Savings2
+$ report balance Savings2
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.40  -        -                     500.40  -                   1.00
 Total (base currency)      500.40  -        -                     500.40  -                   -
 
-$ balance Transfers
+$ report balance Transfers
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       -500.00  -        -                    -500.00  -                   1.00
 Total (base currency)     -500.00  -        -                    -500.00  -                   -
 
-$ balance Groceries
+$ report balance Groceries
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         62.40  -        -                      62.40  -                   1.00
 Total (base currency)       62.40  -        -                      62.40  -                   -
 
-$ balance Rent
+$ report balance Rent
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.00  -        -                     500.00  -                   1.00
 Total (base currency)      500.00  -        -                     500.00  -                   -
 
-$ balance Unclassified Expense
+$ report balance Unclassified Expense
 [exit 0]
 unit                     quantity  price    price date      market value  status    average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                          0.00  -        -                       0.00  -         -
 Total (base currency)        0.00  -        -                       0.00  -         -
 
-$ balance Unclassified Income
+$ report balance Unclassified Income
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
@@ -231,7 +231,7 @@ $ ledger-entries list Transfers --from 2026-01-01 --to 2026-12-31
          7  2026-04-04  Classify: Move to savings    -               cr          500.00  EUR      500.00
          9  2026-04-04  Move to savings              Erika Beispiel  cr          500.00  EUR      500.00
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section       unit      quantity  price    price date      market value  status      at cost
 ------------  ------  ----------  -------  ------------  --------------  --------  ---------
@@ -241,7 +241,7 @@ Net worth (at cost): 4438.40
 Net worth (at market): 4438.40
 0 of 0 holdings estimated
 
-$ budget --from 2026-01-01
+$ report budget --from 2026-01-01
 [exit 0]
 account               from        to          cap      spent  over/under    note
 --------------------  ----------  ----------  -----  -------  ------------  ------

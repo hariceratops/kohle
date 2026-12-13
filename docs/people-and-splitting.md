@@ -34,7 +34,7 @@ Unclassified Income   income   -
 ```
 
 A person's balance is what they owe you; a negative balance means you owe them.
-`net-worth` counts the `People` branch as receivables, apart from your own
+`kohle-cli report net-worth` counts the `People` branch as receivables, apart from your own
 accounts.
 
 ## Splitting an imported line
@@ -53,11 +53,11 @@ $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         32.00
-$ kohle-cli balance Jonas
+$ kohle-cli report balance Jonas
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         32.00  -        -                      32.00  -                   1.00
@@ -101,7 +101,7 @@ $ kohle-cli ledger-entries split 10 --mine 5 --share Jonas:5
 Error: Journal entry id 10 has no classification record; only imported cash lines can be reclassified or split
 $ kohle-cli ledger-entries split 4 --mine 24 --share Jonas:20 --share Mira:20
 Split entry 4: 24 own, Jonas 20, Mira 20
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         10.00
@@ -135,13 +135,13 @@ $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli ledger-entries split 4 --mine 40 --share Jonas:24
 Split entry 4: 40 own, Jonas 24
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         24.00
 $ kohle-cli ledger-entries unsplit 4
 Undid the split of entry 4
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR          0.00
@@ -158,7 +158,7 @@ prints.
 ### Correct or undo
 
 Running `kohle-cli ledger-entries split` again or `kohle-cli ledger-entries unsplit` is a correction: the first split,
-the reversal and the new split all stay readable, and `who-owes-what` shows only
+the reversal and the new split all stay readable, and `kohle-cli report owed` shows only
 the result. Use it when the first split was right at the time, or when you want
 the history to show the change.
 
@@ -176,7 +176,7 @@ $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli undo
 Undid group 5: ledger-entries split 4 (1 shares)
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit    balance
 --------  ------  ---------
 Jonas     -       -
@@ -226,7 +226,7 @@ moves it.
 ### Renaming a group
 
 `kohle-cli split-group rename OLD NEW` gives a group another name. Its splits stay in it, and
-`kohle-cli ledger-entries split --group` and `settle-up --group` find it by the new name:
+`kohle-cli ledger-entries split --group` and `kohle-cli report settle-up --group` find it by the new name:
 
 ```console
 $ kohle-cli account add Checking --type asset
@@ -243,12 +243,12 @@ $ kohle-cli split-group rename "Spring trip" "Lisbon 2026"
 Renamed group Spring trip to Lisbon 2026
 $ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15 --group "Lisbon 2026"
 Split entry 7: 30.20 own, Jonas 15
-$ kohle-cli settle-up --group "Lisbon 2026"
+$ kohle-cli report settle-up --group "Lisbon 2026"
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Jonas    you      EUR          47.00
 Settle with: kohle-cli record <date> "<description>" 47.00 --from Jonas --to <your account>
-$ kohle-cli settle-up --group "Spring trip"
+$ kohle-cli report settle-up --group "Spring trip"
 Error: Split group 'Spring trip' not found
 $ kohle-cli split-group rename "Lisbon 2026" "Lisbon 2026"
 Group Lisbon 2026 already has that name; nothing changed
@@ -265,8 +265,8 @@ put back. Undoing it is refused once another group has taken the old name.
 
 ## Who owes what
 
-`who-owes-what` lists the net balance of every account under `People`, the same
-figure `balance` gives for one person, for everyone at once. A person who has
+`kohle-cli report owed` lists the net balance of every account under `People`, the same
+figure `kohle-cli report balance` gives for one person, for everyone at once. A person who has
 never been split against shows `-`, which is different from a settled
 person's `0.00`, where lines exist and happen to cancel out. `--by-group`
 breaks the view down into one block per group, including a group with no splits
@@ -289,12 +289,12 @@ $ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11 --group "Spring 
 Split entry 3: 10.45 own, Mira 11
 $ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15
 Split entry 7: 30.20 own, Jonas 15
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         47.00
 Mira      EUR         11.00
-$ kohle-cli who-owes-what --by-group
+$ kohle-cli report owed --by-group
 
 Spring trip
 person    unit      from splits
@@ -307,13 +307,13 @@ Note: group figures are historical allocations, not settlement-adjusted balances
 
 Jonas owes 47 in all, and 32 of that came from the trip. The `from splits`
 column sums the group's current splits only, so it is what the trip cost each
-person, not a live balance. If Jonas has paid you back since, `who-owes-what`
+person, not a live balance. If Jonas has paid you back since, `kohle-cli report owed`
 shows it and the group figure does not, which is why the two columns are named
 differently. Splits with no group appear in neither block.
 
 ## Settling up
 
-`settle-up` suggests the fewest transfers that bring every person's current
+`kohle-cli report settle-up` suggests the fewest transfers that bring every person's current
 balance to zero. A balance that is already zero needs none:
 
 ```console
@@ -325,13 +325,13 @@ $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli settle-up
+$ kohle-cli report settle-up
 No transfers needed
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11
 Split entry 3: 10.45 own, Mira 11
-$ kohle-cli settle-up
+$ kohle-cli report settle-up
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Jonas    you      EUR          32.00
@@ -342,7 +342,7 @@ Settle with: kohle-cli record <date> "<description>" 11.00 --from Mira --to <you
 
 `you` stands for your own side. kohle cannot know which of your accounts
 received the money, so the `Settle with` line leaves `<your account>`, the date
-and the description for you to fill in. `settle-up` writes nothing: it reads the
+and the description for you to fill in. `kohle-cli report settle-up` writes nothing: it reads the
 current balances afresh each time. Recording the payment is a normal
 [`record`](recording-entries.md), after which the balance, and the suggestion,
 update:
@@ -362,12 +362,12 @@ $ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11
 Split entry 3: 10.45 own, Mira 11
 $ kohle-cli record 2026-06-01 "Jonas pays his share" 32 --from Jonas --to Checking
 Recorded 32 EUR: credited Jonas, debited Checking
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR          0.00
 Mira      EUR         11.00
-$ kohle-cli settle-up
+$ kohle-cli report settle-up
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Mira     you      EUR          11.00
@@ -392,12 +392,12 @@ $ kohle-cli ledger-entries split 4 --mine 24 --share Jonas:20 --share Mira:20
 Split entry 4: 24 own, Jonas 20, Mira 20
 $ kohle-cli record 2026-06-01 "Mira pays" 30 --from Mira --to Checking
 Recorded 30 EUR: credited Mira, debited Checking
-$ kohle-cli who-owes-what
+$ kohle-cli report owed
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         20.00
 Mira      EUR        -10.00
-$ kohle-cli settle-up
+$ kohle-cli report settle-up
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Jonas    Mira     EUR          10.00
@@ -430,11 +430,11 @@ $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring tr
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15
 Split entry 7: 30.20 own, Jonas 15
-$ kohle-cli settle-up --group "Spring trip"
+$ kohle-cli report settle-up --group "Spring trip"
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Jonas    you      EUR          47.00
 Settle with: kohle-cli record <date> "<description>" 47.00 --from Jonas --to <your account>
-$ kohle-cli settle-up --group "Summer"
+$ kohle-cli report settle-up --group "Summer"
 Error: Split group 'Summer' not found
 ```

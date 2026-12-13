@@ -829,7 +829,7 @@ def aggregate_by_unit_through(
 
 def account_balance(ctx: DbTransactionContext, account_id: int) -> Result[list[UnitBalance], BalanceError]:
     """The balance of an account and its descendants, by unit — the fold
-    `QueryAccountBalance` runs for `balance`, factored out so `WhoOwesWhat`
+    `QueryAccountBalance` runs for `kohle-cli report balance`, factored out so `WhoOwesWhat`
     can call it once per person account without a name lookup (design §7.1,
     §9.2)."""
     descendants_res = descendant_account_ids_service(ctx, account_id)

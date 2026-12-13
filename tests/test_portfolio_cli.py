@@ -45,8 +45,8 @@ def _ledger(session_factory, state: str = "BY") -> CliRunner:
 def test_realised_with_and_without_year(session_factory):
     runner = _ledger(session_factory)
 
-    everything = runner.invoke(cli, ["realised"], obj=session_factory)
-    only_2026 = runner.invoke(cli, ["realised", "--year", "2026"], obj=session_factory)
+    everything = runner.invoke(cli, ["report", "realised-gains"], obj=session_factory)
+    only_2026 = runner.invoke(cli, ["report", "realised-gains", "--year", "2026"], obj=session_factory)
 
     assert everything.exit_code == 0, everything.output
     lines = everything.output.splitlines()
@@ -65,7 +65,7 @@ def test_realised_without_sales_prints_no_sales_and_zero_total(session_factory):
     for args in _SETUP[:5]:
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["realised"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "realised-gains"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == ["No sales", "", "Realised gain: 0.00"]
@@ -76,7 +76,7 @@ def test_oversell_exits_non_zero_with_no_table(session_factory):
     oversell = ["record", "2026-04-01", "sell", "100", "--from", "Depot", "--to", "Cash", "--from-unit", "X1", "--from-price", "130"]
     assert runner.invoke(cli, oversell, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["realised"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "realised-gains"], obj=session_factory)
 
     assert result.exit_code != 0
     assert "X1" in result.output and "'Depot'" in result.output and "2026-04-01" in result.output
@@ -97,7 +97,7 @@ def test_security_move_with_a_people_account_exits_non_zero_with_no_table(sessio
     ):
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["realised"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "realised-gains"], obj=session_factory)
 
     assert result.exit_code != 0
     assert "People account 'Alice'" in result.output and "own account 'Depot'" in result.output
@@ -113,7 +113,7 @@ def test_positions_across_two_depots_with_a_move(session_factory):
     ):
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["positions"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
@@ -145,8 +145,8 @@ def test_net_worth_history_final_row_matches_net_worth(session_factory, monkeypa
         session.add(Price(unit_id=unit_id, price_date=date(2026, 5, 18), price=Decimal(140), source="file"))
         session.commit()
 
-    history = runner.invoke(cli, ["net-worth-history"], obj=session_factory)
-    now = runner.invoke(cli, ["net-worth"], obj=session_factory)
+    history = runner.invoke(cli, ["report", "net-worth-history"], obj=session_factory)
+    now = runner.invoke(cli, ["report", "net-worth"], obj=session_factory)
 
     assert history.exit_code == 0, history.output
     assert now.exit_code == 0, now.output
@@ -168,7 +168,7 @@ def test_net_worth_history_past_to_ends_with_that_row_and_no_today_row(session_f
     _pin_today(monkeypatch, date(2026, 5, 20))
     runner = _ledger(session_factory)
 
-    result = runner.invoke(cli, ["net-worth-history", "--from", "2026-03-01", "--to", "2026-04-20"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "net-worth-history", "--from", "2026-03-01", "--to", "2026-04-20"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert [ln.split()[0] for ln in result.output.splitlines()[2:]] == [
@@ -187,7 +187,7 @@ def test_net_worth_history_past_to_ends_with_that_row_and_no_today_row(session_f
 def test_net_worth_history_usage_errors_exit_2_without_opening_a_session(monkeypatch, args):
     _pin_today(monkeypatch, date(2026, 5, 20))
 
-    result = CliRunner().invoke(cli, ["net-worth-history", *args], obj=_forbidden_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", *args], obj=_forbidden_factory)
 
     assert result.exit_code == 2
     assert "--to" in result.output or "--from" in result.output
@@ -197,7 +197,7 @@ def test_net_worth_history_uses_the_stored_state(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2026, 11, 20))
     runner = _ledger(session_factory)
 
-    result = runner.invoke(cli, ["net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert [ln.split()[0] for ln in result.output.splitlines()[2:]] == [
@@ -205,7 +205,7 @@ def test_net_worth_history_uses_the_stored_state(session_factory, monkeypatch):
     ]
 
 
-_HISTORY_OCT = ["net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"]
+_HISTORY_OCT = ["report", "net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"]
 
 
 def test_net_worth_history_without_a_state_refuses_and_points_to_move_state(session_factory, monkeypatch):
@@ -225,7 +225,7 @@ def test_net_worth_history_uses_a_stored_state_and_leaves_no_group(session_facto
         groups = session.scalar(select(func.count()).select_from(OperationGroup))
 
     result = runner.invoke(
-        cli, ["net-worth-history", "--from", "2029-05-01", "--to", "2029-05-31"], obj=session_factory
+        cli, ["report", "net-worth-history", "--from", "2029-05-01", "--to", "2029-05-31"], obj=session_factory
     )
 
     assert [ln.split()[0] for ln in result.output.splitlines()[2:]] == ["2029-05-15", "2029-05-31"]
@@ -236,7 +236,7 @@ def test_net_worth_history_uses_a_stored_state_and_leaves_no_group(session_facto
 def test_net_worth_history_state_changes_the_period_end(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2029, 6, 20))
     runner = _ledger(session_factory)
-    base = ["net-worth-history", "--from", "2029-05-01", "--to", "2029-05-31"]
+    base = ["report", "net-worth-history", "--from", "2029-05-01", "--to", "2029-05-31"]
 
     by = runner.invoke(cli, base, obj=session_factory)
     with session_factory() as session:
@@ -249,7 +249,7 @@ def test_net_worth_history_state_changes_the_period_end(session_factory, monkeyp
 
 
 def test_net_worth_history_no_longer_takes_a_state_flag(session_factory):
-    result = CliRunner().invoke(cli, ["net-worth-history", "--state", "BY"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", "--state", "BY"], obj=session_factory)
 
     assert result.exit_code == 2
     assert "--state" in result.output

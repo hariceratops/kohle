@@ -37,7 +37,7 @@ Sleep 1s
 Type "kohle-cli import kohle-deutsche-bank Checking statement.csv" Enter
 Wait
 Sleep 1s
-Type "kohle-cli balance Groceries" Enter
+Type "kohle-cli report balance Groceries" Enter
 Wait
 Sleep 1s
 

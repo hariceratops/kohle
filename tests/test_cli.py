@@ -109,7 +109,7 @@ def test_balance_renders_one_row_per_unit(session_factory: sessionmaker) -> None
         obj=session_factory,
     )
 
-    result = runner.invoke(cli, ["balance", "Groceries"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "balance", "Groceries"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "EUR" in result.output
@@ -128,7 +128,7 @@ def test_balance_shows_total_row_for_single_base_currency_unit(session_factory: 
         obj=session_factory,
     )
 
-    result = runner.invoke(cli, ["balance", "Groceries"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "balance", "Groceries"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "Total (base currency)" in result.output
@@ -163,7 +163,7 @@ def test_balance_omits_total_row_for_multiple_units(session_factory: sessionmake
         session.close()
 
     runner = CliRunner()
-    result = runner.invoke(cli, ["balance", "Broker"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "balance", "Broker"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "IE00B4L5Y983" in result.output
@@ -174,7 +174,7 @@ def test_balance_empty_account_prints_no_holdings(session_factory: sessionmaker)
     runner = CliRunner()
     runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
 
-    result = runner.invoke(cli, ["balance", "Groceries"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "balance", "Groceries"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "No holdings" in result.output
@@ -197,7 +197,7 @@ def test_balance_renders_none_average_cost_as_dash_without_breaking_other_rows(
         obj=session_factory,
     )
 
-    result = runner.invoke(cli, ["balance", "Groceries"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "balance", "Groceries"], obj=session_factory)
 
     assert result.exit_code == 0
     lines = result.output.splitlines()
@@ -226,7 +226,7 @@ def test_record_cross_unit_purchase_posts_the_etf_example(session_factory: sessi
     assert result.exit_code == 0
     assert result.exception is None
 
-    balance_result = runner.invoke(cli, ["balance", "Broker"], obj=session_factory)
+    balance_result = runner.invoke(cli, ["report", "balance", "Broker"], obj=session_factory)
     assert "IE00B4L5Y983" in balance_result.output
     assert "10" in balance_result.output
     assert "100.00" in balance_result.output
@@ -548,7 +548,7 @@ def test_person_account_created_under_people_can_be_posted_to(
     assert "credited Checking" in result.output
     assert "debited Alice" in result.output
 
-    balance_result = runner.invoke(cli, ["balance", "Alice"], obj=session_factory)
+    balance_result = runner.invoke(cli, ["report", "balance", "Alice"], obj=session_factory)
     assert "48" in balance_result.output
 
 
@@ -912,9 +912,9 @@ def test_split_line_cli_divides_an_imported_line(session_factory: sessionmaker) 
 
     assert result.exit_code == 0
 
-    balance = runner.invoke(cli, ["balance", "Eating out"], obj=session_factory)
+    balance = runner.invoke(cli, ["report", "balance", "Eating out"], obj=session_factory)
     assert "32.00" in balance.output
-    alice_balance = runner.invoke(cli, ["balance", "Alice"], obj=session_factory)
+    alice_balance = runner.invoke(cli, ["report", "balance", "Alice"], obj=session_factory)
     assert "48.00" in alice_balance.output
 
 
@@ -954,7 +954,7 @@ def test_who_owes_what_cli_empty_ledger_prints_the_house_style_message(
     runner = CliRunner()
     runner.invoke(cli, ["account", "add", "People", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["who-owes-what"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "owed"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "No person accounts" in result.output
@@ -981,7 +981,7 @@ def test_who_owes_what_cli_lists_every_person_and_breaks_down_by_group(
     )
     assert result.exit_code == 0
 
-    global_view = runner.invoke(cli, ["who-owes-what"], obj=session_factory)
+    global_view = runner.invoke(cli, ["report", "owed"], obj=session_factory)
     assert global_view.exit_code == 0
     assert "Alice" in global_view.output
     assert "48.00" in global_view.output
@@ -989,7 +989,7 @@ def test_who_owes_what_cli_lists_every_person_and_breaks_down_by_group(
     bob_row = next(line for line in global_view.output.splitlines() if "Bob" in line)
     assert "0.00" not in bob_row
 
-    by_group = runner.invoke(cli, ["who-owes-what", "--by-group"], obj=session_factory)
+    by_group = runner.invoke(cli, ["report", "owed", "--by-group"], obj=session_factory)
     assert by_group.exit_code == 0
     assert "Italy trip" in by_group.output
     assert "Alice" in by_group.output
@@ -1014,7 +1014,7 @@ def test_who_owes_what_rounds_balances_even_beside_a_person_never_split_against(
 
     monkeypatch.setattr("kohle.app.cli.cli.WhoOwesWhat", _Fake)
 
-    result = CliRunner().invoke(cli, ["who-owes-what"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "owed"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "32.00000000" not in result.output
@@ -1024,7 +1024,7 @@ def test_who_owes_what_rounds_balances_even_beside_a_person_never_split_against(
 def test_settle_up_cli_nothing_outstanding(session_factory: sessionmaker) -> None:
     _seed_split_line_ledger(session_factory)
     runner = CliRunner()
-    result = runner.invoke(cli, ["settle-up"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "settle-up"], obj=session_factory)
     assert result.exit_code == 0
     assert "No transfers needed" in result.output
 
@@ -1040,7 +1040,7 @@ def test_settle_up_cli_one_intermediary_renders_one_transfer(session_factory: se
     )
     assert split_result.exit_code == 0
 
-    result = runner.invoke(cli, ["settle-up"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "settle-up"], obj=session_factory)
     assert result.exit_code == 0
     row = next(line for line in result.output.splitlines() if "Alice" in line)
     assert "you" in row
@@ -1064,7 +1064,7 @@ def test_net_worth_cli_renders_receivables_and_the_total_visibly(
     )
     assert split_result.exit_code == 0
 
-    result = runner.invoke(cli, ["net-worth"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "net-worth"], obj=session_factory)
     assert result.exit_code == 0
     assert "Receivables (People)" in result.output
     assert "at cost" in result.output

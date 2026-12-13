@@ -1,4 +1,4 @@
-"""Spending report: the pure fold, and its agreement with `budget`.
+"""Spending report: the pure fold, and its agreement with `kohle-cli report budget`.
 
 Design `dev/design/tui-graphs.md` §2, §9."""
 

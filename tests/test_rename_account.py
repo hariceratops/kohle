@@ -97,7 +97,7 @@ def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_fa
 
     def figures(name: str) -> list[str]:
         return [
-            _ok(session_factory, "balance", name),
+            _ok(session_factory, "report", "balance", name),
             _ok(session_factory, "ledger-entries", "list", name, "--from", "2026-03-01", "--to", "2026-03-31"),
             _ok(session_factory, "list-caps"),
         ]
@@ -111,11 +111,11 @@ def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_fa
 
     _ok(session_factory, "undo")
     assert figures("Groceris") == before
-    assert _kohle(session_factory, "balance", "Groceries").exit_code == 1
+    assert _kohle(session_factory, "report", "balance", "Groceries").exit_code == 1
 
     _ok(session_factory, "redo")
     assert figures("Groceries") == [balance, entries, caps]
-    assert _kohle(session_factory, "balance", "Groceris").exit_code == 1
+    assert _kohle(session_factory, "report", "balance", "Groceris").exit_code == 1
 
 
 @pytest.mark.parametrize("name", ["Food", "  Food  "])

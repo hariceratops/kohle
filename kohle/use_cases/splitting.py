@@ -338,7 +338,7 @@ def _person_balances(ctx: DbTransactionContext) -> Result[list[PersonBalance], W
 
 
 class WhoOwesWhat(UnitOfWork[list[PersonBalance], WhoOwesWhatError]):
-    """The net balance of every person account — the same figure `balance
+    """The net balance of every person account — the same figure `kohle-cli report balance
     Alice` gives, listed for the whole People branch at once (design §7.1).
     See `_person_balances` for what "every person account" and "balance"
     mean here.
@@ -349,7 +349,7 @@ class WhoOwesWhat(UnitOfWork[list[PersonBalance], WhoOwesWhatError]):
 
 
 class WhoOwesWhatByGroup(UnitOfWork[list[GroupAllocation], WhoOwesWhatError]):
-    """The per-group breakdown behind `who-owes-what --by-group` (design
+    """The per-group breakdown behind `kohle-cli report owed --by-group` (design
     §7.2): one block per group, including a group with no splits, so the
     report doubles as the group listing (design §2.2). Splits with no group
     appear in neither block and are unaffected in the global view.
@@ -424,7 +424,7 @@ def settle(positions: Mapping[str | None, Decimal]) -> list[tuple[str | None, st
     DB-free, the same treatment `match_rule` and `aggregate_by_unit` already
     get, for the same reason.
 
-    `positions` maps participant (`None` is you) to the net amount they must
+    Its argument maps participant (`None` is you) to the net amount they must
     pay out — positive owes, negative is owed — and sums to exactly zero by
     construction (§2.3), which is what guarantees this terminates with every
     participant at zero rather than at a residue.

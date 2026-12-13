@@ -54,7 +54,7 @@ def test_budget_table_with_parent_and_child_caps_a_mid_period_change_and_both_su
     _record(session_factory, "2026-02-12", "61", "Hobby")
     _record(session_factory, "2026-02-13", "500", "Anna")
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     rows = [line.split() for line in result.output.splitlines()[2:]]
     assert rows == [

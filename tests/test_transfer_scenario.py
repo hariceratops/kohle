@@ -129,7 +129,7 @@ def test_transfer_and_remittance_lifecycle(session: Session, cash_rows, statemen
     _kohle(session, "remittance", "complete", str(back), "90000")
     assert _balance(session, PENDING_REMITTANCES) == Decimal(0)
     assert _record(session, "Fernweh refund").completion_entry_id is not None
-    assert "88.00" in _kohle(session, "realised").output
+    assert "88.00" in _kohle(session, "report", "realised-gains").output
 
 
 def test_every_kind_of_move_has_a_distinguishable_record(session: Session, cash_rows, statement_row) -> None:

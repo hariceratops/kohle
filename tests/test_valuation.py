@@ -1,6 +1,6 @@
 """Layer 1 — pure unit tests, no fixture.
 
-The valuation rule shared by `balance` and `net-worth` (issues 035, 036). dev/design/market-value-reporting.md §3, §4.
+The valuation rule shared by `kohle-cli report balance` and `kohle-cli report net-worth` (issues 035, 036). dev/design/market-value-reporting.md §3, §4.
 """
 
 from datetime import date

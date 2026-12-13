@@ -66,7 +66,7 @@ $ kohle-cli classification-rules load rules.toml --yes
 Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli balance Groceries
+$ kohle-cli report balance Groceries
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        125.05  -        -                     125.05  -                   1.00

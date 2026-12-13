@@ -206,5 +206,5 @@ The other outcomes cannot be shown from a fresh ledger:
 - revision ahead of this kohle: it says to upgrade kohle and exits 1.
 
 A ledger migrated from before settings existed has no `start` Bundesland, and
-`net-worth-history` refuses without one. Record it with
+`kohle-cli report net-worth-history` refuses without one. Record it with
 `move-state --from start <code>`.

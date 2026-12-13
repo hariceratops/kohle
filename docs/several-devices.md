@@ -86,7 +86,7 @@ path = "~/shared/kohle/kohle.db"
 mode = "reader"
 ```
 
-A reader opens the ledger file read-only. Reads work normally: `balance`,
+A reader opens the ledger file read-only. Reads work normally: `kohle-cli report balance`,
 `kohle-cli account list` and the reports. Anything that writes is refused up front,
 before it does anything, and the refusal names the config file. That covers
 `init`, `migrate`, `record`, the imports, `kohle-cli setting set`, `kohle-cli price fetch` and the

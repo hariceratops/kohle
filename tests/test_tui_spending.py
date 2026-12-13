@@ -60,9 +60,9 @@ def _chart(app: KohleApp) -> BarChart:
 
 
 def _cli_levels(session_factory, *args: str) -> dict[str | None, list[tuple[str, str, str]]]:
-    """`kohle-cli spending`'s rows as (name, spent, share), by parent name (None at the top)."""
+    """`kohle-cli report spending`'s rows as (name, spent, share), by parent name (None at the top)."""
     with time_machine.travel(TODAY, tick=True):
-        output = cli(["spending", *args], session_factory).output
+        output = cli(["report", "spending", *args], session_factory).output
     levels: dict[str | None, list[tuple[str, str, str]]] = {None: []}
     parent: str | None = None
     for line in output.splitlines()[2:-1]:
@@ -336,7 +336,7 @@ def test_bad_input_shows_the_clis_message_and_keeps_the_last_range(session_facto
             assert _chart(app).rows == before
             if argv:
                 with time_machine.travel(TODAY, tick=True):
-                    assert cli_text in cli(["spending", *argv], app.make_session).output
+                    assert cli_text in cli(["report", "spending", *argv], app.make_session).output
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)

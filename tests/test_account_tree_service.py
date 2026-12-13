@@ -1,6 +1,6 @@
 """Layer 2 — service tests against the `session` fixture.
 
-The recursive descendant query behind `balance` rollup (issue 003).
+The recursive descendant query behind `kohle-cli report balance` rollup (issue 003).
 
 The cycle test below is the regression guard for a non-obvious property: with
 cyclic parentage, UNION projecting only `Account.id` terminates, while UNION

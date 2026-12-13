@@ -175,7 +175,7 @@ def test_types_need_not_match_and_the_subtree_comes_along(ledger: sessionmaker) 
 
     assert _parent(ledger, "Groceries") == "Envelope"
     assert _parent(ledger, "Bakery") == "Groceries"
-    assert "80.00" in _ok(ledger, "balance", "Envelope")
+    assert "80.00" in _ok(ledger, "report", "balance", "Envelope")
 
 
 def test_an_account_with_postings_and_a_rule_can_move(ledger: sessionmaker, tmp_path: Path) -> None:
@@ -456,7 +456,7 @@ def test_an_account_with_entries_gets_a_child_through_a_new_parent(ledger: sessi
     _ok(ledger, "account", "move", "Groceries until April", "Groceries")
     _add(ledger, "Bakery", "Groceries")
 
-    assert "80.00" in _ok(ledger, "balance", "Groceries")
+    assert "80.00" in _ok(ledger, "report", "balance", "Groceries")
 
     # Reversible, newest first.
     first = _newest_group(ledger) - 3

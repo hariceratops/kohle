@@ -60,12 +60,12 @@ def test_snapshot_is_written_and_leaves_no_side_files(live: Path, dest: Path) ->
 
 
 def test_snapshot_opens_as_an_ordinary_ledger(live: Path, dest: Path, monkeypatch) -> None:
-    live_balance = _invoke("balance", "Checking")
+    live_balance = _invoke("report", "balance", "Checking")
     live_accounts = _invoke("account", "list")
     assert _invoke("snapshot", str(dest)).exit_code == 0
 
     monkeypatch.setenv("KOHLE_DB", str(dest))
-    balance = _invoke("balance", "Checking")
+    balance = _invoke("report", "balance", "Checking")
     accounts = _invoke("account", "list")
 
     assert balance.exit_code == 0, balance.output

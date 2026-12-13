@@ -365,6 +365,15 @@ RENAMED_COMMANDS: dict[str, str] = {
     "list-pending-remittances": "remittance list-pending",
     "add-group": "split-group add",
     "rename-group": "split-group rename",
+    "balance": "report balance",
+    "net-worth": "report net-worth",
+    "net-worth-history": "report net-worth-history",
+    "positions": "report open-positions",
+    "realised": "report realised-gains",
+    "budget": "report budget",
+    "spending": "report spending",
+    "who-owes-what": "report owed",
+    "settle-up": "report settle-up",
 }
 REMOVED_COMMANDS: dict[str, str] = {
     "list-child-accounts": "account list ACCOUNT",
@@ -461,6 +470,11 @@ def remittance_group() -> None:
 @cli.group(name="split-group")
 def split_group_group() -> None:
     """Split groups, such as a trip."""
+
+
+@cli.group(name="report")
+def report_group() -> None:
+    """Reports: balances, net worth, positions, gains, budget, spending and who owes what."""
 
 
 def _init_file_path() -> Path:
@@ -1034,11 +1048,11 @@ def ledger_entries_list_cmd(make_session, account_name, start, end):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@report_group.command(name="balance", writes=False)
 @click.argument("account_name")
 @MAX_AGE_DAYS
 @click.pass_obj
-def balance_cmd(make_session, account_name: str, max_age_days: int):
+def report_balance_cmd(make_session, account_name: str, max_age_days: int):
     """Show an account's balance valued in the base unit."""
     res = QueryValuedBalance(make_session()).execute(account_name, date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1546,10 +1560,10 @@ def ledger_entries_unsplit_cmd(make_session, entry_id: int):
     click.echo(f"Undid the split of entry {entry_id}")
 
 
-@cli.command(writes=False)
+@report_group.command(name="owed", writes=False)
 @click.option("--by-group", is_flag=True, default=False, help="Break the view down per group instead")
 @click.pass_obj
-def who_owes_what_cmd(make_session, by_group: bool):
+def report_owed_cmd(make_session, by_group: bool):
     """Show what each person owes you or you owe them."""
     if by_group:
         _print_who_owes_what_by_group(make_session)
@@ -1601,7 +1615,7 @@ def _print_who_owes_what_by_group(make_session):
         ]
         click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
     # These figures are a historical allocation, not a live balance: they
-    # do not fall as debts get settled, unlike who-owes-what's own totals
+    # do not fall as debts get settled, unlike `kohle-cli report owed`'s own totals
     # (design §2.3, §7.2).
     click.echo("\nNote: group figures are historical allocations, not settlement-adjusted balances.")
 
@@ -1673,10 +1687,10 @@ def _net_worth_rows(section: str, rows: list[ValuedBalance]) -> list[dict]:
     ]
 
 
-@cli.command(writes=False)
+@report_group.command(name="net-worth", writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
-def net_worth_cmd(make_session, max_age_days: int):
+def report_net_worth_cmd(make_session, max_age_days: int):
     """Show net worth valued in the base unit."""
     res = ValuedNetWorth(make_session()).execute(date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1695,10 +1709,10 @@ def net_worth_cmd(make_session, max_age_days: int):
     _echo_subtotals(report.subtotals)
 
 
-@cli.command(writes=False)
+@report_group.command(name="open-positions", writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
-def positions_cmd(make_session, max_age_days: int):
+def report_open_positions_cmd(make_session, max_age_days: int):
     """Show open positions with their cost and market value."""
     res = QueryPositions(make_session()).execute(date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1725,13 +1739,13 @@ def positions_cmd(make_session, max_age_days: int):
     _echo_subtotals(res.unwrap().subtotals)
 
 
-@cli.command(writes=False)
+@report_group.command(name="realised-gains", writes=False)
 @click.option(
     "--year", type=click.IntRange(min=1), default=None,
     help="Only sales dated in this year; their cost still comes from earlier lots",
 )
 @click.pass_obj
-def realised_cmd(make_session, year: int | None):
+def report_realised_gains_cmd(make_session, year: int | None):
     """Show realised gains and losses on sales."""
     res = QueryRealised(make_session()).execute(year)
     if res.is_err:
@@ -1756,13 +1770,13 @@ def realised_cmd(make_session, year: int | None):
     click.echo(f"\nRealised gain: {realised_gain(sales):.2f}")
 
 
-@cli.command(writes=False)
+@report_group.command(name="settle-up", writes=False)
 @click.option(
     "--group", "group_name", default=None,
     help="Restrict to one group's participants, keeping their full balances (design §8.2)",
 )
 @click.pass_obj
-def settle_up_cmd(make_session, group_name: str | None):
+def report_settle_up_cmd(make_session, group_name: str | None):
     """Show the payments that settle up what people owe."""
     res = SettleUp(make_session()).execute(group_name)
     if res.is_err:
@@ -1899,7 +1913,7 @@ def price_fetch_cmd(make_session):
         raise click.ClickException(f"{unpriced} held securities unpriced")
 
 
-@cli.command(writes=False)
+@report_group.command(name="net-worth-history", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="First date sampled; defaults to the earliest ledger entry",
@@ -1914,7 +1928,7 @@ def price_fetch_cmd(make_session):
 )
 @MAX_AGE_DAYS
 @click.pass_obj
-def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
+def report_net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
     """Show net worth sampled over time."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = history_range(start.date() if start else None, end.date() if end else None, today)
@@ -1940,7 +1954,7 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(name="budget", writes=False)
+@report_group.command(name="budget", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="Show periods overlapping from this date; defaults to 1 January of --to's year",
@@ -1950,7 +1964,7 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
     help="Show periods overlapping up to this date, not after today; defaults to today",
 )
 @click.pass_obj
-def budget_cmd(make_session, start, end):
+def report_budget_cmd(make_session, start, end):
     """Show spending against caps for each period."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = budget_range(start.date() if start else None, end.date() if end else None, today)
@@ -1982,7 +1996,7 @@ def budget_cmd(make_session, start, end):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(writes=False)
+@report_group.command(name="spending", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="First day; defaults to 29 days before --to, a range of 30 days",
@@ -1992,7 +2006,7 @@ def budget_cmd(make_session, start, end):
     help="Last day, not after today; defaults to today",
 )
 @click.pass_obj
-def spending_cmd(make_session, start, end):
+def report_spending_cmd(make_session, start, end):
     """Show net spending per expense category, with each category's sub-accounts."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = spending_range(start.date() if start else None, end.date() if end else None, today)

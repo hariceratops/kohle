@@ -19,7 +19,7 @@ from tests.test_portfolio_cli import _ledger, _pin_today
 
 
 def _history(runner: CliRunner, session_factory, *args: str):
-    return runner.invoke(cli, ["net-worth-history", *args], obj=session_factory)
+    return runner.invoke(cli, ["report", "net-worth-history", *args], obj=session_factory)
 
 
 def test_the_role_column_lists_roles_and_leaves_the_non_sample_to_row_empty(session_factory, monkeypatch) -> None:
@@ -79,7 +79,7 @@ def test_an_unknown_role_exits_2_naming_the_choices_and_opens_no_session(monkeyp
     def no_session():
         raise AssertionError("session opened")
 
-    result = CliRunner().invoke(cli, ["net-worth-history", "--role", "bogus"], obj=no_session)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", "--role", "bogus"], obj=no_session)
 
     assert result.exit_code == 2
     assert "mid-month" in result.output
@@ -87,7 +87,7 @@ def test_an_unknown_role_exits_2_naming_the_choices_and_opens_no_session(monkeyp
 
 
 def test_period_end_is_gone(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["net-worth-history", "--period-end", "month-end"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", "--period-end", "month-end"], obj=session_factory)
 
     assert result.exit_code == 2
     assert "No such option" in result.output

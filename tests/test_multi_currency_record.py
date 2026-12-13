@@ -47,7 +47,7 @@ def test_record_total_stores_cost(session_factory) -> None:
     assert lines["INR"].unit_price == Decimal("0.01111111")
     assert (lines["EUR"].quantity, lines["EUR"].unit_price, lines["EUR"].cost) == (Decimal(1000), Decimal(1), None)
 
-    balance = _run(session_factory, "balance", "IndianBank")
+    balance = _run(session_factory, "report", "balance", "IndianBank")
     assert balance.exit_code == 0, balance.output
     assert balance.output.splitlines()[2].split()[:2] == ["INR", "90000.00"]
 
@@ -109,7 +109,7 @@ def test_buying_a_security_with_a_currency_costs_the_lots_used(session_factory) 
     assert QueryRealised(session_factory()).execute(None).unwrap() == []
 
     for account, unit, at_cost in (("Demat", "INFY", "1330.00"), ("IndianBank", "INR", "770.00")):
-        balance = _run(session_factory, "balance", account)
+        balance = _run(session_factory, "report", "balance", account)
         assert balance.exit_code == 0, balance.output
         row = next(line.split() for line in balance.output.splitlines() if line.startswith(unit))
         assert row[4] == at_cost, balance.output
@@ -170,7 +170,7 @@ def test_a_purchase_beyond_the_lots_fails_the_reports(session_factory) -> None:
     )
     assert recorded.exit_code == 0, recorded.output
 
-    for command in (["positions"], ["realised"], ["balance", "Demat"], ["net-worth"]):
+    for command in (["report", "open-positions"], ["report", "realised-gains"], ["report", "balance", "Demat"], ["report", "net-worth"]):
         result = _run(session_factory, *command)
         assert result.exit_code == 1, command
         assert "INR in 'IndianBank' on 2026-03-10: disposes of 50000 more than the account holds" in result.output
@@ -234,7 +234,7 @@ def test_inr_expense_is_valued_at_lot_cost(session_factory) -> None:
     _run(session_factory, "record", "2026-03-10", "Groceries", "95000", "--from", "IndianBank", "--to", "Groceries", "--currency", "INR")
 
     positions = {p.holding.unit_identifier: p.holding for p in QueryPositions(session_factory()).execute(date(2026, 3, 11), 7).unwrap().positions}
-    budget = _run(session_factory, "budget", "--from", "2026-03-01", "--to", "2026-03-31")
+    budget = _run(session_factory, "report", "budget", "--from", "2026-03-01", "--to", "2026-03-31")
 
     assert (positions["INR"].quantity, positions["INR"].fifo_cost) == (Decimal(95000), Decimal(1045))
     assert QueryRealised(session_factory()).execute(None).unwrap() == []
@@ -545,7 +545,7 @@ def test_changing_a_currency_back_into_euros_realises_the_fx_gain(session_factor
     assert [(s.unit_identifier, s.quantity, s.proceeds, s.fifo_cost, s.gain) for s in sales] == [
         ("INR", Decimal(70000), Decimal(800), Decimal(770), Decimal(30))
     ]
-    realised = _run(session_factory, "realised")
+    realised = _run(session_factory, "report", "realised-gains")
     assert realised.exit_code == 0, realised.output
     assert "INR" in realised.output
     assert "Realised gain: 30.00" in realised.output
@@ -560,7 +560,7 @@ def test_changing_more_currency_than_the_lots_hold_fails_the_reports(session_fac
     )
 
     assert result.exit_code == 0, result.output
-    realised = _run(session_factory, "realised")
+    realised = _run(session_factory, "report", "realised-gains")
     assert realised.exit_code == 1
     assert "INR in 'IndianBank' on 2026-03-20: disposes of 10000 more than the account holds" in realised.output
 
@@ -605,7 +605,7 @@ def test_a_currency_moved_to_or_from_people_fails_the_reports(session_factory, d
     recorded = _run(session_factory, "record", "2026-03-10", "Lend", "5000", *direction, "--currency", "INR")
     assert recorded.exit_code == 0, recorded.output
 
-    for command in (["positions"], ["realised"], ["balance", "IndianBank"], ["net-worth"]):
+    for command in (["report", "open-positions"], ["report", "realised-gains"], ["report", "balance", "IndianBank"], ["report", "net-worth"]):
         result = _run(session_factory, *command)
         assert result.exit_code == 1, command
         assert "puts INR on People account 'Jonas'; currencies other than EUR cannot be owed by people" in result.output

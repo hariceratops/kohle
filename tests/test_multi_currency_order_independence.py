@@ -24,12 +24,12 @@ _PURCHASE = ["record", "2026-03-10", "Buy INFY", "100", "--from", "IndianBank", 
 _RATED_INFLOW = ["record", "2026-03-12", "Dividend", "2000", "--from", "Dividends", "--to", "IndianBank", "--currency", "INR", "--rate", "0.0104"]
 _RECONVERSION = ["record", "2026-03-20", "Back to euros", "70000", "--from", "IndianBank", "--to", "Girokonto", "--from-unit", "INR", "--total", "800"]
 _COMMANDS = (
-    ["positions"],
-    ["realised"],
-    ["balance", "IndianBank"],
-    ["balance", "Demat"],
-    ["balance", "Girokonto"],
-    ["net-worth"],
+    ["report", "open-positions"],
+    ["report", "realised-gains"],
+    ["report", "balance", "IndianBank"],
+    ["report", "balance", "Demat"],
+    ["report", "balance", "Girokonto"],
+    ["report", "net-worth"],
 )
 
 

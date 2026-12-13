@@ -64,24 +64,24 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
         "list-sampling-rules": ["list-sampling-rules"],
         "list-states": ["list-states"],
         "list-caps": ["list-caps"],
-        "budget": ["budget"],
-        "spending": ["spending"],
+        "report budget": ["report", "budget"],
+        "report spending": ["report", "spending"],
         "account list": ["account", "list"],
         "unit list": ["unit", "list"],
         "plugin list": ["plugin", "list"],
         "ledger-entries list": ["ledger-entries", "list", "Cash", "--from", "2026-03-01", "--to", "2026-03-31"],
-        "balance": ["balance", "Cash"],
+        "report balance": ["report", "balance", "Cash"],
         "history": ["history"],
         "classification-rules show": ["classification-rules", "show"],
         "ledger-entries list-unclassified": ["ledger-entries", "list-unclassified"],
         "transfer list-unmirrored": ["transfer", "list-unmirrored"],
         "remittance list-pending": ["remittance", "list-pending"],
-        "who-owes-what": ["who-owes-what"],
-        "net-worth": ["net-worth"],
-        "positions": ["positions"],
-        "realised": ["realised"],
-        "settle-up": ["settle-up"],
-        "net-worth-history": ["net-worth-history"],
+        "report owed": ["report", "owed"],
+        "report net-worth": ["report", "net-worth"],
+        "report open-positions": ["report", "open-positions"],
+        "report realised-gains": ["report", "realised-gains"],
+        "report settle-up": ["report", "settle-up"],
+        "report net-worth-history": ["report", "net-worth-history"],
     }
 
 
@@ -160,7 +160,7 @@ def test_invalid_ledger_mode_stops_commands_but_not_help(write_config) -> None:
 
 
 def test_reads_work_on_a_reader_and_leave_the_copy_unchanged(live: Path, reader: Path, write_config) -> None:
-    commands = (["balance", "Cash"], ["account", "list"], ["net-worth"], ["setting", "list"])
+    commands = (["report", "balance", "Cash"], ["account", "list"], ["report", "net-worth"], ["setting", "list"])
     write_config("")
     expected = [_invoke(*c).output for c in commands]
     write_config('ledger.mode = "reader"\n')
@@ -200,11 +200,11 @@ def test_missing_file_on_a_reader_fails_without_init_hint(tmp_path: Path, write_
 
 
 def test_any_file_opens_read_only_not_only_snapshots(live: Path, write_config) -> None:
-    writer_output = _invoke("balance", "Cash").output
+    writer_output = _invoke("report", "balance", "Cash").output
     write_config('ledger.mode = "reader"\n')
     before = _stat(live)
 
-    result = _invoke("balance", "Cash")
+    result = _invoke("report", "balance", "Cash")
 
     assert result.exit_code == 0, result.output
     assert result.output == writer_output
@@ -284,7 +284,7 @@ def test_read_argv_covers_exactly_the_read_commands(tmp_path: Path) -> None:
 
 
 def test_report_commands_are_not_writes() -> None:
-    assert {"balance", "net-worth", "positions", "realised", "net-worth-history"} <= _commands(False)
+    assert {"report balance", "report net-worth", "report open-positions", "report realised-gains", "report net-worth-history"} <= _commands(False)
 
 
 def test_explicit_writer_mode_behaves_as_before(live: Path, write_config) -> None:
@@ -302,13 +302,13 @@ def test_writes_flag_is_required() -> None:
 
 
 def test_end_to_end_writer_to_reader(live: Path, tmp_path: Path, write_config, monkeypatch) -> None:
-    balance = _invoke("balance", "Cash").output
+    balance = _invoke("report", "balance", "Cash").output
     copy = tmp_path / "copy.db"
     assert _invoke("snapshot", str(copy)).exit_code == 0
     monkeypatch.setenv("KOHLE_DB", str(copy))
     config = write_config('ledger.mode = "reader"\n')
 
-    assert _invoke("balance", "Cash").output == balance
+    assert _invoke("report", "balance", "Cash").output == balance
     refused = _invoke("account", "add", "Savings")
     assert refused.exit_code == 1
     assert refused.output == _reader_message(config)

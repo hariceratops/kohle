@@ -52,7 +52,7 @@ def test_default_list_figures_equal_the_captured_pre_feature_output(session_fact
         session.commit()
 
     result = runner.invoke(
-        cli, ["net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
+        cli, ["report", "net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
     )
 
     assert result.exit_code == 0, result.output
@@ -106,7 +106,7 @@ def test_a_ledger_migrated_from_state_by_reproduces_the_pre_feature_output(
         session.commit()
 
     result = runner.invoke(
-        cli, ["net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
+        cli, ["report", "net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
     )
 
     assert result.exit_code == 0, result.output

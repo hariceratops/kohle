@@ -189,7 +189,7 @@ def test_budget_compares_spending_with_the_cap_per_period(session_factory, monke
     _spend(session_factory, "2026-02-11", "999", "Groceries")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 0, result.output
     rows = [line.split(None, 6) for line in result.output.splitlines()[2:-2]]
@@ -209,8 +209,8 @@ def test_budget_range_defaults_and_future_periods(session_factory, monkeypatch) 
     _run(session_factory, "set-cap", "Food", "300", "day 1", "--from", "2025-11-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    default = _run(session_factory, "budget").output.splitlines()[2:-2]
-    explicit = _run(session_factory, "budget", "--from", "2025-12-15", "--to", "2026-01-05").output.splitlines()[2:-2]
+    default = _run(session_factory, "report", "budget").output.splitlines()[2:-2]
+    explicit = _run(session_factory, "report", "budget", "--from", "2025-12-15", "--to", "2026-01-05").output.splitlines()[2:-2]
 
     assert [line.split()[1] for line in default] == ["2026-01-01", "2026-02-01"]
     assert [line.split()[1] for line in explicit] == ["2025-12-01", "2026-01-01"]
@@ -223,7 +223,7 @@ def test_a_future_cap_is_listed_but_not_in_budget_until_it_starts(session_factor
     _run(session_factory, "set-cap", "Food", "500", "day 1", "--from", "2026-06-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    budget = _run(session_factory, "budget", "--from", "2026-01-01").output.splitlines()[2:-2]
+    budget = _run(session_factory, "report", "budget", "--from", "2026-01-01").output.splitlines()[2:-2]
     listed = _run(session_factory, "list-caps").output
 
     assert [line.split()[1:4] for line in budget] == [
@@ -236,8 +236,8 @@ def test_a_future_cap_is_listed_but_not_in_budget_until_it_starts(session_factor
 def test_budget_rejects_a_future_to_and_a_reversed_range(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    assert _run(session_factory, "budget", "--to", "2026-02-13").exit_code == 2
-    assert _run(session_factory, "budget", "--from", "2026-02-02", "--to", "2026-02-01").exit_code == 2
+    assert _run(session_factory, "report", "budget", "--to", "2026-02-13").exit_code == 2
+    assert _run(session_factory, "report", "budget", "--from", "2026-02-02", "--to", "2026-02-01").exit_code == 2
 
 
 def test_budget_is_a_pure_read_and_calls_no_price_plugin(session_factory, monkeypatch) -> None:
@@ -253,7 +253,7 @@ def test_budget_is_a_pure_read_and_calls_no_price_plugin(session_factory, monkey
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", boom)
     before = (_count(session_factory, Operation), _count(session_factory, OperationGroup))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 0, result.output
     assert (_count(session_factory, Operation), _count(session_factory, OperationGroup)) == before
@@ -265,7 +265,7 @@ def test_budget_refuses_a_shifting_kind_without_a_bundesland(session_factory, mo
     _run(session_factory, "set-cap", "Food", "300", rule, "--from", "2026-01-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 1
     assert "move-state --from start" in result.output
@@ -279,7 +279,7 @@ def test_budget_needs_no_bundesland_for_non_shifting_kinds(session_factory, monk
     _run(session_factory, "set-cap", "Food", "300", rule, "--from", "2026-01-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[2].split()[0] == "Food"
@@ -376,7 +376,7 @@ def test_budget_shows_no_periods_from_the_end_date_and_cuts_the_running_one(sess
     _spend(session_factory, "2026-03-20", "50")
     _pin_today(monkeypatch, date(2026, 5, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 0, result.output
     rows = [line.split(None, 6) for line in result.output.splitlines()[2:-2]]
@@ -392,7 +392,7 @@ def test_budget_always_shows_both_summary_rows_even_with_no_caps_and_no_spending
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert result.exit_code == 0, result.output
     assert _summary(result.output) == [
@@ -408,7 +408,7 @@ def test_an_unclassified_line_is_only_in_the_unclassified_row(session_factory, m
     _spend(session_factory, "2026-01-06", "15", "Groceries")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     assert [(a, spent) for a, _, _, spent in _summary(result.output)] == [
         ("Unclassified Expense", "40.00"),
@@ -424,7 +424,7 @@ def test_summary_rows_cover_only_the_requested_range(session_factory, monkeypatc
     _spend(session_factory, "2026-02-06", "3", "Groceries")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    result = _run(session_factory, "budget", "--from", "2026-02-01", "--to", "2026-02-10")
+    result = _run(session_factory, "report", "budget", "--from", "2026-02-01", "--to", "2026-02-10")
 
     assert _summary(result.output) == [
         ("Unclassified Expense", "2026-02-01", "2026-02-10", "7.00"),
@@ -437,12 +437,12 @@ def test_net_worth_history_is_unchanged_by_caps_and_budget(session_factory, monk
     _run(session_factory, "move-state", "--from", "start", "BY")
     _spend(session_factory, "2026-01-05", "40")
     _pin_today(monkeypatch, date(2026, 2, 12))
-    args = ("net-worth-history", "--from", "2026-01-01", "--to", "2026-02-12")
+    args = ("report", "net-worth-history", "--from", "2026-01-01", "--to", "2026-02-12")
     before = _run(session_factory, *args)
     assert before.exit_code == 0, before.output
 
     _run(session_factory, "set-cap", "Food", "300", "day 1", "--from", "2026-01-01")
     _run(session_factory, "end-cap", "Food", "--from", "2026-02-01")
-    _run(session_factory, "budget")
+    _run(session_factory, "report", "budget")
 
     assert _run(session_factory, *args).output == before.output

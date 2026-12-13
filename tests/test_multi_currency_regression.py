@@ -15,11 +15,11 @@ def test_eur_only_tables_are_byte_identical(session_factory) -> None:
     for block in output.split("\n$ "):
         command, _, body = block.removeprefix("$ ").partition("\n")
         tables.setdefault(command, body)
-    for command in ("net-worth", "positions", "balance Depot", "realised"):
+    for command in ("report net-worth", "report open-positions", "report balance Depot", "report realised-gains"):
         body = tables[command]
         assert "[exit 0]" in body, command
         assert "quoted in" not in body, command
         assert "in EUR" not in body and "currency" not in body.split("\n")[1], command
 
-    positions = tables["positions"]
+    positions = tables["report open-positions"]
     assert "130.50" in positions and "130.5 " not in positions

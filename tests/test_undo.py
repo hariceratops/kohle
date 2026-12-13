@@ -316,14 +316,14 @@ _KEYED = sorted(set(_COMMANDS) - {"set-sampling-rules"})
 
 _REPORTS: list[list[str]] = [
     ["list-caps"],
-    ["budget", "--from", "2026-01-01"],
+    ["report", "budget", "--from", "2026-01-01"],
     ["list-states"],
     ["list-sampling-rules"],
     ["setting", "list"],
-    ["net-worth"],
-    ["net-worth-history", "--from", "2026-01-01"],
-    ["balance", "Depot"],
-    ["positions"],
+    ["report", "net-worth"],
+    ["report", "net-worth-history", "--from", "2026-01-01"],
+    ["report", "balance", "Depot"],
+    ["report", "open-positions"],
 ]
 
 
@@ -842,10 +842,10 @@ def _entry_reports(session_factory: sessionmaker) -> list[str]:
     return [
         _ok(session_factory, *argv)
         for argv in (
-            ["balance", "Checking"],
-            ["balance", "Groceries"],
-            ["net-worth"],
-            ["net-worth-history", "--from", "2026-01-01"],
+            ["report", "balance", "Checking"],
+            ["report", "balance", "Groceries"],
+            ["report", "net-worth"],
+            ["report", "net-worth-history", "--from", "2026-01-01"],
             ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
             ["ledger-entries", "list", "Groceries", "--from", "2026-01-01", "--to", "2026-12-31"],
         )
@@ -987,7 +987,7 @@ def test_the_buy_is_undone_once_the_sale_is(session_factory: sessionmaker) -> No
     _ok(session_factory, "undo", "7")
 
     assert _ok(session_factory, "undo", "6") == "Undid group 6: record 2026-01-10 buy X1 10\n"
-    assert "No positions" in _ok(session_factory, "positions")
+    assert "No positions" in _ok(session_factory, "report", "open-positions")
 
 
 def test_a_buy_with_a_sale_of_part_of_it_cannot_be_undone(session_factory: sessionmaker) -> None:
@@ -1125,9 +1125,9 @@ def _import_reports(session_factory: sessionmaker) -> list[str]:
         for argv in (
             ["ledger-entries", "list-unclassified"],
             ["transfer", "list-unmirrored"],
-            ["balance", "Checking"],
-            ["balance", "Savings"],
-            ["net-worth"],
+            ["report", "balance", "Checking"],
+            ["report", "balance", "Savings"],
+            ["report", "net-worth"],
             ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
             ["ledger-entries", "list", "Savings", "--from", "2026-01-01", "--to", "2026-12-31"],
         )
@@ -1159,7 +1159,7 @@ def test_the_same_file_is_imported_again_after_the_undo(banked: sessionmaker) ->
 
     assert _import(banked, "Checking", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
     assert "Move to savings" in _ok(banked, "ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31")
-    assert _ok(banked, "balance", "Savings") == "No holdings\n"
+    assert _ok(banked, "report", "balance", "Savings") == "No holdings\n"
 
     # Dedup reads live entries only, so the account it first went into takes it again.
     _ok(banked, "undo")
@@ -1228,14 +1228,14 @@ def test_undoing_the_import_that_absorbed_a_mirror_leaves_the_transfer_unmirrore
     _import(banked, "Checking", _CHECKING_APRIL)
     waiting = _import_reports(banked)
     _import(banked, "Savings", _SAVINGS_APRIL)
-    absorbed = _ok(banked, "balance", "Savings")
+    absorbed = _ok(banked, "report", "balance", "Savings")
 
     assert _ok(banked, "undo") == "Undid group 6: import Savings (2 entries)\n"
 
     assert _import_reports(banked) == waiting
     # The mirror row is imported and absorbed again.
     assert _import(banked, "Savings", _SAVINGS_APRIL) == "Import succeeded, 2 entries imported\n"
-    assert _ok(banked, "balance", "Savings") == absorbed
+    assert _ok(banked, "report", "balance", "Savings") == absorbed
 
 
 def test_undoing_the_import_that_cancelled_a_fall_through_restores_the_row(
@@ -1355,9 +1355,9 @@ def _correction_reports(session_factory: sessionmaker) -> list[str]:
             _ok(session_factory, *argv)
             for argv in (
                 ["remittance", "list-pending"],
-                ["who-owes-what"],
-                ["balance", "Groceries"],
-                ["balance", "Unclassified Expense"],
+                ["report", "owed"],
+                ["report", "balance", "Groceries"],
+                ["report", "balance", "Unclassified Expense"],
             )
         ),
     ]

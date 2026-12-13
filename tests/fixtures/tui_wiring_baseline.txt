@@ -256,13 +256,13 @@ $ ledger-entries split 11 --mine 30 --share Alice:12.30 --group Trip
 [exit 0]
 Split entry 11: 30 own, Alice 12.30
 
-$ who-owes-what
+$ report owed
 [exit 0]
 person    unit      balance
 --------  ------  ---------
 Alice     EUR         12.30
 
-$ who-owes-what --by-group
+$ report owed --by-group
 [exit 0]
 
 Trip
@@ -272,14 +272,14 @@ Alice     EUR             12.30
 
 Note: group figures are historical allocations, not settlement-adjusted balances.
 
-$ settle-up
+$ report settle-up
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ settle-up --group Trip
+$ report settle-up --group Trip
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
@@ -316,14 +316,14 @@ X1            file:X1   already stored  2026-06-12  -        -
 X2            file:X2   already stored  2026-05-01  -        -
 X3            -         unbound         -           -        -
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1743.70  -        -                    1743.70  -                   1.00
 Total (base currency)     1743.70  -        -                    1743.70  -                   -
 
-$ balance Depot
+$ report balance Depot
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -335,7 +335,7 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ balance Depot --max-age-days 1
+$ report balance Depot --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -347,7 +347,7 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ balance Savings
+$ report balance Savings
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
@@ -387,7 +387,7 @@ $ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
         15  2026-03-20  Sell DE0005190003  -               cr            4.00  DE0005190003   405.00
          7  2026-04-01  sell X1            -               cr            6.00  X1             750.00
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -402,7 +402,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ net-worth --max-age-days 1
+$ report net-worth --max-age-days 1
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -417,7 +417,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ positions
+$ report open-positions
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -431,7 +431,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ positions --max-age-days 1
+$ report open-positions --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -445,7 +445,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ realised
+$ report realised-gains
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -454,7 +454,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ realised --year 2026
+$ report realised-gains --year 2026
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -463,7 +463,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ net-worth-history --from 2026-01-01
+$ report net-worth-history --from 2026-01-01
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -479,7 +479,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ net-worth-history --from 2026-01-01 --role salary
+$ report net-worth-history --from 2026-01-01 --role salary
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -490,7 +490,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ budget --from 2026-01-01
+$ report budget --from 2026-01-01
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
@@ -657,7 +657,7 @@ Try 'cli ledger-entries list --help' for help.
 
 Error: Invalid value for '--from': '20260301' does not match the format '%Y-%m-%d'.
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -672,7 +672,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ net-worth --max-age-days 1
+$ report net-worth --max-age-days 1
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -687,14 +687,14 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1743.70  -        -                    1743.70  -                   1.00
 Total (base currency)     1743.70  -        -                    1743.70  -                   -
 
-$ balance Depot
+$ report balance Depot
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -706,11 +706,11 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ balance Nobody
+$ report balance Nobody
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ positions
+$ report open-positions
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -724,7 +724,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ budget
+$ report budget
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
@@ -741,7 +741,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ budget --from 2026-02-01 --to 2026-04-30
+$ report budget --from 2026-02-01 --to 2026-04-30
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  ------
@@ -754,31 +754,31 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-02-01  2026-04-30    -        5.90          -     -
 (uncapped)            2026-02-01  2026-04-30    -        0.00          -     -
 
-$ budget --to 2027-01-01
+$ report budget --to 2027-01-01
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for --to: 2027-01-01 is after today
 
-$ budget --from 2026-05-01 --to 2026-02-01
+$ report budget --from 2026-05-01 --to 2026-02-01
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for --from: 2026-05-01 is after the last date 2026-02-01
 
-$ budget --from yesterday
+$ report budget --from yesterday
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ budget --to 2026-13-40
+$ report budget --to 2026-13-40
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for '--to': '2026-13-40' does not match the format '%Y-%m-%d'.
 

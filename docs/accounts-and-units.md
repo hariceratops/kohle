@@ -103,7 +103,7 @@ $ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-03-31
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
-$ kohle-cli balance Groceries
+$ kohle-cli report balance Groceries
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         80.00  -        -                      80.00  -                   1.00
@@ -238,7 +238,7 @@ must send lines to a leaf, and any of `Unclassified Expense`,
 `Unclassified Income` and `Pending Remittances`, where kohle puts lines itself.
 
 Reading is different: a report on a parent rolls up everything beneath it,
-which is why `balance Cash` totals all the envelopes.
+which is why `kohle-cli report balance Cash` totals all the envelopes.
 
 ### Moving an account
 
@@ -319,7 +319,7 @@ Groceries/                expense  -
 |- Bakery                 expense  -
 |- Groceries until April  expense  -
 People                    asset    -
-$ kohle-cli balance Groceries
+$ kohle-cli report balance Groceries
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         80.00  -        -                      80.00  -                   1.00
@@ -330,7 +330,7 @@ What to expect afterwards:
 
 - Entries, rules, caps and splits stay with the renamed account. A cap on the
   new parent covers everything beneath it, so you may want to move a cap there.
-- `balance Groceries` includes the old entries, but
+- `kohle-cli report balance Groceries` includes the old entries, but
   `kohle-cli ledger-entries list Groceries` lists only entries on that account itself, so
   the old ones are listed under `Groceries until April`.
 - Scripts and rule files that name `Groceries` now name the parent, which
@@ -419,9 +419,9 @@ to put it into an account, and
 purchase paid in it takes its cost from those lots. A currency moved between your own accounts keeps each lot's date and cost
 ([Moving a currency between your own accounts](recording-entries.md#moving-a-currency-between-your-own-accounts)),
 and a currency cannot be held by a `People` account: an entry putting one there
-makes `positions`, `realised`, `balance` and `net-worth` fail, naming the
+makes `kohle-cli report open-positions`, `kohle-cli report realised-gains`, `kohle-cli report balance` and `kohle-cli report net-worth` fail, naming the
 entry. Until it has a price source, a currency holding is
-valued at its cost and says so in `balance`, like a security with no close.
+valued at its cost and says so in `kohle-cli report balance`, like a security with no close.
 
 Every option of `kohle-cli account add`, `kohle-cli unit add` and the list commands is in the
 [command reference](reference.md).

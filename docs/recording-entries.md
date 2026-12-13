@@ -90,7 +90,7 @@ $ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
 $ kohle-cli record 2026-03-05 "Remittance" 90000 --from Checking --to IndianBank --to-unit INR --total 1000
 Recorded 90000 INR for 1000 EUR: credited Checking, debited IndianBank
-$ kohle-cli balance IndianBank
+$ kohle-cli report balance IndianBank
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 INR       90000.00  -        -                    1000.00  no price (at cost)            0.01
@@ -123,7 +123,7 @@ is the reverse two-amount form described in
 [Changing a currency back into euros](#changing-a-currency-back-into-euros): it
 takes the rupees out of the account oldest lot first and clears the euros
 received from the pending bucket, dated at the original line. The gain over the
-lots' cost shows in `realised` under the currency's unit. If the account holds
+lots' cost shows in `kohle-cli report realised-gains` under the currency's unit. If the account holds
 fewer rupees than `AMOUNT`, the command fails and writes nothing.
 
 If the amount was mistyped, `kohle-cli remittance uncomplete ENTRY_ID` reverses the
@@ -133,7 +133,7 @@ is a new entry dated like the completion and linked to it, so nothing is
 edited or deleted and the audit trail keeps every step. The lot replay treats
 the completion and its reversal as if neither had been recorded: for an
 incoming remittance the consumed lots come back with their dates and costs and
-the gain disappears from `realised`, and for an outgoing one the lot is gone
+the gain disappears from `kohle-cli report realised-gains`, and for an outgoing one the lot is gone
 without any gain or loss being booked. Reversing an outgoing completion fails
 and writes nothing if a later spend of the currency would then be short, and a
 remittance that is not completed cannot be reversed.
@@ -192,21 +192,21 @@ $ kohle-cli record 2026-03-12 "Remittance" 100000 --from Checking --to IndianBan
 Recorded 100000 INR for 1100 EUR: credited Checking, debited IndianBank
 $ kohle-cli record 2026-03-20 "Buy INFY" 100 --from IndianBank --to Demat --to-unit INFY --to-price 1200 --currency INR
 Recorded 100 INFY @ 1200 INR: credited IndianBank, debited Demat
-$ kohle-cli balance Demat
+$ kohle-cli report balance Demat
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 INFY        100.00  -        -                    1330.00  no price (at cost)           13.30
 
 Market value: 1330.00
 1 of 1 holdings estimated (0 stale, 1 at cost)
-$ kohle-cli balance IndianBank
+$ kohle-cli report balance IndianBank
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 INR       70000.00  -        -                     770.00  no price (at cost)            0.01
 
 Market value: 770.00
 1 of 1 holdings estimated (0 stale, 1 at cost)
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 No sales
 
 Realised gain: 0.00
@@ -218,7 +218,7 @@ shares therefore cost 1,330.00 euros, and the 70,000 rupees left are the rest of
 the second remittance, 770.00 euros. Nothing is realised, because no rupees
 were changed back into euros. You pay with the account's own rupees. A purchase
 for more than that account holds still records, since recording reads no lots,
-but `balance`, `net-worth`, `positions` and `realised` then fail, naming the
+but `kohle-cli report balance`, `kohle-cli report net-worth`, `kohle-cli report open-positions` and `kohle-cli report realised-gains` then fail, naming the
 shortfall, until the missing remittance is recorded.
 
 The price, or `--total` for what the whole purchase cost, is in the currency,
@@ -226,7 +226,7 @@ and `--currency` takes a currency unit other than EUR. It goes with `--to-unit`
 only. Recording still reads no fetched rate: the cost comes from your own earlier
 entries.
 
-For a currency, `average cost` in `balance` is the FIFO cost of what is left,
+For a currency, `average cost` in `kohle-cli report balance` is the FIFO cost of what is left,
 not a moving average, so that the shares and the rupees together still add up to
 the euros you sent. Shares in euros keep the moving average, as before. The
 price and total you typed for the shares are in rupees, and `kohle-cli ledger-entries list`
@@ -256,12 +256,12 @@ Recorded 95000 INR: credited IndianBank, debited Groceries
 ```
 
 With the two remittances above, 95,000 rupees take the whole first lot, 1,000.00
-euros, and 5,000 rupees of the second, 55.00 euros, so `budget` counts the
+euros, and 5,000 rupees of the second, 55.00 euros, so `kohle-cli report budget` counts the
 groceries as 1,055.00 euros. Nothing is realised, because no rupees were changed
 back into euros, and what stays in `IndianBank` keeps the rest of the cost:
-`positions` shows 95,000 rupees at 1,045.00 euros. As with a purchase, spending
-more than the account holds records, but `budget`, `balance`, `net-worth`,
-`positions` and `realised` then fail until the missing remittance is recorded.
+`kohle-cli report open-positions` shows 95,000 rupees at 1,045.00 euros. As with a purchase, spending
+more than the account holds records, but `kohle-cli report budget`, `kohle-cli report balance`, `kohle-cli report net-worth`,
+`kohle-cli report open-positions` and `kohle-cli report realised-gains` then fail until the missing remittance is recorded.
 
 `kohle-cli ledger-entries list` lists the entry as typed, 95000.00 for the rupee line, and
 adds a `priced in` column naming the currency whenever a listed line has one:
@@ -312,7 +312,7 @@ $ kohle-cli record 2026-03-12 "Remittance" 100000 --from Checking --to IndianBan
 Recorded 100000 INR for 1100 EUR: credited Checking, debited IndianBank
 $ kohle-cli record 2026-04-02 "Back to euros" 70000 --from IndianBank --to Checking --from-unit INR --total 800
 Recorded 70000 INR for 800 EUR: credited IndianBank, debited Checking
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account     unit      quantity    proceeds    FIFO cost    gain
 ----------  ----------  ------  ----------  ----------  -----------  ------
 2026-04-02  IndianBank  INR       70000.00      800.00       777.78   22.22
@@ -322,10 +322,10 @@ Realised gain: 22.22
 
 The rupees leave oldest lot first, so these 70,000 come out of the first
 remittance and cost 1000 × 70000 / 90000 = 777.78 euros, and 800.00 euros came
-back: a gain of 22.22. `realised` lists it as a row with the unit `INR`, under
+back: a gain of 22.22. `kohle-cli report realised-gains` lists it as a row with the unit `INR`, under
 the same total as the sales of shares. Asking for more rupees than the
-account's lots hold records, but `realised`, `positions`, `balance` and
-`net-worth` then fail, naming the shortfall, until the missing remittance is
+account's lots hold records, but `kohle-cli report realised-gains`, `kohle-cli report open-positions`, `kohle-cli report balance` and
+`kohle-cli report net-worth` then fail, naming the shortfall, until the missing remittance is
 recorded. The quantity and `--total` must be above 0, and the entry reads no
 fetched rate.
 
@@ -348,7 +348,7 @@ $ kohle-cli record 2026-03-05 "Remittance" 90000 --from Checking --to IndianBank
 Recorded 90000 INR for 1000 EUR: credited Checking, debited IndianBank
 $ kohle-cli record 2026-03-10 "To demat" 50000 --from IndianBank --to DematCash --currency INR
 Recorded 50000 INR: credited IndianBank, debited DematCash
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 No sales
 
 Realised gain: 0.00
@@ -356,8 +356,8 @@ Realised gain: 0.00
 
 What `DematCash` later spends is valued from the lots that crossed, so the
 50,000 rupees still cost 1000 × 50000 / 90000 euros. Moving more rupees than
-the sending account's lots hold fails `realised`, `positions`, `balance` and
-`net-worth` with a shortfall naming the unit, the account, the date and the
+the sending account's lots hold fails `kohle-cli report realised-gains`, `kohle-cli report open-positions`, `kohle-cli report balance` and
+`kohle-cli report net-worth` with a shortfall naming the unit, the account, the date and the
 amount, until the missing remittance is recorded.
 
 A currency cannot move to or from a `People` account, nor can a line be priced
@@ -393,7 +393,7 @@ $ kohle-cli record 2026-03-01 "Buy INFY" 50 --from Checking --to Demat --to-unit
 Recorded 50 INFY @ 12: credited Checking, debited Demat
 $ kohle-cli record 2026-03-10 "Sell INFY" 50 --from Demat --to DematCash --from-unit INFY --from-price 1300 --currency INR --rate 0.0104
 Recorded 50 INFY @ 1300 INR at 0.0104 EUR: credited Demat, debited DematCash
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account    unit      quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------  ----------  ----------  -----------  ------
 2026-03-10  Demat      INFY         50.00      676.00       600.00   76.00
@@ -642,7 +642,7 @@ Set the description of entry 10
 
 ## Reading the ledger
 
-Three commands read what has been recorded. `balance` shows what an account
+Three commands read what has been recorded. `kohle-cli report balance` shows what an account
 holds, one row per unit. It rolls up the account's whole subtree, and the last
 row of a euro-only account totals the base currency:
 
@@ -653,7 +653,7 @@ $ kohle-cli account add Groceries --type asset
 Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
-$ kohle-cli balance Checking
+$ kohle-cli report balance Checking
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        -80.00  -        -                     -80.00  -                   1.00
@@ -678,7 +678,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME         10.00  -        -                    1000.00  no price (at cost)          100.00

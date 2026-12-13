@@ -212,7 +212,7 @@ the close, for example `1181.40 INR`.
 
 ## How reports use prices
 
-`balance`, `net-worth` and `positions` value each holding at the latest stored
+`kohle-cli report balance`, `kohle-cli report net-worth` and `kohle-cli report open-positions` value each holding at the latest stored
 close on or before today, and say in the `status` column how much to trust it:
 
 - `fresh`: the latest close is at most 7 days old.
@@ -224,7 +224,7 @@ close on or before today, and say in the `status` column how much to trust it:
 
 `--max-age-days N` changes the 7, and `0` means only today's close is fresh.
 This guide's sessions run on 2026-06-17. With the closes above, `ACME` was
-priced yesterday and `GLOBEX` fifteen days ago. The first `balance` runs before
+priced yesterday and `GLOBEX` fifteen days ago. The first `kohle-cli report balance` runs before
 anything is fetched and values both at cost; the second reads the stored closes;
 the third accepts closes up to 30 days old, so both are fresh:
 
@@ -242,7 +242,7 @@ $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-uni
 Recorded 10 ACME @ 100: credited Checking, debited Broker
 $ kohle-cli record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40
 Recorded 5 GLOBEX @ 40: credited Checking, debited Broker
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME         10.00  -        -                    1000.00  no price (at cost)          100.00
@@ -259,7 +259,7 @@ unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity    price  price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME         10.00   110.50  2026-06-16           1105.00  fresh                       100.00
@@ -267,7 +267,7 @@ GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)   
 
 Market value: 1326.50
 1 of 2 holdings estimated (1 stale, 0 at cost)
-$ kohle-cli balance Broker --max-age-days 30
+$ kohle-cli report balance Broker --max-age-days 30
 unit      quantity    price  price date      market value  status      average cost
 ------  ----------  -------  ------------  --------------  --------  --------------
 ACME         10.00   110.50  2026-06-16           1105.00  fresh             100.00
@@ -288,10 +288,10 @@ A report only reads the prices already stored. It never asks a plugin for a
 fresh one, for three reasons.
 
 - **Reports stay fast and work offline.** A price source is a network call
-  with a key and a rate limit. If `balance` made one, a train without signal
+  with a key and a rate limit. If `kohle-cli report balance` made one, a train without signal
   would turn a read into an error.
 - **A report gives the same answer twice.** The history only changes when you
-  run `kohle-cli price fetch`, so two `net-worth` runs a minute apart agree, and the
+  run `kohle-cli price fetch`, so two `kohle-cli report net-worth` runs a minute apart agree, and the
   `status` column tells you how old the numbers are instead of hiding it.
 - **Recording never depends on a price.** An entry carries the price you gave
   it and nothing else, so what you recorded cannot change because a source said

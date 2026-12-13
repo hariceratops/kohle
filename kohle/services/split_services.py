@@ -185,7 +185,7 @@ def get_split_group_by_name_service(ctx: DbTransactionContext, name: str) -> Res
 
 @crud_retrieve
 def list_split_groups_service(ctx: DbTransactionContext) -> Result[list[SplitGroup], SplitError]:
-    """Every group, including one with no splits yet — `who-owes-what
+    """Every group, including one with no splits yet — `kohle-cli report owed
     --by-group` enumerates all of them rather than only the ones with
     current allocations (design §2.2, §7.2)."""
 

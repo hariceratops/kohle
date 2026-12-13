@@ -1,7 +1,7 @@
 # Budgeting
 
 Caps are estimates of what an expense account should cost over a period, and
-`budget` compares them with what was spent. A deviation is information, not an
+`kohle-cli report budget` compares them with what was spent. A deviation is information, not an
 error: nothing blocks an entry or a purchase. Caps are stored in the ledger as
 data and travel with snapshots (see [Several devices](several-devices.md)), so
 they are never a setting of one device.
@@ -97,7 +97,7 @@ shows.
 A period runs from one occurrence of the cap's rule to the day before the next.
 The shifting kinds (`workday N`, `<nth> <weekday>` and `last workday`) move
 under the Bundesland in force, see [Bundesland history](reports.md#bundesland-history).
-`budget` refuses and points to `move-state --from start <code>` when a cap uses
+`kohle-cli report budget` refuses and points to `move-state --from start <code>` when a cap uses
 one and the ledger has no `start` entry. A ledger made with `init` always has
 one, and caps using only the other kinds work without it.
 
@@ -132,7 +132,7 @@ $ kohle-cli record 2026-03-04 "Weekly shop" 112 --from Checking --to Groceries
 Recorded 112 EUR: credited Checking, debited Groceries
 $ kohle-cli record 2026-03-20 "Weekly shop" 289.90 --from Checking --to Groceries
 Recorded 289.90 EUR: credited Checking, debited Groceries
-$ kohle-cli budget --from 2026-03-01 --to 2026-04-30
+$ kohle-cli report budget --from 2026-03-01 --to 2026-04-30
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  ------
 Groceries             2026-03-01  2026-03-09  300.00   112.00       -188.00  short
@@ -149,7 +149,7 @@ account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  300.00  day 1
 Groceries  2026-03-01  400.00  day 1
-$ kohle-cli budget --from 2026-03-01 --to 2026-04-30
+$ kohle-cli report budget --from 2026-03-01 --to 2026-04-30
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  ------
 Groceries             2026-03-01  2026-03-31  400.00   401.90          1.90  over
@@ -164,14 +164,14 @@ February to 30 March, then 31 March to 29 April.
 
 ## The budget report
 
-`budget` prints one row per period of every cap that overlaps the range, then
+`kohle-cli report budget` prints one row per period of every cap that overlaps the range, then
 two rows for the spending that no cap covers. `--to` defaults to today and may
 not be after it, and `--from` defaults to 1 January of `--to`'s year and may not
 be after `--to`. Both are usage errors otherwise. Every period that overlaps the
 range is shown whole, with all its spending, and is not clipped to the range.
 Periods starting after today are not shown. Rows come by account, then period
 start. To see spending per category without caps, use
-[`spending`](reports.md#spending).
+[`kohle-cli report spending`](reports.md#spending).
 
 The session below adds spending to the caps above: groceries, a refund, two
 restaurant meals, a gym fee that no cap covers, and the unclassified lines from
@@ -221,7 +221,7 @@ $ kohle-cli record 2026-01-20 "Internet bill" 39.90 --from Checking --to Interne
 Recorded 39.90 EUR: credited Checking, debited Internet
 $ kohle-cli record 2026-06-02 "Gym" 30 --from Checking --to Fitness
 Recorded 30 EUR: credited Checking, debited Fitness
-$ kohle-cli budget
+$ kohle-cli report budget
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
 Groceries             2026-01-01  2026-01-31  300.00   320.50         20.50  over
@@ -242,7 +242,7 @@ Restaurants           2026-04-24  2026-05-21  150.00    60.00        -90.00  -
 Restaurants           2026-05-22  2026-05-31  150.00     0.00       -150.00  short
 Unclassified Expense  2026-01-01  2026-06-17    -     1989.05          -     -
 (uncapped)            2026-01-01  2026-06-17    -       30.00          -     -
-$ kohle-cli budget --from 2026-03-01 --to 2026-04-30
+$ kohle-cli report budget --from 2026-03-01 --to 2026-04-30
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
 Groceries             2026-03-01  2026-03-09  300.00   112.00       -188.00  short
@@ -255,21 +255,21 @@ Restaurants           2026-03-25  2026-04-23  150.00     0.00       -150.00  -
 Restaurants           2026-04-24  2026-05-21  150.00    60.00        -90.00  -
 Unclassified Expense  2026-03-01  2026-04-30    -     1024.05          -     -
 (uncapped)            2026-03-01  2026-04-30    -        0.00          -     -
-$ kohle-cli budget --from 2026-06-10 --to 2026-06-17
+$ kohle-cli report budget --from 2026-06-10 --to 2026-06-17
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
 Groceries             2026-06-01  2026-06-30  400.00   230.00       -170.00  partial day 17 of 30
 Internet              2026-04-15  2026-07-14   39.90     0.00        -39.90  partial day 64 of 91
 Unclassified Expense  2026-06-10  2026-06-17    -        0.00          -     -
 (uncapped)            2026-06-10  2026-06-17    -        0.00          -     -
-$ kohle-cli budget --to 2026-06-18
-Usage: kohle-cli budget [OPTIONS]
-Try 'kohle-cli budget --help' for help.
+$ kohle-cli report budget --to 2026-06-18
+Usage: kohle-cli report budget [OPTIONS]
+Try 'kohle-cli report budget --help' for help.
 
 Error: Invalid value for --to: 2026-06-18 is after today
-$ kohle-cli budget --from 2026-07-01
-Usage: kohle-cli budget [OPTIONS]
-Try 'kohle-cli budget --help' for help.
+$ kohle-cli report budget --from 2026-07-01
+Usage: kohle-cli report budget [OPTIONS]
+Try 'kohle-cli report budget --help' for help.
 
 Error: Invalid value for --from: 2026-07-01 is after the last date 2026-06-17
 ```
@@ -299,4 +299,4 @@ There is no rollover: each period stands alone. A line counts toward every
 capped ancestor, so a line on a child of a capped parent counts toward the
 parent's cap and not toward `(uncapped)`.
 
-`budget` is a pure read. It records no operation and reads no prices.
+`kohle-cli report budget` is a pure read. It records no operation and reads no prices.

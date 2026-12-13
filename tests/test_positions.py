@@ -38,7 +38,7 @@ def _ledger(session_factory) -> CliRunner:
 def test_totals_equal_row_sums_and_gain_is_market_value_minus_fifo_cost(session_factory):
     runner = _ledger(session_factory)
 
-    result = runner.invoke(cli, ["positions"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
@@ -58,7 +58,7 @@ def test_totals_equal_row_sums_and_gain_is_market_value_minus_fifo_cost(session_
 def test_no_close_row_has_zero_gain_and_is_marked(session_factory):
     runner = _ledger(session_factory)
 
-    result = runner.invoke(cli, ["positions"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     (row,) = [line for line in result.output.splitlines() if line.startswith("NOPRICE")]
     assert "no price (at cost)" in row
@@ -70,7 +70,7 @@ def test_empty_positions_prints_message_with_zero_totals(session_factory):
     for args in _SETUP[:5]:
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["positions"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
@@ -88,7 +88,7 @@ def test_lot_shortfall_fails_with_no_table(session_factory):
     oversell = ["record", "2026-02-01", "e", "99", "--from", "Depot", "--to", "Cash", "--from-unit", "FRESH", "--from-price", "9"]
     assert runner.invoke(cli, oversell, obj=session_factory).exit_code == 0
 
-    result = runner.invoke(cli, ["positions"], obj=session_factory)
+    result = runner.invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code != 0
     assert "FRESH" in result.output and "Unrealised gain" not in result.output

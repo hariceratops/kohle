@@ -57,7 +57,7 @@ def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
 
 def _cli_history(session_factory, *args: str) -> list[dict[str, str]]:
     with time_machine.travel(TODAY, tick=True):
-        output = cli(["net-worth-history", *args], session_factory).output
+        output = cli(["report", "net-worth-history", *args], session_factory).output
     lines = output.splitlines()
     return [
         {"date": cells[0], "cost": cells[1], "market": cells[2], "estimated": f"{cells[3]} {cells[4]} {cells[5]}"}

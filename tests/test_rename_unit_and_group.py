@@ -144,12 +144,12 @@ def test_split_line_and_settle_up_find_the_group_by_its_new_name(session_factory
     _ok(session_factory, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _ok(session_factory, "split-group", "add", "Trip")
     _ok(session_factory, "ledger-entries", "split", "4", "--mine", "32", "--share", "Jonas:32", "--group", "Trip")
-    settled = _ok(session_factory, "settle-up", "--group", "Trip")
+    settled = _ok(session_factory, "report", "settle-up", "--group", "Trip")
 
     assert _ok(session_factory, "split-group", "rename", "Trip", "Lisbon") == "Renamed group Trip to Lisbon\n"
 
-    assert _ok(session_factory, "settle-up", "--group", "Lisbon") == settled
-    _refused(session_factory, "settle-up", "--group", "Trip")
+    assert _ok(session_factory, "report", "settle-up", "--group", "Lisbon") == settled
+    _refused(session_factory, "report", "settle-up", "--group", "Trip")
     _refused(session_factory, "ledger-entries", "split", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Trip")
     _ok(session_factory, "ledger-entries", "split", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Lisbon")
 

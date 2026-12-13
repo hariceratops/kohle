@@ -59,7 +59,7 @@ def _seed(session_factory, priced: bool = True) -> KohleApp:
 
 
 def _cli_lines(session_factory) -> list[str]:
-    return cli(["net-worth"], session_factory).output.splitlines()
+    return cli(["report", "net-worth"], session_factory).output.splitlines()
 
 
 def _statuses(lines: list[str]) -> dict[str, str]:
@@ -165,7 +165,7 @@ def _seed_budget(session_factory) -> KohleApp:
 
 def _cli_budget(session_factory, *args: str) -> list[list[str]]:
     with time_machine.travel(BUDGET_TODAY, tick=True):
-        output = cli(["budget", *args], session_factory).output
+        output = cli(["report", "budget", *args], session_factory).output
     return [re.split(r"\s{2,}", line.strip()) for line in output.splitlines()[2:]]
 
 
@@ -241,7 +241,7 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         assert status(app) == "to: 2026-02-13 is after today"
         assert view.bar.end_input.has_class("-refused")
         assert not view.bar.start_input.has_class("-refused")
-        refused = cli(["budget", "--to", "2026-02-13"], session_factory)
+        refused = cli(["report", "budget", "--to", "2026-02-13"], session_factory)
         assert "Invalid value for --to: 2026-02-13 is after today" in refused.output
 
         view.bar.start_input.value = "2026-02-02"
@@ -249,7 +249,7 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         await pilot.press("enter")
         await pilot.pause()
         assert status(app) == "from: 2026-02-02 is after the last date 2026-02-01"
-        refused = cli(["budget", "--from", "2026-02-02", "--to", "2026-02-01"], session_factory)
+        refused = cli(["report", "budget", "--from", "2026-02-02", "--to", "2026-02-01"], session_factory)
         assert "Invalid value for --from: 2026-02-02 is after the last date 2026-02-01" in refused.output
 
         view.bar.start_input.value = "2026-13-01"

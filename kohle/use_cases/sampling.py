@@ -1,4 +1,4 @@
-"""The dates `net-worth-history` samples: roles, the stored rule list, and
+"""The dates `kohle-cli report net-worth-history` samples: roles, the stored rule list, and
 the sample dates it yields (design §7.2)."""
 
 from collections.abc import Callable, Sequence

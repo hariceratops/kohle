@@ -218,7 +218,7 @@ $ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 $ kohle-cli transfer list-unmirrored
 No transfers awaiting a mirror
-$ kohle-cli balance Savings
+$ kohle-cli report balance Savings
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.00  -        -                     500.00  -                   1.00
@@ -281,7 +281,7 @@ $ kohle-cli transfer join 3 1
 Joined entry 3 to transfer 1
 $ kohle-cli ledger-entries list-unclassified
 No unclassified lines
-$ kohle-cli balance Savings
+$ kohle-cli report balance Savings
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.00  -        -                     500.00  -                   1.00
@@ -454,7 +454,7 @@ $ kohle-cli remittance list-pending
          3  2026-06-20  Refund 0002 Fernweh Transfer rupees changed back  in            1100.00  Checking   IndianBank     INR
 $ kohle-cli remittance complete 3 90000
 Completed remittance 3: 90000 INR for 1100.00 EUR
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account     unit      quantity    proceeds    FIFO cost    gain
 ----------  ----------  ------  ----------  ----------  -----------  ------
 2026-06-20  IndianBank  INR       90000.00     1100.00      1012.00   88.00
@@ -465,7 +465,7 @@ Realised gain: 88.00
 `kohle-cli remittance complete` takes the same entry id and amount, but now the amount is
 the rupees that left: 90,000 of them, taken out of `IndianBank` oldest lot
 first and dated at the original line, against the 1,100.00 euros cleared from
-`Pending Remittances`. The lot cost 1,012.00 euros, so `realised` shows a gain
+`Pending Remittances`. The lot cost 1,012.00 euros, so `kohle-cli report realised-gains` shows a gain
 of 88.00 euros under the unit `INR`, and nothing remains pending. If
 `IndianBank` does not hold that many rupees, the command fails and writes
 nothing.
@@ -476,7 +476,7 @@ remittance back in pending (it is listed by `kohle-cli remittance list-pending` 
 and lets `kohle-cli remittance complete` redo it with the right amount. The record stays
 a remittance and is not marked as a human correction, since no category was
 changed. [Recording entries](recording-entries.md) explains what the reversal
-does to the lots and to `realised`.
+does to the lots and to `kohle-cli report realised-gains`.
 
 ## Conditions
 
@@ -813,14 +813,14 @@ $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli ledger-entries reclassify 4 Dining
 Reclassified entry 4 to Dining
-$ kohle-cli balance Dining
+$ kohle-cli report balance Dining
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         64.00  -        -                      64.00  -                   1.00
 Total (base currency)       64.00  -        -                      64.00  -                   -
 $ kohle-cli undo
 Undid group 5: ledger-entries reclassify 4 → Dining
-$ kohle-cli balance Dining
+$ kohle-cli report balance Dining
 No holdings
 ```
 
@@ -849,11 +849,11 @@ $ kohle-cli undo
 Undid group 4: import Savings (9 entries)
 $ kohle-cli ledger-entries list-unclassified
 No unclassified lines
-$ kohle-cli balance Savings
+$ kohle-cli report balance Savings
 No holdings
 $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli balance Checking
+$ kohle-cli report balance Checking
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       3210.95  -        -                    3210.95  -                   1.00

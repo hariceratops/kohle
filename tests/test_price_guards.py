@@ -176,9 +176,9 @@ _SCRIPT: list[list[str]] = [
         "import", "kohle-simple-broker", "Cash", "Broker",
         str(ROOT / "tests" / "fixtures" / "simple_broker.csv"),
     ],
-    ["balance", "Depot"],
-    ["balance", "Cash"],
-    ["net-worth"],
+    ["report", "balance", "Depot"],
+    ["report", "balance", "Cash"],
+    ["report", "net-worth"],
     ["history"],
     ["plugin", "list"],
     ["unit", "list"],
@@ -277,7 +277,7 @@ def test_reports_leave_prices_and_operations_untouched(session_factory: sessionm
             )
 
     before = counts()
-    for args in (["balance", "Depot"], ["net-worth"]):
+    for args in (["report", "balance", "Depot"], ["report", "net-worth"]):
         result = runner.invoke(cli, args, obj=session_factory)
         assert result.exit_code == 0, result.output
 
@@ -315,7 +315,7 @@ def test_new_reports_leave_prices_operations_and_groups_untouched(session_factor
             )
 
     before = counts()
-    for args in (["realised"], ["positions"], ["net-worth-history", "--from", "2026-01-02"]):
+    for args in (["report", "realised-gains"], ["report", "open-positions"], ["report", "net-worth-history", "--from", "2026-01-02"]):
         result = runner.invoke(cli, args, obj=session_factory)
         assert result.exit_code == 0, result.output
 
@@ -337,7 +337,7 @@ def _report_sources() -> dict[str, str]:
         path: (ROOT / path).read_text(encoding="utf-8")
         for path in ("kohle/use_cases/reporting.py", "kohle/use_cases/lots.py")
     }
-    for name in ("balance_cmd", "net_worth_cmd", "realised_cmd", "positions_cmd", "net_worth_history_cmd"):
+    for name in ("report_balance_cmd", "report_net_worth_cmd", "report_realised_gains_cmd", "report_open_positions_cmd", "report_net_worth_history_cmd"):
         callback = getattr(cli_module, name).callback
         assert callback is not None
         sources[f"cli.{name}"] = inspect.getsource(callback)
