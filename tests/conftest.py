@@ -314,3 +314,7 @@ def statement_row():
         return row
 
     return build
+
+
+# TODO issue 175 (temporary, removed in January): an autouse fixture that makes any test
+# invoking an old command name fail at that call. Design: dev/design/cli-command-naming.md §9.2.
