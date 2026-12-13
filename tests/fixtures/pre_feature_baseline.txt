@@ -1,60 +1,60 @@
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Depot --type asset
+$ account add Depot --type asset
 [exit 0]
 Added account Depot (asset) with id 2
 
-$ add-account Salary --type income
+$ account add Salary --type income
 [exit 0]
 Added account Salary (income) with id 3
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 4
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 5
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 6
 
-$ add-account Alice --type asset --parent People
+$ account add Alice --type asset --parent People
 [exit 0]
 Added account Alice (asset) with id 7
 
-$ add-account Savings --type asset
+$ account add Savings --type asset
 [exit 0]
 Added account Savings (asset) with id 8
 
-$ add-account Holiday --type asset --parent Savings
+$ account add Holiday --type asset --parent Savings
 [exit 0]
 Added account Holiday (asset) with id 9
 
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-unit X1 First thing --kind security
+$ unit add X1 First thing --kind security
 [exit 0]
 Added unit X1 (security) with id 2
 
-$ add-unit X2 Second thing --kind security
+$ unit add X2 Second thing --kind security
 [exit 0]
 Added unit X2 (security) with id 3
 
-$ add-unit X3 Third thing --kind security
+$ unit add X3 Third thing --kind security
 [exit 0]
 Added unit X3 (security) with id 4
 
-$ add-unit DE0005190003 Broker thing --kind security
+$ unit add DE0005190003 Broker thing --kind security
 [exit 0]
 Added unit DE0005190003 (security) with id 5
 
-$ list-units
+$ unit list
 [exit 0]
 5: DE0005190003 (security) Broker thing
 1: EUR (currency) Euro
@@ -62,7 +62,7 @@ $ list-units
 3: X2 (security) Second thing
 4: X3 (security) Third thing
 
-$ list-accounts
+$ account list
 [exit 0]
 account     type     iban
 ----------  -------  ----------------------
@@ -76,16 +76,12 @@ Salary      income   -
 Savings/    asset    -
 |- Holiday  asset    -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
 Savings/    asset   -
 |- Holiday  asset   -
-
-$ list-child-accounts Savings
-[exit 0]
-9: name=Holiday, type=asset
 
 $ move-state --from start BY
 [exit 0]
@@ -184,7 +180,7 @@ $ set-sampling-rules mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
@@ -294,15 +290,15 @@ $ unsplit-line 11
 [exit 0]
 Undid the split of entry 11
 
-$ set-price-source X1 file X1
+$ price set-source X1 file X1
 [exit 0]
 Price source for X1: file X1
 
-$ set-price-source X2 file X2
+$ price set-source X2 file X2
 [exit 0]
 Price source for X2: file X2
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome    date        close    detail
 ------------  --------  ---------  ----------  -------  -------------
@@ -311,7 +307,7 @@ X1            file:X1   priced     2026-06-12  130.5    previous none
 X2            file:X2   priced     2026-05-01  44.25    previous none
 X3            -         unbound    -           -        -
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome         date        close    detail
 ------------  --------  --------------  ----------  -------  --------

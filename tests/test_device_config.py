@@ -86,7 +86,7 @@ def test_ledger_resolution_order_end_to_end(write_config, write_init_toml, tmp_p
 def test_relative_ledger_path_is_refused_naming_the_file(write_config) -> None:
     config = write_config('ledger.path = "kohle.db"\n')
 
-    result = CliRunner().invoke(cli, ["list-accounts"])
+    result = CliRunner().invoke(cli, ["account", "list"])
 
     assert result.exit_code == 1
     assert str(config) in result.output
@@ -103,7 +103,7 @@ def test_missing_config_file_runs_with_defaults(tmp_path: Path, monkeypatch: pyt
     assert not loaded.path.exists()
     assert _resolved() == tmp_path / "xdg-data" / "kohle" / "kohle.db"
 
-    result = CliRunner().invoke(cli, ["list-accounts"])
+    result = CliRunner().invoke(cli, ["account", "list"])
 
     assert "no ledger at" in result.output
     assert "Traceback" not in result.output
@@ -114,7 +114,7 @@ def test_ledger_path_naming_a_missing_file_gives_the_no_ledger_error(write_confi
     write_config(f'ledger.path = "{missing}"\n')
     monkeypatch.delenv("KOHLE_DB")
 
-    result = CliRunner().invoke(cli, ["list-accounts"])
+    result = CliRunner().invoke(cli, ["account", "list"])
 
     assert result.exit_code == 1
     assert f"no ledger at {missing}; run `kohle-cli init`" in result.output
@@ -143,13 +143,13 @@ def test_unknown_key_stops_commands_but_not_help(write_config) -> None:
     config = write_config('ledgr.path = "/x"\n')
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["list-accounts"])
+    result = runner.invoke(cli, ["account", "list"])
 
     assert result.exit_code == 1
     assert result.output == (
         f"Error: {config}: unknown device key 'ledgr.path'; known device keys: ledger.path, ledger.mode\n"
     )
-    for args in (["--help"], ["list-accounts", "--help"], ["config", "--help"], ["setting", "set", "--help"]):
+    for args in (["--help"], ["account", "list", "--help"], ["config", "--help"], ["setting", "set", "--help"]):
         assert runner.invoke(cli, args).exit_code == 0
 
 
@@ -166,33 +166,33 @@ def test_unreadable_or_malformed_file_gives_one_line_without_traceback(write_con
     runner = CliRunner()
 
     config = write_config('ledger.path = "kohle.db"\n')
-    _one_line_error(runner.invoke(cli, ["list-accounts"]), config, "ledger.path", EXPECTED)
+    _one_line_error(runner.invoke(cli, ["account", "list"]), config, "ledger.path", EXPECTED)
 
     config = write_config("ledger.path =\n")
-    _one_line_error(runner.invoke(cli, ["list-accounts"]), config, "line 1")
+    _one_line_error(runner.invoke(cli, ["account", "list"]), config, "line 1")
 
     config.write_bytes(b'ledger.path = "\xe9"\n')
-    _one_line_error(runner.invoke(cli, ["list-accounts"]), config)
+    _one_line_error(runner.invoke(cli, ["account", "list"]), config)
 
     config.unlink()
     config.mkdir()
-    _one_line_error(runner.invoke(cli, ["list-accounts"]), config, "directory")
+    _one_line_error(runner.invoke(cli, ["account", "list"]), config, "directory")
 
 
 def test_key_flattening_edge_cases(write_config) -> None:
     runner = CliRunner()
 
     config = write_config('"ledger.path" = "/x"\n')
-    result = runner.invoke(cli, ["list-accounts"])
+    result = runner.invoke(cli, ["account", "list"])
     _one_line_error(result, config, "unknown device key '\"ledger.path\"'")
 
     for content, bad in (("ledger.path = {}\n", "{}"), ("[ledger.path]\n", "{}")):
         config = write_config(content)
-        _one_line_error(runner.invoke(cli, ["list-accounts"]), config, f"invalid ledger.path {bad}", EXPECTED)
+        _one_line_error(runner.invoke(cli, ["account", "list"]), config, f"invalid ledger.path {bad}", EXPECTED)
 
     write_config("[ledger]\n")
     assert load_device_config().unwrap().values == {}
-    result = runner.invoke(cli, ["list-accounts"])
+    result = runner.invoke(cli, ["account", "list"])
     assert "no ledger at" in result.output
 
 
@@ -224,7 +224,7 @@ def test_bad_config_stops_init_and_migrate_before_any_write(
     assert "unknown device key" in result.output
     assert db.read_bytes() == before
 
-    result = runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
 
     assert result.exit_code == 1
     with session_factory() as session:

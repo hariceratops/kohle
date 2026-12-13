@@ -11,11 +11,11 @@ from kohle.app.cli.cli import cli
 from kohle.domain.models import OperationGroup, Price, StateEntry, Unit
 
 _SETUP = [
-    ["add-account", "Depot", "--type", "asset"],
-    ["add-account", "Cash", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-unit", "X1", "Thing", "--kind", "security"],
+    ["account", "add", "Depot", "--type", "asset"],
+    ["account", "add", "Cash", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["unit", "add", "X1", "Thing", "--kind", "security"],
     ["record", "2025-06-01", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "100"],
     ["record", "2026-01-05", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "120"],
     ["record", "2025-09-01", "sell", "5", "--from", "Depot", "--to", "Cash", "--from-unit", "X1", "--from-price", "130"],
@@ -88,7 +88,7 @@ def test_security_move_with_a_people_account_exits_non_zero_with_no_table(sessio
     runner = _ledger(session_factory)
     other = "credit" if direction == "debit" else "debit"
     for args in (
-        ["add-account", "Alice", "--type", "asset", "--parent", "People"],
+        ["account", "add", "Alice", "--type", "asset", "--parent", "People"],
         [
             "record-split", "2026-04-01", "give away",
             "--line", f"Depot:1:X1:1:{direction}",
@@ -108,7 +108,7 @@ def test_positions_across_two_depots_with_a_move(session_factory):
     runner = CliRunner()
     for args in (
         *_SETUP[:7],
-        ["add-account", "DepotB", "--type", "asset"],
+        ["account", "add", "DepotB", "--type", "asset"],
         ["record-split", "2026-04-01", "move", "--line", "Depot:4:X1:1:credit", "--line", "DepotB:4:X1:1:debit"],
     ):
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0

@@ -21,6 +21,7 @@ from kohle.infrastructure.infra_errors import InfrastructureError, LedgerBusy
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
 from kohle.use_cases import settings
+from tests.cli_tree import command_path
 from tests.test_reader import _WRITE_ARGV
 from tests.test_undo_guarantees import _EDIT_SCRIPT
 from tests.undo_baseline import run_script
@@ -209,10 +210,10 @@ def test_the_write_guard_ran_on_every_write_command(
     note("init")
     # The registry is empty, and the script's `setting set` stops short of a transaction without a key.
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
-    run_script(session_factory, lambda args, _exit_code: note(args[0]))
+    run_script(session_factory, lambda args, _exit_code: note(command_path(args)))
     for args in _EDIT_SCRIPT:
         CliRunner().invoke(cli, args, obj=session_factory)
-        note(args[0])
+        note(command_path(args))
     for name in ("undo", "redo"):
         CliRunner().invoke(cli, [name], obj=session_factory)
         note(name)

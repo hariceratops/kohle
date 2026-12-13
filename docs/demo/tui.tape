@@ -18,7 +18,7 @@ Type `PS1='$ '` Enter
 Type `D=$(mktemp -d); KOHLE_SANDBOX=$D dev/beta-sandbox.sh --no-tui >/dev/null` Enter
 Wait
 Type `export KOHLE_DB=$D/kohle.db XDG_CONFIG_HOME=$D/config` Enter
-Type `kohle-cli add-account Food --type expense >/dev/null; kohle-cli move-account Groceries Food >/dev/null; kohle-cli move-account Restaurants Food >/dev/null; clear` Enter
+Type `kohle-cli account add Food --type expense >/dev/null; kohle-cli account move Groceries Food >/dev/null; kohle-cli account move Restaurants Food >/dev/null; clear` Enter
 Sleep 1s
 Show
 

@@ -51,8 +51,8 @@ class _Ledger:
         self.runner = CliRunner()
         for name, kind in (("Cash", "asset"), ("Groceries", "expense"), ("Rent", "expense"),
                            ("Household", "expense"), ("Savings", "expense"), (BUCKET, "expense")):
-            self.cli("add-account", name, "--type", kind)
-        self.cli("add-unit", "EUR", "Euro", "--kind", "currency")
+            self.cli("account", "add", name, "--type", kind)
+        self.cli("unit", "add", "EUR", "Euro", "--kind", "currency")
         self._batches = 0
 
     def cli(self, *argv: str, **kwargs):

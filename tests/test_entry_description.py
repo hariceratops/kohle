@@ -21,8 +21,8 @@ _IMPORTED = "was imported: its description is the bank's and cannot be changed"
 
 
 def _record(session_factory: sessionmaker, description: str = "Corner shpo") -> int:
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceries")
     _ok(session_factory, "record", "2026-03-05", description, "80", "--from", "Checking", "--to", "Groceries")
     return 1
 
@@ -114,7 +114,7 @@ def test_setting_the_current_text_writes_nothing(session_factory: sessionmaker) 
 
 def test_an_unknown_and_an_undone_entry_are_refused(session_factory: sessionmaker) -> None:
     # Undoing an entry replays the lots, which needs the account a migration seeds.
-    _ok(session_factory, "add-account", "People", "--type", "asset")
+    _ok(session_factory, "account", "add", "People", "--type", "asset")
     entry_id = _record(session_factory)
     assert _refused(session_factory, "set-entry-description", "99", "x") == "Error: Entry 99 not found\n"
     _ok(session_factory, "undo")

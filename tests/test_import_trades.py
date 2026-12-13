@@ -118,7 +118,7 @@ def test_unknown_instruments_are_all_named_in_one_error(ledger: Session) -> None
 
     assert isinstance(error, UnknownInstruments)
     assert error.identifiers == ["AA1", "ZZ2"]
-    assert "add-unit AA1" in str(error)
+    assert "unit add AA1" in str(error)
     assert _snapshot(ledger) == before
 
 

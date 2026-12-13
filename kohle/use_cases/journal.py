@@ -964,7 +964,7 @@ def net_worth(ctx: DbTransactionContext) -> Result[NetWorthReport, BalanceError]
     to exactly 0, which would look like a bug rather than a definition error
     (design §9.2). Receivables are the People subtree, unioned in by
     membership rather than selected by account type, so a person account
-    still counts even with the default `expense` type `add-account` gives
+    still counts even with the default `expense` type `kohle-cli account add` gives
     it, and nothing is double-counted since the partition is by subtree.
     Factored out of `NetWorth` so `reporting.ValuedNetWorth` can run the same
     partition inside its own transaction."""

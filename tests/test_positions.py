@@ -8,12 +8,12 @@ from kohle.app.cli.cli import cli
 from kohle.domain.models import Price, Unit
 
 _SETUP = [
-    ["add-account", "Depot", "--type", "asset"],
-    ["add-account", "Cash", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-unit", "FRESH", "Fresh", "--kind", "security"],
-    ["add-unit", "NOPRICE", "No price", "--kind", "security"],
+    ["account", "add", "Depot", "--type", "asset"],
+    ["account", "add", "Cash", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["unit", "add", "FRESH", "Fresh", "--kind", "security"],
+    ["unit", "add", "NOPRICE", "No price", "--kind", "security"],
     ["record", "2026-01-02", "a", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "FRESH", "--to-price", "5"],
     ["record", "2026-01-03", "b", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "FRESH", "--to-price", "7"],
     ["record", "2026-01-04", "c", "4", "--from", "Cash", "--to", "Depot", "--to-unit", "NOPRICE", "--to-price", "50"],

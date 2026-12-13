@@ -41,6 +41,11 @@ def walk(words: list[str]) -> tuple[click.Command, int]:
     return node, used
 
 
+def command_path(args: list[str]) -> str:
+    """The command words at the front of an argv: `["account", "add", "X"]` is `account add`."""
+    return " ".join(args[: walk(args)[1]])
+
+
 ROOT = Path(__file__).resolve().parent.parent
 
 

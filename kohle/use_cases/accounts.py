@@ -30,7 +30,6 @@ from kohle.services.account_services import (
     descendant_account_ids_service,
     get_account_by_name_service,
     list_accounts_service,
-    list_child_accounts_service,
     posted_entry_ids_service,
     rename_account_service,
     set_account_iban_service,
@@ -86,7 +85,7 @@ class AddAccount(UnitOfWork[Account, AccountError]):
                 if clash is not None:
                     return Result.err(clash.error)
 
-            ctx.label = f"add-account {name}"
+            ctx.label = f"account add {name}"
             return add_account_service(ctx, name, account_type, iban or None, parent_id)
 
         return self._run(use_case)
@@ -117,7 +116,7 @@ class RenameAccount(UnitOfWork[Edited[str], AccountError]):
             if new in KOHLE_ACCOUNT_NAMES:
                 return Result.err(ReservedAccountName(new))
 
-            ctx.label = f"rename-account {old} → {new}"
+            ctx.label = f"account rename {old} → {new}"
             return rename_account_service(ctx, account_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)
@@ -147,7 +146,7 @@ class SetAccountIban(UnitOfWork[Edited[str | None], AccountError]):
 
             before = "-" if old is None else old
             after = "-" if iban is None else iban
-            ctx.label = f"set-account-iban {account.name}: {before} → {after}"
+            ctx.label = f"account set-iban {account.name}: {before} → {after}"
             return set_account_iban_service(ctx, account_id, iban).map(lambda _: Edited(old, iban))
 
         return self._run(use_case)
@@ -193,7 +192,7 @@ class MoveAccount(UnitOfWork[Edited[int | None], AccountError]):
 
             before = "-" if old is None else by_id[old].name
             after = "-" if parent_id is None else by_id[parent_id].name
-            ctx.label = f"move-account {account.name}: {before} → {after}"
+            ctx.label = f"account move {account.name}: {before} → {after}"
             return set_account_parent_service(ctx, account_id, parent_id).map(lambda _: Edited(old, parent_id))
 
         return self._run(use_case)
@@ -220,17 +219,6 @@ class ListAccount(UnitOfWork[list[AccountRow], AccountError]):
                 ]
 
             return list_accounts_service(ctx).map(rows)
-
-        return self._run(use_case)
-
-
-class ListChildAccounts(UnitOfWork[list[Account], AccountError]):
-    def execute(self, parent_name: str) -> Result[list[Account], AccountError]:
-        def use_case(ctx: DbTransactionContext) -> Result[list[Account], AccountError]:
-            return (
-                get_account_by_name_service(ctx, parent_name)
-                .and_then(lambda parent: list_child_accounts_service(ctx, parent.id))
-            )
 
         return self._run(use_case)
 

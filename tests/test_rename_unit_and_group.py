@@ -1,4 +1,4 @@
-"""`rename-unit` and `rename-group`.
+"""`unit rename` and `rename-group`.
 
 Issue 147. Design `dev/design/edit-and-update.md` §6, §13.1.
 """
@@ -59,8 +59,8 @@ def test_a_unit_rename_is_one_labelled_group_and_leaves_identifier_and_kind(
     assert edited == Edited("Acme Global Equity", "Acme World Equity")
     assert _units(session_factory) == [("ACME", UnitKind.security, "Acme World Equity")]
     assert _groups(session_factory) == [
-        "add-unit ACME",
-        "rename-unit ACME: Acme Global Equity → Acme World Equity",
+        "unit add ACME",
+        "unit rename ACME: Acme Global Equity → Acme World Equity",
     ]
     assert _updates(session_factory) == [("units", unit_id, "name", "Acme Global Equity", "Acme World Equity")]
 
@@ -68,21 +68,21 @@ def test_a_unit_rename_is_one_labelled_group_and_leaves_identifier_and_kind(
 def test_list_units_follows_a_rename_and_its_undo_and_redo(session_factory: sessionmaker) -> None:
     _add_unit(session_factory, "ACME", "Acme Global Equity")
 
-    assert _ok(session_factory, "rename-unit", "ACME", "Acme World Equity") == (
+    assert _ok(session_factory, "unit", "rename", "ACME", "Acme World Equity") == (
         "Renamed unit ACME to Acme World Equity\n"
     )
-    assert _ok(session_factory, "list-units") == "1: ACME (security) Acme World Equity\n"
+    assert _ok(session_factory, "unit", "list") == "1: ACME (security) Acme World Equity\n"
     _ok(session_factory, "undo")
-    assert _ok(session_factory, "list-units") == "1: ACME (security) Acme Global Equity\n"
+    assert _ok(session_factory, "unit", "list") == "1: ACME (security) Acme Global Equity\n"
     _ok(session_factory, "redo")
-    assert _ok(session_factory, "list-units") == "1: ACME (security) Acme World Equity\n"
+    assert _ok(session_factory, "unit", "list") == "1: ACME (security) Acme World Equity\n"
 
 
 @pytest.mark.parametrize("name", ["", "   "])
 def test_an_empty_unit_name_falls_back_to_the_identifier(session_factory: sessionmaker, name: str) -> None:
     _add_unit(session_factory, "ACME", "Acme Global Equity")
 
-    assert _ok(session_factory, "rename-unit", "ACME", name) == "Renamed unit ACME to ACME\n"
+    assert _ok(session_factory, "unit", "rename", "ACME", name) == "Renamed unit ACME to ACME\n"
     assert _units(session_factory) == [("ACME", UnitKind.security, "ACME")]
 
 
@@ -97,7 +97,7 @@ def test_renaming_a_unit_to_its_current_name_writes_nothing(
     listed = _ok(session_factory, "list-operations")
     before = _snapshot(session_factory)
 
-    output = _ok(session_factory, "rename-unit", "ACME", new)
+    output = _ok(session_factory, "unit", "rename", "ACME", new)
 
     assert output == f"Unit ACME is already named {current}; nothing changed\n"
     assert _ok(session_factory, "list-operations") == listed
@@ -108,13 +108,13 @@ def test_two_units_may_share_a_name(session_factory: sessionmaker) -> None:
     _add_unit(session_factory, "ACME", "Acme")
     _add_unit(session_factory, "OTHR", "Other")
 
-    _ok(session_factory, "rename-unit", "OTHR", "Acme")
+    _ok(session_factory, "unit", "rename", "OTHR", "Acme")
 
     assert [name for _, _, name in _units(session_factory)] == ["Acme", "Acme"]
 
 
 def test_a_unit_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker) -> None:
-    assert _refused(session_factory, "rename-unit", "ACME", "Acme") == "Error: Unit ACME not found\n"
+    assert _refused(session_factory, "unit", "rename", "ACME", "Acme") == "Error: Unit ACME not found\n"
     _add_unit(session_factory, "ACME", "Acme")
     unit_id = FindUnitId(session_factory()).execute("ACME").unwrap()
     _ok(session_factory, "undo")
@@ -138,10 +138,10 @@ def test_a_group_rename_is_one_labelled_group_with_one_update(session_factory: s
 
 
 def test_split_line_and_settle_up_find_the_group_by_its_new_name(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "People", "--type", "asset")
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "People", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "import-statement", "kohle-deutsche-bank", "Checking", str(STATEMENT))
-    _ok(session_factory, "add-account", "Jonas", "--type", "asset", "--parent", "People")
+    _ok(session_factory, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _ok(session_factory, "add-group", "Trip")
     _ok(session_factory, "split-line", "4", "--mine", "32", "--share", "Jonas:32", "--group", "Trip")
     settled = _ok(session_factory, "settle-up", "--group", "Trip")
@@ -217,6 +217,6 @@ def test_undoing_a_group_rename_is_refused_once_the_old_name_is_taken(session_fa
     assert "group 3 (add-group Trip)" in output
 
 
-@pytest.mark.parametrize("command", ["rename-unit", "rename-group"])
+@pytest.mark.parametrize("command", ["unit", "rename", "rename-group"])
 def test_a_missing_argument_is_a_usage_error(session_factory: sessionmaker, command: str) -> None:
     assert _kohle(session_factory, command, "Trip").exit_code == 2

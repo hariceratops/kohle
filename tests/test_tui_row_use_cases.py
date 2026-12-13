@@ -29,7 +29,7 @@ def test_list_account_returns_frozen_account_rows(session_factory) -> None:
     assert not any(isinstance(row, Account) for row in rows)
     with pytest.raises(dataclasses.FrozenInstanceError):
         rows[0].name = "Other"  # type: ignore[misc]
-    assert cli(["list-accounts"], session_factory).output == (
+    assert cli(["account", "list"], session_factory).output == (
         "account      type    iban\n"
         "-----------  ------  ----------------------\n"
         "Assets/      asset   -\n"

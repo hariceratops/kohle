@@ -438,7 +438,7 @@ class Split(base, Archivable):
 
 
 class Price(base, SoftDeletable):
-    """Fetched valuation for a unit on a date. Written by `fetch-prices` from
+    """Fetched valuation for a unit on a date. Written by `kohle-cli price fetch` from
     plugin results, read only by reporting — never by transaction recording.
     One row per unit per day, whatever the source."""
 

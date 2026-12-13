@@ -50,7 +50,7 @@ def _record_invocations(write_init_toml, *extra: str | tuple[str, ...]) -> list[
     _recorded = []
     try:
         runner.invoke(cli, ["init"])
-        runner.invoke(cli, ["list-accounts"])
+        runner.invoke(cli, ["account", "list"])
         runner.invoke(cli, ["--help"])
         for command in extra:
             runner.invoke(cli, [command] if isinstance(command, str) else list(command))

@@ -1,60 +1,60 @@
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Depot --type asset
+$ account add Depot --type asset
 [exit 0]
 Added account Depot (asset) with id 2
 
-$ add-account Salary --type income
+$ account add Salary --type income
 [exit 0]
 Added account Salary (income) with id 3
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 4
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 5
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 6
 
-$ add-account Alice --type asset --parent People
+$ account add Alice --type asset --parent People
 [exit 0]
 Added account Alice (asset) with id 7
 
-$ add-account Savings --type asset
+$ account add Savings --type asset
 [exit 0]
 Added account Savings (asset) with id 8
 
-$ add-account Holiday --type asset --parent Savings
+$ account add Holiday --type asset --parent Savings
 [exit 0]
 Added account Holiday (asset) with id 9
 
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-unit X1 First thing --kind security
+$ unit add X1 First thing --kind security
 [exit 0]
 Added unit X1 (security) with id 2
 
-$ add-unit X2 Second thing --kind security
+$ unit add X2 Second thing --kind security
 [exit 0]
 Added unit X2 (security) with id 3
 
-$ add-unit X3 Third thing --kind security
+$ unit add X3 Third thing --kind security
 [exit 0]
 Added unit X3 (security) with id 4
 
-$ add-unit DE0005190003 Broker thing --kind security
+$ unit add DE0005190003 Broker thing --kind security
 [exit 0]
 Added unit DE0005190003 (security) with id 5
 
-$ list-units
+$ unit list
 [exit 0]
 5: DE0005190003 (security) Broker thing
 1: EUR (currency) Euro
@@ -62,7 +62,7 @@ $ list-units
 3: X2 (security) Second thing
 4: X3 (security) Third thing
 
-$ list-accounts
+$ account list
 [exit 0]
 account     type     iban
 ----------  -------  ----------------------
@@ -76,16 +76,12 @@ Salary      income   -
 Savings/    asset    -
 |- Holiday  asset    -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
 Savings/    asset   -
 |- Holiday  asset   -
-
-$ list-child-accounts Savings
-[exit 0]
-9: name=Holiday, type=asset
 
 $ move-state --from start BY
 [exit 0]
@@ -184,7 +180,7 @@ $ set-sampling-rules mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
@@ -294,15 +290,15 @@ $ unsplit-line 11
 [exit 0]
 Undid the split of entry 11
 
-$ set-price-source X1 file X1
+$ price set-source X1 file X1
 [exit 0]
 Price source for X1: file X1
 
-$ set-price-source X2 file X2
+$ price set-source X2 file X2
 [exit 0]
 Price source for X2: file X2
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome    date        close    detail
 ------------  --------  ---------  ----------  -------  -------------
@@ -311,7 +307,7 @@ X1            file:X1   priced     2026-06-12  130.5    previous none
 X2            file:X2   priced     2026-05-01  44.25    previous none
 X3            -         unbound    -           -        -
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome         date        close    detail
 ------------  --------  --------------  ----------  -------  --------
@@ -515,10 +511,10 @@ $ list-operations
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
      38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
      37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
@@ -562,22 +558,22 @@ $ list-operations
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
      16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
      15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -593,7 +589,7 @@ Savings/              asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
@@ -777,7 +773,7 @@ Try 'cli budget --help' for help.
 
 Error: Invalid value for '--to': '2026-13-40' does not match the format '%Y-%m-%d'.
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
@@ -818,10 +814,10 @@ $ list-operations
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
      38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
      37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
@@ -865,74 +861,74 @@ $ list-operations
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
      16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
      15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
-$ rename-account Rent Housing
+$ account rename Rent Housing
 [exit 0]
 Renamed account Rent to Housing
 
-$ rename-account Housing Housing
+$ account rename Housing Housing
 [exit 0]
 Account Housing already has that name; nothing changed
 
-$ rename-account Nobody Whatever
+$ account rename Nobody Whatever
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ rename-account Housing Groceries
+$ account rename Housing Groceries
 [exit 1]
 Error: Account Groceries already exists
 
-$ set-account-iban Depot DE44500105175407324931
+$ account set-iban Depot DE44500105175407324931
 [exit 0]
 Set the IBAN of Depot to DE44500105175407324931
 
-$ set-account-iban Depot DE44500105175407324931
+$ account set-iban Depot DE44500105175407324931
 [exit 0]
 Depot already has that IBAN; nothing changed
 
-$ set-account-iban Depot --clear
+$ account set-iban Depot --clear
 [exit 0]
 Cleared the IBAN of Depot
 
-$ set-account-iban Depot --clear
+$ account set-iban Depot --clear
 [exit 0]
 Depot has no IBAN; nothing changed
 
-$ set-account-iban Depot not-an-iban
+$ account set-iban Depot not-an-iban
 [exit 0]
 Set the IBAN of Depot to not-an-iban
 
-$ move-account Holiday Depot
+$ account move Holiday Depot
 [exit 1]
 Error: Account 'Depot' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ move-account Holiday Depot
+$ account move Holiday Depot
 [exit 1]
 Error: Account 'Depot' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ move-account Holiday --top-level
+$ account move Holiday --top-level
 [exit 0]
 Moved Holiday to the top level
 
-$ move-account Holiday --top-level
+$ account move Holiday --top-level
 [exit 0]
 Holiday is already at the top level; nothing changed
 
-$ move-account Savings Holiday
+$ account move Savings Holiday
 [exit 1]
 Error: Account 'Holiday' already has postings and cannot become a parent; its postings would be stranded on it
 
@@ -948,7 +944,7 @@ $ set-entry-description 9999 missing
 [exit 1]
 Error: Entry 9999 not found
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -969,15 +965,15 @@ $ list-operations
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  -----------------------------------------------
      47  2026-12-06 12:18  set-entry-description 1: salary → pay day                           journal_entries 1: description salary → pay day
-     46  2026-12-06 12:18  move-account Holiday: Savings → -                                   accounts 9: parent_id 8 → -
-     45  2026-12-06 12:18  set-account-iban Depot: - → not-an-iban                             accounts 2: iban - → not-an-iban
-     44  2026-12-06 12:18  set-account-iban Depot: DE44500105175407324931 → -                  accounts 2: iban DE44500105175407324931 → -
-     43  2026-12-06 12:18  set-account-iban Depot: - → DE44500105175407324931                  accounts 2: iban - → DE44500105175407324931
-     42  2026-12-06 12:18  rename-account Rent → Housing                                       accounts 5: name Rent → Housing
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     46  2026-12-06 12:18  account move Holiday: Savings → -                                   accounts 9: parent_id 8 → -
+     45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                             accounts 2: iban - → not-an-iban
+     44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -                  accounts 2: iban DE44500105175407324931 → -
+     43  2026-12-06 12:18  account set-iban Depot: - → DE44500105175407324931                  accounts 2: iban - → DE44500105175407324931
+     42  2026-12-06 12:18  account rename Rent → Housing                                       accounts 5: name Rent → Housing
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
      38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
      37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
@@ -1021,20 +1017,20 @@ $ list-operations
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
      16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
      15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
 $ undo
 [exit 0]
@@ -1058,35 +1054,35 @@ Undid group 47: set-entry-description 1: salary → pay day
 
 $ undo
 [exit 0]
-Undid group 46: move-account Holiday: Savings → -
+Undid group 46: account move Holiday: Savings → -
 
 $ undo
 [exit 0]
-Undid group 45: set-account-iban Depot: - → not-an-iban
+Undid group 45: account set-iban Depot: - → not-an-iban
 
 $ undo
 [exit 0]
-Undid group 44: set-account-iban Depot: DE44500105175407324931 → -
+Undid group 44: account set-iban Depot: DE44500105175407324931 → -
 
 $ undo
 [exit 0]
-Undid group 43: set-account-iban Depot: - → DE44500105175407324931
+Undid group 43: account set-iban Depot: - → DE44500105175407324931
 
 $ undo
 [exit 0]
-Undid group 42: rename-account Rent → Housing
+Undid group 42: account rename Rent → Housing
 
 $ undo
 [exit 0]
-Undid group 41: fetch-prices (2 closes)
+Undid group 41: price fetch (2 closes)
 
 $ undo
 [exit 0]
-Undid group 40: set-price-source X2 file X2
+Undid group 40: price set-source X2 file X2
 
 $ undo
 [exit 0]
-Undid group 39: set-price-source X1 file X1
+Undid group 39: price set-source X1 file X1
 
 $ undo
 [exit 0]
@@ -1119,28 +1115,28 @@ $ list-operations
                                                                                                       journal_entries 19 deleted
      59  2026-12-06 12:18  undo 38: unsplit-line 11                                                   splits 1: adjusting_entry_id - → 19
                                                                                                       journal_entries 20 deleted
-     58  2026-12-06 12:18  undo 39: set-price-source X1 file X1                                       price_bindings 1 deleted
-     57  2026-12-06 12:18  undo 40: set-price-source X2 file X2                                       price_bindings 2 deleted
-     56  2026-12-06 12:18  undo 41: fetch-prices (2 closes)                                           prices 2 deleted
+     58  2026-12-06 12:18  undo 39: price set-source X1 file X1                                       price_bindings 1 deleted
+     57  2026-12-06 12:18  undo 40: price set-source X2 file X2                                       price_bindings 2 deleted
+     56  2026-12-06 12:18  undo 41: price fetch (2 closes)                                           prices 2 deleted
                                                                                                       prices 1 deleted
-     55  2026-12-06 12:18  undo 42: rename-account Rent → Housing                                     accounts 5: name Housing → Rent
-     54  2026-12-06 12:18  undo 43: set-account-iban Depot: - → DE44500105175407324931                accounts 2: iban DE44500105175407324931 → -
-     53  2026-12-06 12:18  undo 44: set-account-iban Depot: DE44500105175407324931 → -                accounts 2: iban - → DE44500105175407324931
-     52  2026-12-06 12:18  undo 45: set-account-iban Depot: - → not-an-iban                           accounts 2: iban not-an-iban → -
-     51  2026-12-06 12:18  undo 46: move-account Holiday: Savings → -                                 accounts 9: parent_id - → 8
+     55  2026-12-06 12:18  undo 42: account rename Rent → Housing                                     accounts 5: name Housing → Rent
+     54  2026-12-06 12:18  undo 43: account set-iban Depot: - → DE44500105175407324931                accounts 2: iban DE44500105175407324931 → -
+     53  2026-12-06 12:18  undo 44: account set-iban Depot: DE44500105175407324931 → -                accounts 2: iban - → DE44500105175407324931
+     52  2026-12-06 12:18  undo 45: account set-iban Depot: - → not-an-iban                           accounts 2: iban not-an-iban → -
+     51  2026-12-06 12:18  undo 46: account move Holiday: Savings → -                                 accounts 9: parent_id - → 8
      50  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description pay day → salary
      49  2026-12-06 12:18  redo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description salary → pay day
      48  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day           undone by 49  journal_entries 1: description pay day → salary
      47  2026-12-06 12:18  set-entry-description 1: salary → pay day                    undone by 50  journal_entries 1: description salary → pay day
-     46  2026-12-06 12:18  move-account Holiday: Savings → -                            undone by 51  accounts 9: parent_id 8 → -
-     45  2026-12-06 12:18  set-account-iban Depot: - → not-an-iban                      undone by 52  accounts 2: iban - → not-an-iban
-     44  2026-12-06 12:18  set-account-iban Depot: DE44500105175407324931 → -           undone by 53  accounts 2: iban DE44500105175407324931 → -
-     43  2026-12-06 12:18  set-account-iban Depot: - → DE44500105175407324931           undone by 54  accounts 2: iban - → DE44500105175407324931
-     42  2026-12-06 12:18  rename-account Rent → Housing                                undone by 55  accounts 5: name Rent → Housing
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                      undone by 56  prices 1 created
+     46  2026-12-06 12:18  account move Holiday: Savings → -                            undone by 51  accounts 9: parent_id 8 → -
+     45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                      undone by 52  accounts 2: iban - → not-an-iban
+     44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -           undone by 53  accounts 2: iban DE44500105175407324931 → -
+     43  2026-12-06 12:18  account set-iban Depot: - → DE44500105175407324931           undone by 54  accounts 2: iban - → DE44500105175407324931
+     42  2026-12-06 12:18  account rename Rent → Housing                                undone by 55  accounts 5: name Rent → Housing
+     41  2026-12-06 12:18  price fetch (2 closes)                                      undone by 56  prices 1 created
                                                                                                       prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                  undone by 57  price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                  undone by 58  price_bindings 1 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                  undone by 57  price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                  undone by 58  price_bindings 1 created
      38  2026-12-06 12:18  unsplit-line 11                                              undone by 59  journal_entries 20 created
                                                                                                       splits 1: adjusting_entry_id 19 → -
      37  2026-12-06 12:18  split-line 11 (1 shares)                                     undone by 60  journal_entries 19 created
@@ -1184,22 +1180,22 @@ $ list-operations
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                              journal_entries 1 created
      16  2026-12-06 12:18  move-state 2026-03-01 NW                                                   state_entries 2 created
      15  2026-12-06 12:18  move-state start BY                                                        state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                                      units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                                units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                                units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                                units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                               units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                        accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                        accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                          accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                         accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                           accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                                      accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                         accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                          accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                       accounts 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                                      units 5 created
+     13  2026-12-06 12:18  unit add X3                                                                units 4 created
+     12  2026-12-06 12:18  unit add X2                                                                units 3 created
+     11  2026-12-06 12:18  unit add X1                                                                units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                               units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                        accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                        accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                          accounts 7 created
+      6  2026-12-06 12:18  account add People                                                         accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                           accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                                      accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                         accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                          accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                       accounts 1 created
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------

@@ -19,14 +19,14 @@ def _run(session_factory, *args: str):
 
 def _ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries"],
-        ["add-account", "Salary", "--type", "income"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Card", "--type", "liability"],
-        ["add-account", "Anna", "--parent", "People"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries"],
+        ["account", "add", "Salary", "--type", "income"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Card", "--type", "liability"],
+        ["account", "add", "Anna", "--parent", "People"],
     ):
         result = _run(session_factory, *args)
         assert result.exit_code == 0, result.output
@@ -179,8 +179,8 @@ def _count(session_factory, model) -> int:
 def test_budget_compares_spending_with_the_cap_per_period(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
     _run(session_factory, "move-state", "--from", "start", "BY")
-    _run(session_factory, "add-account", "Bakery", "--parent", "Food")
-    _run(session_factory, "add-account", "Dairy", "--parent", "Food")
+    _run(session_factory, "account", "add", "Bakery", "--parent", "Food")
+    _run(session_factory, "account", "add", "Dairy", "--parent", "Food")
     _run(session_factory, "set-cap", "Food", "300", "day 1", "--from", "2026-01-01")
     _spend(session_factory, "2026-01-05", "100", "Bakery")
     _spend(session_factory, "2026-01-09", "30", "Bakery", refund=True)

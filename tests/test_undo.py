@@ -99,7 +99,7 @@ def capped(session_factory: sessionmaker) -> sessionmaker:
     """Group 1 adds Groceries, group 2 creates its cap of 200, group 3 raises it
     to 250."""
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     _set_cap(session_factory, "200")
     _set_cap(session_factory, "250")
     return session_factory
@@ -244,7 +244,7 @@ def test_redoing_an_older_write_is_blocked_by_the_undo_of_a_still_older_one(capp
 
 
 def test_a_bare_undo_never_skips_to_an_older_group(capped: sessionmaker) -> None:
-    _ok(capped, "add-account", "Rent")
+    _ok(capped, "account", "add", "Rent")
     _ok(capped, "record", "2026-03-05", "shop", "10", "--from", "Rent", "--to", "Groceries")
     with capped() as session:
         session.execute(update(OperationGroup).where(OperationGroup.id == 5).values(undoable=False))
@@ -308,8 +308,8 @@ _COMMANDS: dict[str, list[str]] = {
     "move-state": ["move-state", "--from", "2026-03-01", "NW"],
     "set-sampling-rules": ["set-sampling-rules", "mid-month: day 4; salary: workday 4"],
     "setting set": ["setting", "set", "shape", "round"],
-    "set-price-source": ["set-price-source", "X2", "file", "X2"],
-    "fetch-prices": ["fetch-prices"],
+    "price set-source": ["price", "set-source", "X2", "file", "X2"],
+    "price fetch": ["price", "fetch"],
 }
 # The rows of these have a unique key, which a redo can find taken.
 _KEYED = sorted(set(_COMMANDS) - {"set-sampling-rules"})
@@ -346,18 +346,18 @@ def ledger(
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
     for args in (
-        ["add-account", "Checking", "--type", "asset"],
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Groceries"],
-        ["add-unit", "X1", "Fictional fund", "--kind", "security"],
-        ["add-unit", "X2", "Fictional bond", "--kind", "security"],
+        ["account", "add", "Checking", "--type", "asset"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Groceries"],
+        ["unit", "add", "X1", "Fictional fund", "--kind", "security"],
+        ["unit", "add", "X2", "Fictional bond", "--kind", "security"],
         ["move-state", "--from", "start", "BY"],
         ["record", "2026-01-10", "buy X1", "10", "--from", "Checking", "--to", "Depot",
          "--to-unit", "X1", "--to-price", "100"],
         ["record", "2026-02-10", "buy X2", "5", "--from", "Checking", "--to", "Depot",
          "--to-unit", "X2", "--to-price", "40"],
         ["record", "2026-03-05", "shop", "80", "--from", "Checking", "--to", "Groceries"],
-        ["set-price-source", "X1", "file", "X1"],
+        ["price", "set-source", "X1", "file", "X1"],
         ["set-cap", "Groceries", "200", "day 1", "--from", "2026-01-01"],
         ["setting", "set", "colour", "red"],
     ):
@@ -366,7 +366,7 @@ def ledger(
 
 
 def _reports(session_factory: sessionmaker) -> str:
-    # No command shows the price bindings; what fetch-prices would ask does.
+    # No command shows the price bindings; what price fetch would ask does.
     targets = ListPriceTargets(session_factory()).execute().unwrap()
     return "".join(_ok(session_factory, *args) for args in _REPORTS) + repr((targets.by_plugin, targets.unbound))
 
@@ -483,13 +483,13 @@ def test_a_row_no_group_recorded_is_named_by_table_and_id(session_factory: sessi
 
 
 def test_redo_refuses_a_second_account_of_the_same_name(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Rent")
     _ok(session_factory, "undo")
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Rent")
 
     assert _refused(session_factory, "redo") == (
-        "Error: Cannot redo group 1 (add-account Rent): "
-        "a row from group 3 (add-account Rent) holds the same unique key. Undo 3 first.\n"
+        "Error: Cannot redo group 1 (account add Rent): "
+        "a row from group 3 (account add Rent) holds the same unique key. Undo 3 first.\n"
     )
 
 
@@ -553,72 +553,72 @@ def _apply_rules(session_factory: sessionmaker, tmp_path: Path, text: str) -> st
 
 
 def test_a_mistyped_account_is_undone_and_added_again(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Chekcing", "--type", "asset", "--iban", "DE89370400440532013000")
+    _ok(session_factory, "account", "add", "Chekcing", "--type", "asset", "--iban", "DE89370400440532013000")
 
-    assert _ok(session_factory, "undo") == "Undid group 1: add-account Chekcing\n"
-    assert "Chekcing" not in _ok(session_factory, "list-accounts")
+    assert _ok(session_factory, "undo") == "Undid group 1: account add Chekcing\n"
+    assert "Chekcing" not in _ok(session_factory, "account", "list")
 
     # The name and the IBAN are free again, and the new row is a new account.
-    assert _ok(session_factory, "add-account", "Checking", "--type", "asset", "--iban", "DE89370400440532013000") == (
+    assert _ok(session_factory, "account", "add", "Checking", "--type", "asset", "--iban", "DE89370400440532013000") == (
         "Added account Checking (asset) with id 2\n"
     )
 
 
 def test_an_undone_account_comes_back_with_its_id_on_redo(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Rent")
-    before = _ok(session_factory, "list-accounts")
+    _ok(session_factory, "account", "add", "Rent")
+    before = _ok(session_factory, "account", "list")
     _ok(session_factory, "undo")
 
-    assert _ok(session_factory, "redo") == "Redid group 1: add-account Rent\n"
+    assert _ok(session_factory, "redo") == "Redid group 1: account add Rent\n"
 
-    assert _ok(session_factory, "list-accounts") == before
+    assert _ok(session_factory, "account", "list") == before
 
 
 def test_an_account_name_is_unique_among_live_accounts_only(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Rent")
     _ok(session_factory, "undo")
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Rent")
 
-    assert _kohle(session_factory, "add-account", "Rent").output == "Error: Account Rent already exists\n"
+    assert _kohle(session_factory, "account", "add", "Rent").output == "Error: Account Rent already exists\n"
 
 
 def test_undoing_the_creation_of_a_child_leaves_its_parent(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Cash", "--type", "asset")
-    _ok(session_factory, "add-account", "Rent", "--type", "asset", "--parent", "Cash")
+    _ok(session_factory, "account", "add", "Cash", "--type", "asset")
+    _ok(session_factory, "account", "add", "Rent", "--type", "asset", "--parent", "Cash")
 
     _ok(session_factory, "undo")
 
-    listed = _ok(session_factory, "list-accounts")
+    listed = _ok(session_factory, "account", "list")
     assert "Cash" in listed
     assert "Rent" not in listed
 
 
 def test_a_parent_with_a_live_child_cannot_be_undone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Cash", "--type", "asset")
-    _ok(session_factory, "add-account", "Rent", "--type", "asset", "--parent", "Cash")
+    _ok(session_factory, "account", "add", "Cash", "--type", "asset")
+    _ok(session_factory, "account", "add", "Rent", "--type", "asset", "--parent", "Cash")
 
     assert _refused(session_factory, "undo", "1") == (
-        "Error: Cannot undo group 1 (add-account Cash): "
-        "what it created is still used by group 2 (add-account Rent). Undo 2 first.\n"
+        "Error: Cannot undo group 1 (account add Cash): "
+        "what it created is still used by group 2 (account add Rent). Undo 2 first.\n"
     )
 
 
 def test_an_added_unit_is_undone_and_redone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-unit", "X1", "Fictional fund")
-    listed = _ok(session_factory, "list-units")
+    _ok(session_factory, "unit", "add", "X1", "Fictional fund")
+    listed = _ok(session_factory, "unit", "list")
 
-    assert _ok(session_factory, "undo") == "Undid group 1: add-unit X1\n"
-    assert _ok(session_factory, "list-units") == ""
+    assert _ok(session_factory, "undo") == "Undid group 1: unit add X1\n"
+    assert _ok(session_factory, "unit", "list") == ""
 
-    assert _ok(session_factory, "redo") == "Redid group 1: add-unit X1\n"
-    assert _ok(session_factory, "list-units") == listed
+    assert _ok(session_factory, "redo") == "Redid group 1: unit add X1\n"
+    assert _ok(session_factory, "unit", "list") == listed
 
 
 def test_an_undone_unit_is_added_again_as_a_new_row(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-unit", "X1", "Fictional fund")
+    _ok(session_factory, "unit", "add", "X1", "Fictional fund")
     _ok(session_factory, "undo")
 
-    assert _ok(session_factory, "add-unit", "X1", "Fictional fund") == "Added unit X1 (security) with id 2\n"
+    assert _ok(session_factory, "unit", "add", "X1", "Fictional fund") == "Added unit X1 (security) with id 2\n"
 
 
 def test_an_added_split_group_is_undone_added_again_and_redone(session_factory: sessionmaker) -> None:
@@ -634,7 +634,7 @@ def test_an_added_split_group_is_undone_added_again_and_redone(session_factory: 
 
 
 def test_an_added_rule_is_undone_and_redone(session_factory: sessionmaker, tmp_path: Path) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     rules = _rules(session_factory)
     _apply_rules(session_factory, tmp_path, rules + _RULE)
     with_rule = _rules(session_factory)
@@ -650,7 +650,7 @@ def test_an_added_rule_is_undone_and_redone(session_factory: sessionmaker, tmp_p
 def test_a_retired_rule_is_restored_by_undo_and_retired_again_by_redo(
     session_factory: sessionmaker, tmp_path: Path
 ) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     _apply_rules(session_factory, tmp_path, _rules(session_factory) + _RULE)
     with_rule = _rules(session_factory)
     _apply_rules(session_factory, tmp_path, "")
@@ -666,7 +666,7 @@ def test_a_retired_rule_is_restored_by_undo_and_retired_again_by_redo(
 def test_edit_rules_is_undone_like_apply_rules(
     session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     rules = _rules(session_factory)
     monkeypatch.setenv("EDITOR", "ed")
     monkeypatch.setattr("click.edit", lambda text=None, **kwargs: text + _RULE)
@@ -680,7 +680,7 @@ def test_edit_rules_is_undone_like_apply_rules(
 
 def test_an_account_with_a_live_cap_cannot_be_undone(capped: sessionmaker) -> None:
     assert _refused(capped, "undo", "1") == (
-        "Error: Cannot undo group 1 (add-account Groceries): "
+        "Error: Cannot undo group 1 (account add Groceries): "
         "what it created is still used by group 2 (set-cap Groceries 200 from 2026-01-01). Undo 2 first.\n"
     )
 
@@ -690,27 +690,27 @@ def test_an_account_is_undone_once_the_caps_on_it_are_undone(capped: sessionmake
         _ok(capped, "undo")
 
     # Neither the cap row nor its updates are live any longer.
-    assert "Groceries" not in _ok(capped, "list-accounts")
+    assert "Groceries" not in _ok(capped, "account", "list")
 
 
 def test_an_account_with_postings_cannot_be_undone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Cash", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Cash", "--type", "asset")
     _ok(session_factory, "record", "2026-03-05", "Top up", "50", "--from", "Checking", "--to", "Cash")
 
     assert _refused(session_factory, "undo", "2") == (
-        "Error: Cannot undo group 2 (add-account Cash): "
+        "Error: Cannot undo group 2 (account add Cash): "
         "what it created is still used by group 3 (record 2026-03-05 Top up 50). Undo 3 first.\n"
     )
 
 
 def test_a_unit_with_a_price_source_cannot_be_undone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-unit", "X1", "Fictional fund")
-    _ok(session_factory, "set-price-source", "X1", "file", "X1")
+    _ok(session_factory, "unit", "add", "X1", "Fictional fund")
+    _ok(session_factory, "price", "set-source", "X1", "file", "X1")
 
     assert _refused(session_factory, "undo", "1") == (
-        "Error: Cannot undo group 1 (add-unit X1): "
-        "what it created is still used by group 2 (set-price-source X1 file X1). Undo 2 first.\n"
+        "Error: Cannot undo group 1 (unit add X1): "
+        "what it created is still used by group 2 (price set-source X1 file X1). Undo 2 first.\n"
     )
 
 
@@ -728,7 +728,7 @@ def test_a_split_group_with_a_split_cannot_be_undone(session_factory: sessionmak
 
 
 def test_a_rule_that_a_classification_names_cannot_be_undone(session_factory: sessionmaker, tmp_path: Path) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     _apply_rules(session_factory, tmp_path, _rules(session_factory) + _RULE)
     with session_factory() as session:
         session.add(JournalEntry(id=1, entry_date=TODAY, reference="r1"))
@@ -744,11 +744,11 @@ def test_a_rule_that_a_classification_names_cannot_be_undone(session_factory: se
 
 def test_a_refusal_names_the_newest_group_that_set_the_column(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Cash", "--type", "asset")
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Cash", "--type", "asset")
+    _ok(session_factory, "account", "add", "Rent")
     _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
-    _ok(session_factory, "add-account", "Savings")
+    _ok(session_factory, "account", "add", "Savings")
     # A cap that group 5 moved onto Cash (id 3; People is id 1).
     with session_factory() as session:
         session.execute(update(CapEntry).values(account_id=3))
@@ -760,19 +760,19 @@ def test_a_refusal_names_the_newest_group_that_set_the_column(session_factory: s
 
     assert isinstance(error, UndoBlocked)
     assert error.reason == BlockReason.referenced
-    assert error.blockers == (Blocker(5, "add-account Savings"),)
+    assert error.blockers == (Blocker(5, "account add Savings"),)
 
 
 def test_a_redo_is_refused_when_what_it_restores_uses_an_undone_account(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Rent")
     _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
     _ok(session_factory, "undo")  # 3 undoes the cap
     _ok(session_factory, "undo")  # 4 undoes the account
 
     assert _refused(session_factory, "undo", "3") == (
         "Error: Cannot redo group 2 (set-cap Rent 100 from 2026-01-01): "
-        "it would use what group 4 (undo 1: add-account Rent) undid. Undo 4 first.\n"
+        "it would use what group 4 (undo 1: account add Rent) undid. Undo 4 first.\n"
     )
 
     # Undoing the undo of the account redoes it, and then the cap can come back.
@@ -786,7 +786,7 @@ def test_undoing_a_retirement_is_refused_when_the_rules_account_was_undone(
 ) -> None:
     # Direction two of refusal (b): the retired rule names Groceries, whose
     # creation is undone while the rule is not live, which undo allows.
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     _apply_rules(session_factory, tmp_path, _rules(session_factory) + _RULE)
     _apply_rules(session_factory, tmp_path, "")
     _ok(session_factory, "undo", "3")  # restores the rule
@@ -798,13 +798,13 @@ def test_undoing_a_retirement_is_refused_when_the_rules_account_was_undone(
     assert isinstance(error, UndoBlocked)
     assert error.reason == BlockReason.uses_undone
     assert error.redo
-    assert error.blockers == (Blocker(6, "undo 1: add-account Groceries"),)
+    assert error.blockers == (Blocker(6, "undo 1: account add Groceries"),)
 
 
 def test_redoing_a_retirement_is_not_refused_for_what_still_names_the_rule(
     session_factory: sessionmaker, tmp_path: Path
 ) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     _apply_rules(session_factory, tmp_path, _rules(session_factory) + _RULE)
     _apply_rules(session_factory, tmp_path, "")
     _ok(session_factory, "undo")
@@ -831,9 +831,9 @@ def _entries_ledger(session_factory: sessionmaker) -> sessionmaker:
     with session_factory() as session:
         session.add(StateEntry(effective_from=START, state="BY"))
         session.commit()
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
-    _ok(session_factory, "add-account", "Alice", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceries", "--type", "asset")
+    _ok(session_factory, "account", "add", "Alice", "--type", "asset")
     _ok(session_factory, "record", "2026-03-01", "Salary", "1000", "--from", "Alice", "--to", "Checking")
     return session_factory
 
@@ -902,7 +902,7 @@ def test_a_split_entry_is_undone_and_redone_like_any_entry(entries: sessionmaker
 
     assert _ok(entries, "undo") == "Undid group 5: record-split 2026-03-08 Shared dinner (3 lines)\n"
     assert _entry_reports(entries) == before
-    assert "Alice" in _ok(entries, "list-accounts")
+    assert "Alice" in _ok(entries, "account", "list")
 
     _ok(entries, "redo")
     assert _entry_reports(entries) == recorded
@@ -934,10 +934,10 @@ def _broker(session_factory: sessionmaker) -> sessionmaker:
     """Groups 1-5: accounts, a unit and an opening deposit, so that the buy is
     not the group that created EUR."""
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Depot", "--type", "asset")
-    _ok(session_factory, "add-account", "Salary", "--type", "income")
-    _ok(session_factory, "add-unit", "X1", "Fictional fund", "--kind", "security")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Depot", "--type", "asset")
+    _ok(session_factory, "account", "add", "Salary", "--type", "income")
+    _ok(session_factory, "unit", "add", "X1", "Fictional fund", "--kind", "security")
     _ok(session_factory, "record", "2026-01-01", "Opening", "5000", "--from", "Salary", "--to", "Checking")
     return session_factory
 
@@ -1036,10 +1036,10 @@ def test_a_revert_that_the_replay_refuses_leaves_the_ledger_as_it_was(session_fa
 
 def test_a_revert_that_touches_no_entry_is_not_checked_against_the_lots(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Depot", "--type", "asset")
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-unit", "X1", "Fictional fund", "--kind", "security")
-    _ok(session_factory, "add-account", "Rent")
+    _ok(session_factory, "account", "add", "Depot", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "unit", "add", "X1", "Fictional fund", "--kind", "security")
+    _ok(session_factory, "account", "add", "Rent")
     _ok(session_factory, "set-cap", "Rent", "100", "day 1", "--from", "2026-01-01")
     with session_factory() as session:
         # A sale of units nobody bought: the replay already fails.
@@ -1055,8 +1055,8 @@ def test_a_revert_that_touches_no_entry_is_not_checked_against_the_lots(session_
 
 def test_a_redo_is_refused_when_the_entry_uses_an_undone_account(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceries", "--type", "asset")
     _ok(session_factory, "record", "2026-03-05", "Corner shop", "50", "--from", "Checking", "--to", "Groceries")
     _ok(session_factory, "undo")  # 4 undoes the entry
     _ok(session_factory, "undo")  # 5 undoes Groceries
@@ -1065,20 +1065,20 @@ def test_a_redo_is_refused_when_the_entry_uses_an_undone_account(session_factory
 
     assert message == (
         "Error: Cannot redo group 3 (record 2026-03-05 Corner shop 50): "
-        "it would use what group 5 (undo 2: add-account Groceries) undid. Undo 5 first.\n"
+        "it would use what group 5 (undo 2: account add Groceries) undid. Undo 5 first.\n"
     )
 
 
 def test_an_account_cannot_be_undone_while_an_entry_posts_to_it(session_factory: sessionmaker) -> None:
     _add_people(session_factory)
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceries", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceries", "--type", "asset")
     _ok(session_factory, "record", "2026-03-05", "Corner shop", "50", "--from", "Checking", "--to", "Groceries")
 
     assert "still used by group 3 (record 2026-03-05 Corner shop 50)" in _refused(session_factory, "undo", "2")
 
     _ok(session_factory, "undo", "3")
-    assert _ok(session_factory, "undo", "2") == "Undid group 2: add-account Groceries\n"
+    assert _ok(session_factory, "undo", "2") == "Undid group 2: account add Groceries\n"
 
 
 def test_the_first_entry_cannot_be_undone_while_a_later_one_uses_euro(entries: sessionmaker) -> None:
@@ -1115,7 +1115,7 @@ def banked(session_factory: sessionmaker, pin_today: Callable[[date], None]) -> 
     pin_today(TODAY)
     _add_people(session_factory)
     for name, kind in (("Checking", "asset"), ("Savings", "asset"), ("Groceries", "expense")):
-        _ok(session_factory, "add-account", name, "--type", kind)
+        _ok(session_factory, "account", "add", name, "--type", kind)
     return session_factory
 
 
@@ -1303,7 +1303,7 @@ def test_an_import_is_refused_while_a_line_of_it_was_reclassified(banked: sessio
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_split(banked: sessionmaker) -> None:
-    _ok(banked, "add-account", "Jonas", "--type", "asset", "--parent", "People")
+    _ok(banked, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _import(banked, "Checking", _CHECKING_APRIL)
     _ok(banked, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
 
@@ -1330,8 +1330,8 @@ def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionmaker, tmp_path: Path) -> None:
-    _ok(banked, "add-account", "IndianBank", "--type", "asset")
-    _ok(banked, "add-unit", "INR", "Indian rupee", "--kind", "currency")
+    _ok(banked, "account", "add", "IndianBank", "--type", "asset")
+    _ok(banked, "unit", "add", "INR", "Indian rupee", "--kind", "currency")
     _apply_rules(banked, tmp_path, _REMITTANCE_RULE)
     _import(banked, "Checking", _REMITTANCE_CSV)
     _ok(banked, "complete-remittance", "1", "90000")
@@ -1449,7 +1449,7 @@ def _corrected_flags(session_factory: sessionmaker) -> list[bool]:
 
 @pytest.fixture
 def jonas(banked: sessionmaker) -> sessionmaker:
-    _ok(banked, "add-account", "Jonas", "--type", "asset", "--parent", "People")
+    _ok(banked, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _import(banked, "Checking", _CHECKING_APRIL)
     return banked
 
@@ -1554,8 +1554,8 @@ def test_undoing_an_unjoin_joins_the_row_again(late_transfer: sessionmaker) -> N
 
 @pytest.fixture
 def remitted(banked: sessionmaker, tmp_path: Path) -> sessionmaker:
-    _ok(banked, "add-account", "IndianBank", "--type", "asset")
-    _ok(banked, "add-unit", "INR", "Indian rupee", "--kind", "currency")
+    _ok(banked, "account", "add", "IndianBank", "--type", "asset")
+    _ok(banked, "unit", "add", "INR", "Indian rupee", "--kind", "currency")
     _apply_rules(banked, tmp_path, _REMITTANCE_RULE)
     _import(banked, "Checking", _REMITTANCE_CSV)
     return banked
@@ -1662,7 +1662,7 @@ def test_a_group_that_changed_a_column_and_changed_it_back_is_undone_as_an_empty
 def test_a_group_written_before_before_values_were_kept_is_refused_with_a_message(
     session_factory: sessionmaker,
 ) -> None:
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Groceries")
     with session_factory() as session:
         session.add(OperationGroup(id=2, label="set-cap Groceries 250 from 2026-01-01"))
         session.add(Operation(group_id=2, entity_type="cap_entries", entity_id=1, action="update"))

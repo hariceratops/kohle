@@ -134,7 +134,7 @@ def test_import_writes_what_the_cli_writes(session_factory) -> None:
 def test_a_broker_file_takes_the_instrument_account(session_factory) -> None:
     _seed(session_factory)
     AddAccount(session_factory()).execute("Depot", AccountType.asset).unwrap()
-    cli(["add-unit", "DE0005190003", "Broker thing", "--kind", "security"], session_factory)
+    cli(["unit", "add", "DE0005190003", "Broker thing", "--kind", "security"], session_factory)
     broker = str(FIXTURES / "simple_broker.csv")
     app = _app(session_factory)
 

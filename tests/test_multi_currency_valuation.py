@@ -313,13 +313,13 @@ def _positions_ledger(session_factory, rate: str | None) -> None:
     from kohle.app.cli.cli import cli
 
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
         ["record", "2026-01-02", "Remit", "90000", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INR", "--total", "1000"],
         ["record", "2026-01-03", "Opening", "100", "--from", "Opening", "--to", "Demat", "--to-unit", "INFY", "--total", "1500"],

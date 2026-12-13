@@ -70,9 +70,9 @@ _NEST_LATE = _statement(
 # Entry ids are those of the ledger the script itself builds.
 TRANSFER_SCRIPT: list[list[str]] = [
     ["setting", "set", "colour", "red"],
-    ["add-account", "Nest", "--type", "asset", "--iban", NEST_IBAN],
-    ["add-account", "IndianBank", "--type", "asset"],
-    ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
+    ["account", "add", "Nest", "--type", "asset", "--iban", NEST_IBAN],
+    ["account", "add", "IndianBank", "--type", "asset"],
+    ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
     ["apply-rules", "@TRANSFER_RULES@", "--yes"],
     ["edit-rules"],
     ["show-rules"],
@@ -95,8 +95,8 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["list-pending-remittances"],
     ["classify-rules", "--yes"],
     ["show-rules"],
-    ["list-units"],
-    ["list-accounts"],
+    ["unit", "list"],
+    ["account", "list"],
     ["setting", "list"],
     ["entries-in-period", "Nest", "2026-01-01", "2026-12-31"],
     ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],

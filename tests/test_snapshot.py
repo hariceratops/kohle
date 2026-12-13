@@ -24,9 +24,9 @@ def live(write_init_toml, run_init) -> Path:
     db = Path(os.environ["KOHLE_DB"])
     assert run_init().exit_code == 0
     for args in (
-        ["add-account", "Checking", "--type", "asset"],
-        ["add-account", "Groceries"],
-        ["add-unit", "IE00B4L5Y983", "Core MSCI World"],
+        ["account", "add", "Checking", "--type", "asset"],
+        ["account", "add", "Groceries"],
+        ["unit", "add", "IE00B4L5Y983", "Core MSCI World"],
         ["record", "2026-03-01", "Aldi", "80", "--from", "Checking", "--to", "Groceries"],
     ):
         result = _invoke(*args)
@@ -61,12 +61,12 @@ def test_snapshot_is_written_and_leaves_no_side_files(live: Path, dest: Path) ->
 
 def test_snapshot_opens_as_an_ordinary_ledger(live: Path, dest: Path, monkeypatch) -> None:
     live_balance = _invoke("balance", "Checking")
-    live_accounts = _invoke("list-accounts")
+    live_accounts = _invoke("account", "list")
     assert _invoke("snapshot", str(dest)).exit_code == 0
 
     monkeypatch.setenv("KOHLE_DB", str(dest))
     balance = _invoke("balance", "Checking")
-    accounts = _invoke("list-accounts")
+    accounts = _invoke("account", "list")
 
     assert balance.exit_code == 0, balance.output
     assert balance.output == live_balance.output

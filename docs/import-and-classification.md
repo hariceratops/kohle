@@ -7,18 +7,18 @@ reads its format. The sample below is a fictional Deutsche Bank export,
 `statement.csv`, shipped with these docs.
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 ```
 
 `import-statement` takes the importer plugin, the cash account the statement
-belongs to and the file. `list-importer-plugins` names the importers that are
+belongs to and the file. `kohle-cli plugin list` names the importers that are
 installed, and [Plugins](plugins.md) says what each accepts:
 
 ```console
-$ kohle-cli list-importer-plugins
+$ kohle-cli plugin list
 kohle-deutsche-bank
 kohle-simple-broker
 ```
@@ -36,7 +36,7 @@ created on the first import. `list-unclassified` lists what is still in them,
 which is the queue of lines that need a rule or a manual correction:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
@@ -104,11 +104,11 @@ question. The target accounts must exist first:
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 4
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -132,9 +132,9 @@ description = "BAKERY"
 
 <!-- docs: uses leaf.toml -->
 ```console
-$ kohle-cli add-account Food --type expense
+$ kohle-cli account add Food --type expense
 Added account Food (expense) with id 2
-$ kohle-cli add-account Bakery --type expense --parent Food
+$ kohle-cli account add Bakery --type expense --parent Food
 Added account Bakery (expense) with id 3
 $ kohle-cli apply-rules leaf.toml --yes
 Error: rule 1, account: 'Food' has sub-accounts; a rule must send lines to a leaf account
@@ -148,13 +148,13 @@ for you:
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -199,11 +199,11 @@ counterparty = "FRISCHMARKT"
 
 <!-- docs: uses transfer-rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Savings --type asset
+$ kohle-cli account add Savings --type asset
 Added account Savings (asset) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
 $ kohle-cli apply-rules transfer-rules.toml --yes
 2 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -258,11 +258,11 @@ the move:
 
 <!-- docs: uses transfer-rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Savings --type asset
+$ kohle-cli account add Savings --type asset
 Added account Savings (asset) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
 $ kohle-cli apply-rules transfer-rules.toml --yes
 2 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -333,7 +333,7 @@ iban = "DE44500105175407324931"
 
 <!-- docs: uses wrong-transfer.toml -->
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli apply-rules wrong-transfer.toml --yes
 Error: rule 1, transfer: 'Groceries' is an expense account; a transfer's counterpart must be an own asset or liability account
@@ -377,11 +377,11 @@ of the line), counterpart and unit:
 
 <!-- docs: uses remittance-rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account IndianBank --type asset
+$ kohle-cli account add IndianBank --type asset
 Added account IndianBank (asset) with id 3
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
 $ kohle-cli apply-rules remittance-rules.toml --yes
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -432,11 +432,11 @@ the 1,012.00 euros sent earlier have become one lot of 90,000 rupees, and
 
 <!-- docs: uses remittance-rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account IndianBank --type asset
+$ kohle-cli account add IndianBank --type asset
 Added account IndianBank (asset) with id 3
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
 $ kohle-cli apply-rules remittance-rules.toml --yes
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -529,11 +529,11 @@ old grocery and salary rules are retired and the new grocery rule is added:
 
 <!-- docs: uses rules.toml shops.toml -->
 ```console
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 4
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -557,11 +557,11 @@ valid input to the others. Rule ids never appear in the file:
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 4
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -641,13 +641,13 @@ question:
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
@@ -713,15 +713,15 @@ there or it fell through to a bucket. It takes the entry id that
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
-$ kohle-cli add-account Dining --type expense
+$ kohle-cli account add Dining --type expense
 Added account Dining (expense) with id 6
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -777,7 +777,7 @@ fails with an error rather than a traceback:
 
 <!-- docs: uses rules.toml -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
@@ -805,9 +805,9 @@ as it was, including the corrected mark. Here a line is moved by mistake, and
 the undo takes it out of Dining again:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Dining --type expense
+$ kohle-cli account add Dining --type expense
 Added account Dining (expense) with id 3
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
@@ -839,9 +839,9 @@ and `list-unclassified` no longer shows them. Here the statement belongs to
 Checking, but went into Savings:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Savings --type asset
+$ kohle-cli account add Savings --type asset
 Added account Savings (asset) with id 3
 $ kohle-cli import-statement kohle-deutsche-bank Savings statement.csv
 Import succeeded, 9 entries imported
@@ -878,9 +878,9 @@ names those groups, and you undo them first, newest first. Nothing is undone
 for you, and nothing is written. Here a line is reclassified:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Dining --type expense
+$ kohle-cli account add Dining --type expense
 Added account Dining (expense) with id 3
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported

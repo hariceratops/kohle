@@ -145,9 +145,9 @@ Press `e` on the cell to change, or `m` to move the account. The edit is the sam
 
 | Cell | Command it matches | How |
 |---|---|---|
-| account | `rename-account` | An input opens over the cell holding the name. `enter` saves. |
-| IBAN | `set-account-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
-| parent (`m`) | `move-account` | `m` works on the highlighted account, whichever column the cursor is in, and only while the tree has focus. A picker lists every other account by name, with `(top level)` first and the current parent highlighted. Type to filter, `up` and `down` to move, `enter` to choose. |
+| account | `kohle-cli account rename` | An input opens over the cell holding the name. `enter` saves. |
+| IBAN | `kohle-cli account set-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
+| parent (`m`) | `kohle-cli account move` | `m` works on the highlighted account, whichever column the cursor is in, and only while the tree has focus. A picker lists every other account by name, with `(top level)` first and the current parent highlighted. Type to filter, `up` and `down` to move, `enter` to choose. |
 
 `escape` closes the input or the picker and writes nothing. While one is open
 every key types into it: `1` to `5`, `i`, `r`, `u` and `ctrl+r` do not switch
@@ -315,7 +315,7 @@ same figures as `kohle-cli net-worth`. There is no period control.
   holding, and the estimates line in the strip when any holding is estimated.
   Nothing else on the screen is coloured.
 
-The screen reloads when shown and on `r`, so run `kohle-cli fetch-prices` and
+The screen reloads when shown and on `r`, so run `kohle-cli price fetch` and
 press `r` to see new closes.
 
 ### Net worth over time
@@ -553,9 +553,9 @@ list-operations` lists them (one row per group, without the changes).
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ group  time              label                              undo         │
-│ 3      2026-03-12 09:41  add-account Savings                -            │
-│ 2      2026-03-12 09:40  rename-account Checking → Current  undone by 4  │
-│ 1      2026-03-12 09:40  add-account Checking               not undoable │
+│ 3      2026-03-12 09:41  account add Savings                -            │
+│ 2      2026-03-12 09:40  account rename Checking → Current  undone by 4  │
+│ 1      2026-03-12 09:40  account add Checking               not undoable │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -611,7 +611,7 @@ The trades dialog has an `instrument account` field between `cash account` and
 `file`.
 
 - `plugin` lists the installed importer plugins, the ones `kohle-cli
-  list-importer-plugins` prints. With none installed the status line says `No
+  plugin list` prints. With none installed the status line says `No
   plugins found` in the dialog and the button is off.
 - `cash account` and `instrument account` are typed account names, exactly as
   in the CLI, with suggestions from your accounts as you type. `right` at the

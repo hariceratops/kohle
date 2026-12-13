@@ -9,13 +9,13 @@ Every command that changes the ledger can be undone, and so can the groups that
 did nothing but replace values:
 
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`,
-  `kohle-cli setting set`, `set-price-source` and `fetch-prices`;
-- `add-account`, `add-unit` and `add-group`;
-- `set-account-iban` (see
+  `kohle-cli setting set`, `kohle-cli price set-source` and `kohle-cli price fetch`;
+- `kohle-cli account add`, `kohle-cli unit add` and `add-group`;
+- `kohle-cli account set-iban` (see
   [Accounts and units](accounts-and-units.md#changing-an-iban));
-- `move-account` (see
+- `kohle-cli account move` (see
   [Accounts and units](accounts-and-units.md#moving-an-account));
-- `rename-account` and `rename-unit` (see
+- `kohle-cli account rename` and `kohle-cli unit rename` (see
   [Accounts and units](accounts-and-units.md#fixing-a-mistyped-account) and
   [Renaming a unit](accounts-and-units.md#renaming-a-unit));
 - `rename-group` (see
@@ -42,8 +42,8 @@ is marked deleted: no report reads it, and the same close, state date, cap date,
 setting, price source, account name, unit or split group name can be entered
 again.
 
-Closes already fetched through a price source stay when its `set-price-source`
-is undone. Undo the `fetch-prices` runs as well to remove them.
+Closes already fetched through a price source stay when its `kohle-cli price set-source`
+is undone. Undo the `kohle-cli price fetch` runs as well to remove them.
 
 ## Undo and redo
 
@@ -51,7 +51,7 @@ is undone. Undo the `fetch-prices` runs as well to remove them.
 newest undo. Here a cap is raised, the raise is undone and then redone:
 
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
@@ -76,7 +76,7 @@ $ kohle-cli list-operations
       5  2026-06-17 09:00  undo 4: set-cap Groceries 250 from 2026-01-01  undone by 6   cap_entries 1: amount 250 → 200
       4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                        cap_entries 1: amount 200 → 250
       3  2026-06-17 09:00  set-cap Groceries 200 from 2026-01-01                        cap_entries 1 created
-      2  2026-06-17 09:00  add-account Groceries                                        accounts 2 created
+      2  2026-06-17 09:00  account add Groceries                                        accounts 2 created
       1  2026-06-17 09:00  init                                           not undoable  state_entries 1 created
 ```
 
@@ -99,7 +99,7 @@ one: it says why it stopped. Below, the second to last `undo` reaches the group
 that added the account, which nothing uses any longer:
 
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
@@ -122,11 +122,11 @@ Error: Group 4 is already undone by group 7; redo, or undo 7
 $ kohle-cli undo
 Undid group 3: set-cap Groceries 200 from 2026-01-01
 $ kohle-cli undo
-Undid group 2: add-account Groceries
+Undid group 2: account add Groceries
 $ kohle-cli undo
 Error: Group 1 (init) cannot be undone
 $ kohle-cli redo
-Redid group 2: add-account Groceries
+Redid group 2: account add Groceries
 ```
 
 `redo` is refused in the same way when a later change touched the rows it would
@@ -139,16 +139,16 @@ refused while a change still in effect uses it, such as a cap on the account.
 The message names the group, which you undo first:
 
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
 $ kohle-cli undo 2
-Error: Cannot undo group 2 (add-account Groceries): what it created is still used by group 3 (set-cap Groceries 200 from 2026-01-01). Undo 3 first.
+Error: Cannot undo group 2 (account add Groceries): what it created is still used by group 3 (set-cap Groceries 200 from 2026-01-01). Undo 3 first.
 $ kohle-cli undo 3
 Undid group 3: set-cap Groceries 200 from 2026-01-01
 $ kohle-cli undo 2
-Undid group 2: add-account Groceries
+Undid group 2: account add Groceries
 ```
 
 The same holds the other way round. A change cannot be put back while it would
@@ -168,7 +168,7 @@ that added it. To then redo the first change, name its undo group: a bare `redo`
 would bring back what you have just undone, which is now the newest undo.
 
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
 $ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
@@ -237,32 +237,32 @@ sub-account. The redo would put the entry back on an account that can no longer
 hold it:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
 $ kohle-cli undo
 Undid group 4: record 2026-03-05 Corner shop 80
-$ kohle-cli add-account Bakery --parent Groceries
+$ kohle-cli account add Bakery --parent Groceries
 Added account Bakery (expense) with id 4
 $ kohle-cli redo
-Error: Cannot redo group 4 (record 2026-03-05 Corner shop 80): Account 'Groceries' has sub-accounts and cannot hold postings, because of group 6 (add-account Bakery). Undo 6 first.
+Error: Cannot redo group 4 (record 2026-03-05 Corner shop 80): Account 'Groceries' has sub-accounts and cannot hold postings, because of group 6 (account add Bakery). Undo 6 first.
 ```
 
 Likewise, an account whose IBAN was entered again, spelled differently, after
-its `add-account` was undone cannot be brought back:
+its `kohle-cli account add` was undone cannot be brought back:
 
 ```console
-$ kohle-cli add-account Savings --type asset --iban "DE89 3704 0044 0532 0130 00"
+$ kohle-cli account add Savings --type asset --iban "DE89 3704 0044 0532 0130 00"
 Added account Savings (asset) with id 2
 $ kohle-cli undo
-Undid group 2: add-account Savings
-$ kohle-cli add-account Spare --type asset --iban DE89370400440532013000
+Undid group 2: account add Savings
+$ kohle-cli account add Spare --type asset --iban DE89370400440532013000
 Added account Spare (asset) with id 3
 $ kohle-cli redo
-Error: Cannot redo group 2 (add-account Savings): IBAN DE89 3704 0044 0532 0130 00 already exists as DE89370400440532013000 on Spare, because of group 4 (add-account Spare). Undo 4 first.
+Error: Cannot redo group 2 (account add Savings): IBAN DE89 3704 0044 0532 0130 00 already exists as DE89370400440532013000 on Spare, because of group 4 (account add Spare). Undo 4 first.
 ```
 
 ## What cannot be undone

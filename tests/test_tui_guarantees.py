@@ -36,8 +36,8 @@ def ledger(session_factory) -> sessionmaker:
     with session_factory() as session:
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
-    assert cli(["add-account", "Checking", "--type", "asset"], session_factory).exit_code == 0
-    assert cli(["add-account", "Groceris", "--type", "expense"], session_factory).exit_code == 0
+    assert cli(["account", "add", "Checking", "--type", "asset"], session_factory).exit_code == 0
+    assert cli(["account", "add", "Groceris", "--type", "expense"], session_factory).exit_code == 0
     for day, description in (("2026-03-05", "market"), ("2026-03-10", "bakery")):
         result = cli(["record", day, description, "12.50", "--from", "Checking", "--to", "Groceris"], session_factory)
         assert result.exit_code == 0, result.output
@@ -193,7 +193,7 @@ def test_smoke_start_import_edit_undo(
 ) -> None:
     write_init_toml('state = "BW"\n')
     assert run_init().exit_code == 0
-    add = CliRunner().invoke(kohle_cli, ["add-account", "Checking", "--type", "asset"])
+    add = CliRunner().invoke(kohle_cli, ["account", "add", "Checking", "--type", "asset"])
     assert add.exit_code == 0, add.output
     _plugins(monkeypatch, {"fake": _FakePlugin([_cash("C-1")])})
     app = startup().unwrap()
@@ -217,7 +217,7 @@ def test_smoke_start_import_edit_undo(
 
     drive(app, scenario)
 
-    listed = CliRunner().invoke(kohle_cli, ["list-accounts"])
+    listed = CliRunner().invoke(kohle_cli, ["account", "list"])
     assert "Checking" in listed.output and "Current" not in listed.output
     assert "undo" in CliRunner().invoke(kohle_cli, ["list-operations"]).output
 

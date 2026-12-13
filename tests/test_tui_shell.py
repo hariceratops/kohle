@@ -31,7 +31,7 @@ def ledger(write_init_toml, run_init) -> None:
 
 
 def _cli_add(name: str, *args: str) -> None:
-    result = CliRunner().invoke(kohle_cli, ["add-account", name, *args])
+    result = CliRunner().invoke(kohle_cli, ["account", "add", name, *args])
     assert result.exit_code == 0, result.output
 
 
@@ -76,7 +76,7 @@ def test_behind_ledger_exits_with_the_cli_message(capsys, monkeypatch: pytest.Mo
     from kohle.db.schema import alembic_config
 
     command.upgrade(alembic_config(), BEHIND)
-    expected = CliRunner().invoke(kohle_cli, ["list-accounts"])
+    expected = CliRunner().invoke(kohle_cli, ["account", "list"])
     monkeypatch.setattr(tui, "KohleApp", lambda *a: pytest.fail("no screen is built on failure"))
 
     with pytest.raises(SystemExit) as exited:
@@ -89,7 +89,7 @@ def test_behind_ledger_exits_with_the_cli_message(capsys, monkeypatch: pytest.Mo
 
 
 def test_missing_ledger_exits_with_the_cli_message() -> None:
-    expected = CliRunner().invoke(kohle_cli, ["list-accounts"]).output.rstrip()
+    expected = CliRunner().invoke(kohle_cli, ["account", "list"]).output.rstrip()
 
     with pytest.raises(SystemExit) as exited:
         tui.main()

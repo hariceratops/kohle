@@ -50,13 +50,13 @@ The command line: a fictional statement, three rules and a report. The files
 are in [`docs/examples/`](docs/examples/).
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 3
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Salary --type income
+$ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged

@@ -207,7 +207,7 @@ class UnknownInstruments(UnitError):
 
     def __str__(self) -> str:
         names = ", ".join(repr(i) for i in self.identifiers)
-        hints = "; ".join(f"kohle-cli add-unit {i} <name>" for i in self.identifiers)
+        hints = "; ".join(f"kohle-cli unit add {i} <name>" for i in self.identifiers)
         return f"Unknown instruments: {names}. Add them first, e.g. {hints}"
 
 
@@ -1159,7 +1159,7 @@ class UncappableAccount(CapError):
         if not self.cappable:
             return (
                 f"{head}; no account can be capped yet, "
-                "add an expense account with `kohle-cli add-account <name>`"
+                "add an expense account with `kohle-cli account add <name>`"
             )
         return f"{head}; accounts that can be capped: {', '.join(self.cappable)}"
 

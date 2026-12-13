@@ -209,7 +209,7 @@ def test_a_rename_shows_in_the_heading_after_refresh(session_factory) -> None:
 
     async def scenario(pilot) -> None:
         await pilot.pause()
-        result = CliRunner().invoke(kohle_cli, ["rename-account", "Checking", "Current"], obj=session_factory)
+        result = CliRunner().invoke(kohle_cli, ["account", "rename", "Checking", "Current"], obj=session_factory)
         assert result.exit_code == 0, result.output
         await pilot.press("r")
         await pilot.pause()

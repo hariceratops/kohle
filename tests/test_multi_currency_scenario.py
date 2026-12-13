@@ -26,14 +26,14 @@ def _rows(output: str, first: int = 2) -> dict[str, list[str]]:
 def test_opening_remittance_purchase_sale_and_reconversion(session_factory, pin_today) -> None:
     pin_today(TODAY)
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Checking", "--type", "asset"],
-        ["add-account", "IndianBank", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Checking", "--type", "asset"],
+        ["account", "add", "IndianBank", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-01-01", "Opening", "5000", "--from", "Opening", "--to", "Checking"],
         # opening: 90,000 rupees already held, worth 1,000 euros
         ["record", "2026-01-01", "Opening", "90000", "--from", "Opening", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],

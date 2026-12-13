@@ -72,7 +72,7 @@ ledger.mode = reader  (file)
 file: ~/.config/kohle/config.toml
 $ kohle-cli config get ledger.mode
 reader
-$ kohle-cli list-accounts
+$ kohle-cli account list
 Error: no ledger at ~/books/kohle.db; this device is configured as a reader and never creates one
 ```
 
@@ -110,7 +110,7 @@ Before the first `init`, no ledger exists and every other command says so:
 
 <!-- docs: first-run -->
 ```console
-$ kohle-cli list-accounts
+$ kohle-cli account list
 Error: no ledger at ~/.local/share/kohle/kohle.db; run `kohle-cli init`
 ```
 
@@ -174,7 +174,7 @@ file. Three outcomes stop the command with one line and a non-zero exit:
 - revision ahead, meaning a ledger from a newer kohle: the line says to
   upgrade kohle.
 
-Several kohle processes on one machine (a scheduled `fetch-prices` and an
+Several kohle processes on one machine (a scheduled `kohle-cli price fetch` and an
 import, say) are serialised by SQLite. A command that finds the ledger locked
 by another writer waits up to 30 seconds for it. If the lock is still held, the
 command stops with `the ledger stayed locked by another process; nothing was

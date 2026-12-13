@@ -22,10 +22,10 @@ def _run(session_factory, *args: str):
 
 def _remittance_ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "IndianBank", "--type", "asset"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "IndianBank", "--type", "asset"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
     ):
         result = _run(session_factory, *args)
         assert result.exit_code == 0, result.output
@@ -76,8 +76,8 @@ def test_total_without_a_unit_or_with_a_price_or_non_positive_is_a_flag_error(se
 def _purchase_ledger(session_factory) -> None:
     _remittance_ledger(session_factory)
     for args in (
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-03-05", "Remittance", "90000", "--from", "Girokonto", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
         ["record", "2026-03-06", "Remittance", "100000", "--from", "Girokonto", "--to", "IndianBank", "--to-unit", "INR", "--total", "1100"],
     ):
@@ -151,7 +151,7 @@ def test_currency_flag_misuse_is_a_flag_error(session_factory, extra) -> None:
 
 def test_a_security_is_not_a_price_currency(session_factory) -> None:
     _purchase_ledger(session_factory)
-    _run(session_factory, "add-unit", "TCS", "Tata", "--kind", "security")
+    _run(session_factory, "unit", "add", "TCS", "Tata", "--kind", "security")
 
     result = _run(
         session_factory, "record", "2026-03-10", "Buy", "100",
@@ -179,7 +179,7 @@ def test_a_purchase_beyond_the_lots_fails_the_reports(session_factory) -> None:
 def _expense_ledger(session_factory) -> None:
     _purchase_ledger(session_factory)
     for args in (
-        ["add-account", "Groceries", "--type", "expense"],
+        ["account", "add", "Groceries", "--type", "expense"],
         ["set-cap", "Groceries", "2000", "day 1", "--from", "2026-01-01"],
     ):
         result = _run(session_factory, *args)
@@ -262,9 +262,9 @@ def test_entries_in_period_shows_face_values_and_the_currency_priced_in(session_
 def test_opening_entry_for_a_currency_and_a_security(session_factory) -> None:
     _remittance_ledger(session_factory)
     for args in (
-        ["add-account", "Opening", "--type", "income"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
     ):
         assert _run(session_factory, *args).exit_code == 0
 
@@ -292,13 +292,13 @@ def test_opening_entry_for_a_currency_and_a_security(session_factory) -> None:
 
 def _sale_ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "DematCash", "--type", "asset"],
-        ["add-account", "Dividends", "--type", "income"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "DematCash", "--type", "asset"],
+        ["account", "add", "Dividends", "--type", "income"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-03-01", "Buy INFY", "50", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INFY", "--to-price", "12"],
     ):
         result = _run(session_factory, *args)
@@ -402,16 +402,16 @@ def test_rate_misuse_is_a_usage_error(session_factory, extra: list[str]) -> None
 
 def _form_ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "IndianBank", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "DematCash", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-account", "Dividends", "--type", "income"],
-        ["add-account", "Groceries", "--type", "expense"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "IndianBank", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "DematCash", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["account", "add", "Dividends", "--type", "income"],
+        ["account", "add", "Groceries", "--type", "expense"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-03-01", "Buy INFY", "100", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INFY", "--to-price", "12"],
         ["record", "2026-03-05", "Remittance", "90000", "--from", "Girokonto", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
         ["record", "2026-03-06", "Remittance", "100000", "--from", "Girokonto", "--to", "IndianBank", "--to-unit", "INR", "--total", "1100"],
@@ -568,8 +568,8 @@ def test_changing_more_currency_than_the_lots_hold_fails_the_reports(session_fac
 def _move_ledger(session_factory) -> None:
     _purchase_ledger(session_factory)
     for args in (
-        ["add-account", "DematCash", "--type", "asset"],
-        ["add-account", "Jonas", "--type", "asset", "--parent", "People"],
+        ["account", "add", "DematCash", "--type", "asset"],
+        ["account", "add", "Jonas", "--type", "asset", "--parent", "People"],
     ):
         result = _run(session_factory, *args)
         assert result.exit_code == 0, result.output

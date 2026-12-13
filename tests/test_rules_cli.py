@@ -30,7 +30,7 @@ from tests.rule_helpers import add_child_below_the_use_case, add_rule
 
 def _seed(runner: CliRunner, session_factory: sessionmaker) -> None:
     for name in ("Groceries", "Rent"):
-        runner.invoke(cli, ["add-account", name, "--type", "expense"], obj=session_factory)
+        runner.invoke(cli, ["account", "add", name, "--type", "expense"], obj=session_factory)
     add_rule(session_factory(), "REWE|ALDI", "Groceries")
     add_rule(session_factory(), r"^DE89\d+$", "Rent")
 
@@ -378,8 +378,8 @@ def test_one_iban_splits_by_amount_between_two_accounts(
     iban = "DE89370400440532013000"
     runner = CliRunner()
     for name, kind in (("Cash", "asset"), ("Household", "expense"), ("Savings", "expense")):
-        runner.invoke(cli, ["add-account", name, "--type", kind], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "EUR", "Euro", "--kind", "currency"], obj=session_factory)
+        runner.invoke(cli, ["account", "add", name, "--type", kind], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "EUR", "Euro", "--kind", "currency"], obj=session_factory)
     text = (
         f'[[rule]]\naccount = "Household"\n[rule.when]\niban = "{iban}"\n'
         'amount = { min = 400, max = 600 }\ndirection = "out"\n\n'

@@ -70,7 +70,6 @@ from kohle.use_cases.accounts import (
     AddAccount,
     FindAccountId,
     ListAccount,
-    ListChildAccounts,
     MoveAccount,
     RenameAccount,
     SetAccountIban,
@@ -335,8 +334,21 @@ RENAMED_COMMANDS: dict[str, str] = {
     "get-config": "config get",
     "list-settings": "setting list",
     "set-setting": "setting set",
+    "add-account": "account add",
+    "list-accounts": "account list [ACCOUNT]",
+    "rename-account": "account rename",
+    "move-account": "account move",
+    "set-account-iban": "account set-iban",
+    "add-unit": "unit add",
+    "list-units": "unit list",
+    "rename-unit": "unit rename",
+    "fetch-prices": "price fetch",
+    "set-price-source": "price set-source",
+    "list-importer-plugins": "plugin list",
 }
-REMOVED_COMMANDS: dict[str, str] = {}
+REMOVED_COMMANDS: dict[str, str] = {
+    "list-child-accounts": "account list ACCOUNT",
+}
 
 
 def _old_name_error(name: str) -> click.ClickException | None:
@@ -384,6 +396,26 @@ def setting_group() -> None:
 
     This device's own config file, config.toml, is under `kohle-cli config`.
     """
+
+
+@cli.group(name="account")
+def account_group() -> None:
+    """Accounts: add, list, rename, move and set the IBAN."""
+
+
+@cli.group(name="unit")
+def unit_group() -> None:
+    """Units: currencies and securities."""
+
+
+@cli.group(name="price")
+def price_group() -> None:
+    """Prices of units: fetch them and set where they come from."""
+
+
+@cli.group(name="plugin")
+def plugin_group() -> None:
+    """Installed plugins."""
 
 
 def _init_file_path() -> Path:
@@ -612,13 +644,13 @@ def list_sampling_rules_cmd(make_session):
     click.echo(res.unwrap())
 
 
-@cli.command(writes=True)
+@account_group.command(name="add", writes=True)
 @click.argument("name")
 @click.option("--type", "account_type", type=click.Choice([t.name for t in AccountType]), default="expense")
 @click.option("--iban", default=None)
 @click.option("--parent", default=None, help="Name of the parent account, for virtual sub-accounts")
 @click.pass_obj
-def add_account_cmd(make_session, name: str, account_type: str, iban: str | None, parent: str | None):
+def account_add_cmd(make_session, name: str, account_type: str, iban: str | None, parent: str | None):
     """Add an account."""
     add_account = AddAccount(make_session())
     res = add_account.execute(name, AccountType[account_type], iban, parent)
@@ -633,11 +665,11 @@ def _looked_up[E: Exception](found: Result[int, E]) -> int:
     return found.unwrap()
 
 
-@cli.command(writes=True)
+@account_group.command(name="rename", writes=True)
 @click.argument("old")
 @click.argument("new")
 @click.pass_obj
-def rename_account_cmd(make_session, old: str, new: str):
+def account_rename_cmd(make_session, old: str, new: str):
     """Rename an account."""
     account_id = _looked_up(FindAccountId(make_session()).execute(old))
     res = RenameAccount(make_session()).execute(account_id, new)
@@ -646,12 +678,12 @@ def rename_account_cmd(make_session, old: str, new: str):
     click.echo(renamed_account_text(res.unwrap()))
 
 
-@cli.command(writes=True)
+@account_group.command(name="set-iban", writes=True)
 @click.argument("account")
 @click.argument("iban", required=False)
 @click.option("--clear", is_flag=True, help="Remove the IBAN")
 @click.pass_obj
-def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
+def account_set_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
     """Set or clear an account's IBAN."""
     if clear == (iban is not None):
         raise click.BadParameter("give exactly one of IBAN and --clear")
@@ -662,12 +694,12 @@ def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bo
     click.echo(set_iban_text(account, res.unwrap()))
 
 
-@cli.command(writes=True)
+@account_group.command(name="move", writes=True)
 @click.argument("account")
 @click.argument("parent", required=False)
 @click.option("--top-level", is_flag=True, help="Take the account out from under its parent")
 @click.pass_obj
-def move_account_cmd(make_session, account: str, parent: str | None, top_level: bool):
+def account_move_cmd(make_session, account: str, parent: str | None, top_level: bool):
     """Move an account under another parent, or to the top level."""
     if top_level == (parent is not None):
         raise click.BadParameter("give exactly one of PARENT and --top-level")
@@ -679,10 +711,10 @@ def move_account_cmd(make_session, account: str, parent: str | None, top_level: 
     click.echo(moved_account_text(account, parent, res.unwrap().changed))
 
 
-@cli.command(writes=False)
+@account_group.command(name="list", writes=False)
 @click.argument("account", required=False)
 @click.pass_obj
-def list_accounts_cmd(make_session, account: str | None):
+def account_list_cmd(make_session, account: str | None):
     """List the accounts as a tree, or one account and its sub-accounts."""
     list_accounts = ListAccount(make_session())
     res = list_accounts.execute()
@@ -700,25 +732,12 @@ def list_accounts_cmd(make_session, account: str | None):
     click.echo(tabulate(rows, headers="keys"))
 
 
-@cli.command(writes=False)
-@click.argument("parent_name")
-@click.pass_obj
-def list_child_accounts_cmd(make_session, parent_name: str):
-    """List the child accounts of an account."""
-    list_children = ListChildAccounts(make_session())
-    res = list_children.execute(parent_name)
-    if res.is_err:
-        raise click.ClickException(str(res.unwrap_err()))
-    for a in res.unwrap():
-        click.echo(f"{a.id}: name={a.name}, type={a.type.name}")
-
-
-@cli.command(writes=True)
+@unit_group.command(name="add", writes=True)
 @click.argument("identifier")
 @click.argument("name")
 @click.option("--kind", type=click.Choice([k.name for k in UnitKind]), default="security")
 @click.pass_obj
-def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
+def unit_add_cmd(make_session, identifier: str, name: str, kind: str):
     """Add a unit, such as a currency or a security."""
     add_unit = AddUnit(make_session())
     res = add_unit.execute(identifier, name, UnitKind[kind])
@@ -727,11 +746,11 @@ def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
     click.echo(f"Added unit {identifier} ({kind}) with id {res.unwrap().id}")
 
 
-@cli.command(writes=True)
+@unit_group.command(name="rename", writes=True)
 @click.argument("identifier")
 @click.argument("name")
 @click.pass_obj
-def rename_unit_cmd(make_session, identifier: str, name: str):
+def unit_rename_cmd(make_session, identifier: str, name: str):
     """Change a unit's display name."""
     unit_id = _looked_up(FindUnitId(make_session()).execute(identifier))
     res = RenameUnit(make_session()).execute(unit_id, name)
@@ -744,9 +763,9 @@ def rename_unit_cmd(make_session, identifier: str, name: str):
     click.echo(f"Renamed unit {identifier} to {edited.after}")
 
 
-@cli.command(writes=False)
+@unit_group.command(name="list", writes=False)
 @click.pass_obj
-def list_units_cmd(make_session):
+def unit_list_cmd(make_session):
     """List the units."""
     list_units = ListUnits(make_session())
     res = list_units.execute()
@@ -756,8 +775,8 @@ def list_units_cmd(make_session):
         click.echo(f"{u.id}: {u.identifier} ({u.kind.name}) {u.name}")
 
 
-@cli.command(writes=False)
-def list_importer_plugins():
+@plugin_group.command(name="list", writes=False)
+def plugin_list_cmd():
     """List the installed statement importer plugins."""
     plugins = load_plugins()
 
@@ -1732,7 +1751,7 @@ def settle_up_cmd(make_session, group_name: str | None):
         )
 
 
-@cli.command(writes=True)
+@price_group.command(name="set-source", writes=True)
 @click.argument("unit")
 @click.argument("plugin")
 @click.argument("symbol")
@@ -1741,7 +1760,7 @@ def settle_up_cmd(make_session, group_name: str | None):
     help="Currency the symbol's closes are quoted in: EUR or an existing currency unit",
 )
 @click.pass_obj
-def set_price_source_cmd(make_session, unit: str, plugin: str, symbol: str, quote_currency: str):
+def price_set_source_cmd(make_session, unit: str, plugin: str, symbol: str, quote_currency: str):
     """Choose the price plugin, symbol and quote currency for a unit."""
     res = SetPriceSource(make_session()).execute(
         unit, plugin, symbol, sorted(load_price_plugins()), quote_currency
@@ -1806,9 +1825,9 @@ def _fetch_row(outcome: FetchOutcome) -> dict[str, str]:
             assert_never(outcome)
 
 
-@cli.command(writes=True)
+@price_group.command(name="fetch", writes=True)
 @click.pass_obj
-def fetch_prices_cmd(make_session):
+def price_fetch_cmd(make_session):
     """Fetch prices from the configured price sources."""
     targets_res = ListPriceTargets(make_session()).execute()
     if targets_res.is_err:

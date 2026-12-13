@@ -38,10 +38,10 @@ transaction. Cash in the base currency is stored at price 1, so cash lines
 and asset lines have the same shape and reporting never branches on which
 kind it is. Prices fetched later live in their own table and are read only by
 reporting, never by transaction recording — a recorded entry must not depend
-on what a price source said on any particular day. `fetch-prices` is the only
+on what a price source said on any particular day. `kohle-cli price fetch` is the only
 writer of that table. It calls price plugins, a second plugin kind in the same
 entry-point group as the importers, each unit bound to exactly one plugin and
-symbol by `set-price-source`. `balance` and `net-worth` value holdings at the
+symbol by `kohle-cli price set-source`. `balance` and `net-worth` value holdings at the
 latest stored close, marking stale and missing prices, through
 `kohle/use_cases/reporting.py`; that module is separate because a test forbids
 `journal.py` from touching prices, and `prices.py` holds the writers. `budget` and `spending` read no prices; they live in

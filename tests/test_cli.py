@@ -44,7 +44,7 @@ def test_injected_factory_is_used_and_real_db_is_untouched(
     monkeypatch.setattr("kohle.app.cli.cli.ledger_path", forbidden_ledger_path)
 
     runner = CliRunner()
-    result = runner.invoke(cli, ["add-account", "Alice", "--type", "asset"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "add", "Alice", "--type", "asset"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "Added account Alice" in result.output
@@ -62,15 +62,15 @@ def test_default_obj_opens_the_ledger_at_the_resolved_path(monkeypatch: pytest.M
     monkeypatch.setattr("kohle.app.cli.cli.ledger_path", resolved)
 
     runner = CliRunner()
-    runner.invoke(cli, ["list-accounts"])
+    runner.invoke(cli, ["account", "list"])
 
     assert resolved.called
 
 
 def test_record_posts_an_entry_and_reports_success(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Unallocated", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Unallocated", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -87,7 +87,7 @@ def test_record_posts_an_entry_and_reports_success(session_factory: sessionmaker
 
 def test_record_unknown_account_prints_readable_message(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -101,8 +101,8 @@ def test_record_unknown_account_prints_readable_message(session_factory: session
 
 def test_balance_renders_one_row_per_unit(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
     runner.invoke(
         cli,
         ["record", "2026-03-01", "Aldi", "80", "--from", "Checking", "--to", "Groceries"],
@@ -120,8 +120,8 @@ def test_balance_renders_one_row_per_unit(session_factory: sessionmaker) -> None
 
 def test_balance_shows_total_row_for_single_base_currency_unit(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
     runner.invoke(
         cli,
         ["record", "2026-03-01", "Aldi", "80", "--from", "Checking", "--to", "Groceries"],
@@ -172,7 +172,7 @@ def test_balance_omits_total_row_for_multiple_units(session_factory: sessionmake
 
 def test_balance_empty_account_prints_no_holdings(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
 
     result = runner.invoke(cli, ["balance", "Groceries"], obj=session_factory)
 
@@ -189,8 +189,8 @@ def test_balance_renders_none_average_cost_as_dash_without_breaking_other_rows(
     # column (regression: EUR row would render "1.00000000" instead of
     # "1.00") — passing None through with missingval avoids that.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
     runner.invoke(
         cli,
         ["record", "2026-03-01", "Aldi", "80", "--from", "Checking", "--to", "Groceries"],
@@ -209,9 +209,9 @@ def test_balance_renders_none_average_cost_as_dash_without_breaking_other_rows(
 
 def test_record_cross_unit_purchase_posts_the_etf_example(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -234,9 +234,9 @@ def test_record_cross_unit_purchase_posts_the_etf_example(session_factory: sessi
 
 def test_record_cross_unit_sale_is_expressible(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -254,8 +254,8 @@ def test_record_cross_unit_sale_is_expressible(session_factory: sessionmaker) ->
 
 def test_record_rejects_both_from_unit_and_to_unit(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -273,8 +273,8 @@ def test_record_rejects_both_from_unit_and_to_unit(session_factory: sessionmaker
 
 def test_record_rejects_to_price_without_to_unit(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -292,8 +292,8 @@ def test_record_rejects_to_price_without_to_unit(session_factory: sessionmaker) 
 
 def test_record_rejects_from_price_without_from_unit(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -313,9 +313,9 @@ def test_record_rejects_to_unit_without_to_price(session_factory: sessionmaker) 
     # Regression guard: --to-unit alone must not silently default the price
     # to 1 — that books a security at a nonsense price and still balances.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -335,9 +335,9 @@ def test_record_rejects_from_unit_without_from_price(session_factory: sessionmak
     # Regression guard, sale direction: --from-unit alone must not silently
     # default the price to 1 either.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Broker", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Broker", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "IE00B4L5Y983", "Core MSCI World"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -355,10 +355,10 @@ def test_record_rejects_from_unit_without_from_price(session_factory: sessionmak
 
 def test_record_split_posts_a_three_way_shared_expense(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Alice", "--type", "expense"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Bob", "--type", "expense"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "EUR", "Euro"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Alice", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Bob", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "EUR", "Euro"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -380,8 +380,8 @@ def test_record_split_fewer_than_two_lines_surfaces_empty_entry_readably(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "EUR", "Euro"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "EUR", "Euro"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -397,9 +397,9 @@ def test_record_split_duplicate_line_surfaces_actionable_message_not_raw_sql(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
-    runner.invoke(cli, ["add-unit", "EUR", "Euro"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["unit", "add", "EUR", "Euro"], obj=session_factory)
 
     result = runner.invoke(
         cli,
@@ -467,13 +467,13 @@ def test_record_split_non_numeric_price_names_the_offending_value(session_factor
 
 def test_list_accounts_renders_nesting_with_connectors_not_spaces(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
+        cli, ["account", "add", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
     )
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     assert result.exit_code == 0
     lines = result.output.splitlines()
@@ -484,12 +484,12 @@ def test_list_accounts_renders_nesting_with_connectors_not_spaces(session_factor
 
 def test_list_accounts_distinguishes_parent_from_leaf(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
+        cli, ["account", "add", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
     )
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     lines = result.output.splitlines()
     cash_line = next(line for line in lines if line.startswith("Cash"))
@@ -500,10 +500,10 @@ def test_list_accounts_distinguishes_parent_from_leaf(session_factory: sessionma
 
 def test_list_accounts_puts_parentless_accounts_at_top_level(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     lines = result.output.splitlines()
     assert any(line.startswith("Checking") for line in lines)
@@ -517,10 +517,10 @@ def test_list_accounts_shows_a_new_root_as_a_distinct_top_level_branch(
     # account with no parent is its own top-level branch, sibling to the
     # others, which is exactly what the People root needs and nothing more.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "People", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "People", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     lines = result.output.splitlines()
     assert any(line.startswith("Checking") for line in lines)
@@ -532,10 +532,10 @@ def test_person_account_created_under_people_can_be_posted_to(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "People", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "People", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Alice", "--type", "asset", "--parent", "People"], obj=session_factory
+        cli, ["account", "add", "Alice", "--type", "asset", "--parent", "People"], obj=session_factory
     )
 
     result = runner.invoke(
@@ -554,15 +554,15 @@ def test_person_account_created_under_people_can_be_posted_to(
 
 def test_list_accounts_renders_three_level_nesting(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Envelopes", "--type", "asset", "--parent", "Cash"], obj=session_factory
+        cli, ["account", "add", "Envelopes", "--type", "asset", "--parent", "Cash"], obj=session_factory
     )
     runner.invoke(
-        cli, ["add-account", "Groceries", "--type", "expense", "--parent", "Envelopes"], obj=session_factory
+        cli, ["account", "add", "Groceries", "--type", "expense", "--parent", "Envelopes"], obj=session_factory
     )
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     lines = result.output.splitlines()
     envelopes_line = next(line for line in lines if "Envelopes" in line)
@@ -574,10 +574,10 @@ def test_list_accounts_renders_three_level_nesting(session_factory: sessionmaker
 def test_list_accounts_keeps_type_and_iban_columns_visible(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     runner.invoke(
-        cli, ["add-account", "Checking", "--type", "asset", "--iban", "DE123"], obj=session_factory
+        cli, ["account", "add", "Checking", "--type", "asset", "--iban", "DE123"], obj=session_factory
     )
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     assert "asset" in result.output
     assert "DE123" in result.output
@@ -587,13 +587,13 @@ def test_list_accounts_with_account_argument_roots_the_tree_at_a_subtree(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Cash", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Cash", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
+        cli, ["account", "add", "Groceries", "--type", "expense", "--parent", "Cash"], obj=session_factory
     )
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-accounts", "Cash"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list", "Cash"], obj=session_factory)
 
     assert "Checking" not in result.output
     assert "Cash" in result.output
@@ -602,9 +602,9 @@ def test_list_accounts_with_account_argument_roots_the_tree_at_a_subtree(
 
 def test_list_accounts_unknown_name_reports_the_miss(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-accounts", "Nope"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list", "Nope"], obj=session_factory)
 
     assert result.exit_code == 1
     assert result.output.strip() == "Error: Account 'Nope' not found"
@@ -615,7 +615,7 @@ def test_list_accounts_empty_ledger_says_so_instead_of_printing_a_blank_line(
 ) -> None:
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["list-accounts"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "list"], obj=session_factory)
 
     assert result.output.strip() != ""
     assert result.output.strip() == "No accounts"
@@ -623,9 +623,9 @@ def test_list_accounts_empty_ledger_says_so_instead_of_printing_a_blank_line(
 
 def test_failing_command_exits_non_zero_and_writes_to_stderr(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    result = runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
     assert result.exit_code != 0
     assert "Error: Account Checking already exists" in result.stderr
@@ -645,7 +645,7 @@ def test_list_operations_shows_group_time_label_undo_status_and_change(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(cli, ["list-operations"], obj=session_factory)
 
@@ -654,15 +654,15 @@ def test_list_operations_shows_group_time_label_undo_status_and_change(
     assert header.split() == ["group", "time", "label", "undo", "change"]
     row = _data_rows(result.output)[0].split()
     assert row[0] == "1"
-    assert row[3:] == ["add-account", "Checking", "accounts", "1", "created"]
+    assert row[3:] == ["account", "add", "Checking", "accounts", "1", "created"]
 
 
 def test_list_operations_orders_most_recent_transaction_first_steps_in_order(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
     # First record auto-creates the base-currency unit inside the same
     # transaction as the entry, so its group has two steps in the order
     # they happened: the unit, then the entry that uses it.
@@ -690,7 +690,7 @@ def test_list_operations_orders_most_recent_transaction_first_steps_in_order(
 
 def test_list_operations_is_read_only(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
     session = session_factory()
     try:
@@ -715,8 +715,8 @@ def test_entries_in_period_shows_the_counterparty(session_factory: sessionmaker)
     # database. Seeded through the ORM rather than a CLI command because only
     # an import produces one, and that needs a plugin.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
 
     session = session_factory()
     try:
@@ -754,8 +754,8 @@ def test_entries_in_period_renders_a_missing_counterparty_as_dash(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Groceries", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Groceries", "--type", "expense"], obj=session_factory)
     runner.invoke(
         cli,
         ["record", "2026-03-01", "Aldi", "80", "--from", "Checking", "--to", "Groceries"],
@@ -807,12 +807,12 @@ def test_list_unclassified_shows_the_fallen_through_line(session_factory: sessio
     # Seeded through the ORM rather than through import-statement: only an
     # import produces a classification, and that needs a plugin.
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Unclassified Expense", "--type", "expense"], obj=session_factory
+        cli, ["account", "add", "Unclassified Expense", "--type", "expense"], obj=session_factory
     )
     runner.invoke(
-        cli, ["add-account", "Unclassified Income", "--type", "income"], obj=session_factory
+        cli, ["account", "add", "Unclassified Income", "--type", "income"], obj=session_factory
     )
 
     session = session_factory()
@@ -891,11 +891,11 @@ def _seed_imported_dinner(session_factory: sessionmaker) -> int:
 
 def _seed_split_line_ledger(session_factory: sessionmaker) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "Checking", "--type", "asset"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "Eating out", "--type", "expense"], obj=session_factory)
-    runner.invoke(cli, ["add-account", "People", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "Eating out", "--type", "expense"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "People", "--type", "asset"], obj=session_factory)
     runner.invoke(
-        cli, ["add-account", "Alice", "--type", "asset", "--parent", "People"], obj=session_factory
+        cli, ["account", "add", "Alice", "--type", "asset", "--parent", "People"], obj=session_factory
     )
 
 
@@ -952,7 +952,7 @@ def test_who_owes_what_cli_empty_ledger_prints_the_house_style_message(
     session_factory: sessionmaker,
 ) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["add-account", "People", "--type", "asset"], obj=session_factory)
+    runner.invoke(cli, ["account", "add", "People", "--type", "asset"], obj=session_factory)
 
     result = runner.invoke(cli, ["who-owes-what"], obj=session_factory)
 
@@ -968,7 +968,7 @@ def test_who_owes_what_cli_lists_every_person_and_breaks_down_by_group(
     runner = CliRunner()
     # A person never split against still shows up, distinct from a settled one.
     runner.invoke(
-        cli, ["add-account", "Bob", "--type", "asset", "--parent", "People"], obj=session_factory
+        cli, ["account", "add", "Bob", "--type", "asset", "--parent", "People"], obj=session_factory
     )
     runner.invoke(cli, ["add-group", "Italy trip"], obj=session_factory)
     result = runner.invoke(

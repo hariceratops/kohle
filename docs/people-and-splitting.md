@@ -14,16 +14,16 @@ is classified, so the dinner is still in `Unclassified Expense`.
 
 A person is an ordinary account under `People`, the root every fresh ledger
 starts with. It is an `asset` account because what a person owes you is
-something you are owed. Create one with `add-account` and `--parent People`:
+something you are owed. Create one with `kohle-cli account add` and `--parent People`:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account               type     iban
 --------------------  -------  ------
 Checking              asset    -
@@ -45,11 +45,11 @@ first column, and the dinner is entry 4. `--mine` states your share and each
 `--share PERSON:AMOUNT` adds a person's, repeated for more than one person:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli split-line 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
@@ -79,13 +79,13 @@ classification to split against. Each of these fails with an error rather than
 a traceback, and nothing is changed:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli split-line 4 --mine 32 --share Jonas:40
 Error: Split shares sum to 72, not the line's 64
@@ -125,11 +125,11 @@ single step, so a failure anywhere leaves the previous split in place.
 `unsplit-line` removes a split entirely, and a second one finds nothing to undo:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli split-line 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
@@ -166,11 +166,11 @@ the history to show the change.
 deleted and the line is back as imported:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli split-line 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
@@ -196,13 +196,13 @@ does not exist fails, so a typo cannot quietly start a second group with a
 similar spelling. `--group` goes on `split-line`:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
@@ -229,11 +229,11 @@ moves it.
 `split-line --group` and `settle-up --group` find it by the new name:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
@@ -273,13 +273,13 @@ breaks the view down into one block per group, including a group with no splits
 yet, so it also lists your groups:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
@@ -317,13 +317,13 @@ differently. Splits with no group appear in neither block.
 balance to zero. A balance that is already zero needs none:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli settle-up
 No transfers needed
@@ -348,13 +348,13 @@ current balances afresh each time. Recording the payment is a normal
 update:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli split-line 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
@@ -380,13 +380,13 @@ against a 20 share, is owed 10; Jonas settles with both at once, and a negative
 balance turns `you` into the payer when it is yours to pay:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli split-line 4 --mine 24 --share Jonas:20 --share Mira:20
 Split entry 4: 24 own, Jonas 20, Mira 20
@@ -416,13 +416,13 @@ recomputed as the negation of just that subset. An unknown group fails
 rather than suggesting nothing:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-account Mira --type asset --parent People
+$ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1

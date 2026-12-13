@@ -27,7 +27,7 @@ def test_init_then_list_accounts_and_list_states(write_init_toml, run_init) -> N
 
     assert result.exit_code == 0, result.output
     assert db.is_file()
-    accounts = CliRunner().invoke(cli, ["list-accounts"])
+    accounts = CliRunner().invoke(cli, ["account", "list"])
     assert accounts.exit_code == 0, accounts.output
     assert "People" in accounts.output
     states = CliRunner().invoke(cli, ["list-states"])

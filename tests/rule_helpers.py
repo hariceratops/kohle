@@ -22,11 +22,11 @@ def add_rule(session: Session, pattern: str, account: str) -> Rule:
 
 
 def add_child_below_the_use_case(session: Session, name: str, parent_name: str) -> None:
-    """Give a rule's account a child, which `add-account` refuses: a ledger from
+    """Give a rule's account a child, which `account add` refuses: a ledger from
     before it did, for the defences that still have to cope with one."""
 
     def use_case(ctx: DbTransactionContext):
-        ctx.label = f"add-account {name}"
+        ctx.label = f"account add {name}"
         parent = get_account_by_name_service(ctx, parent_name).unwrap()
         return add_account_service(ctx, name, AccountType.expense, None, parent.id)
 

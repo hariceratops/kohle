@@ -36,6 +36,7 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.services.classification_services import rerun_candidates_service
 from kohle.use_cases import settings
 from kohle.use_cases.prices import ListPriceTargets
+from tests.cli_tree import command_path, leaf_commands
 from tests.pre_feature_baseline import TODAY
 from tests.undo_baseline import run_script
 
@@ -72,10 +73,9 @@ _READ_ARGV: list[list[str]] = [
     ["list-caps"],
     ["budget", "--from", "2026-01-01"],
     ["spending", "--from", "2026-01-01", "--to", "2026-01-31"],
-    ["list-accounts"],
-    ["list-child-accounts", "Savings"],
-    ["list-units"],
-    ["list-importer-plugins"],
+    ["account", "list"],
+    ["unit", "list"],
+    ["plugin", "list"],
     ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
     ["balance", "Checking"],
     ["balance", "Depot"],
@@ -110,7 +110,7 @@ def _reads(session_factory: sessionmaker) -> list[tuple[str, int, str]]:
     for argv in _READ_ARGV:
         result = runner.invoke(cli, argv, obj=session_factory)
         seen.append((" ".join(argv), result.exit_code, result.output))
-    # No command shows the price bindings; what fetch-prices would ask does.
+    # No command shows the price bindings; what price fetch would ask does.
     targets = ListPriceTargets(session_factory()).execute()
     seen.append(("price targets", int(targets.is_err), repr(targets.map(lambda t: (t.by_plugin, t.unbound)))))
     return seen
@@ -166,10 +166,10 @@ def test_the_guard_notices_an_unfiltered_read_of_each_table(built: sessionmaker,
 
 
 def test_the_guard_reads_every_command_that_opens_the_ledger() -> None:
-    commands: Mapping[str, Any] = cli.commands
+    commands: Mapping[str, Any] = leaf_commands()
     reading = {name for name, command in commands.items() if command.opens_ledger and not command.writes}
 
-    assert {argv[0] for argv in _READ_ARGV} == reading
+    assert {command_path(argv) for argv in _READ_ARGV} == reading
 
 
 def _dummy(column: Column) -> object:

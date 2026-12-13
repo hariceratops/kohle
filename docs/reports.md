@@ -24,32 +24,32 @@ deposit, which does not matter for the reports.
 `net-worth` totals your own accounts and what people owe you, valued in euros.
 Each holding is shown twice: at cost, which is what you recorded, and at
 market, which is the quantity times the latest stored close. The close comes
-from the price history that `fetch-prices` fills, and reports never fetch (see
+from the price history that `kohle-cli price fetch` fills, and reports never fetch (see
 [Prices](prices.md)).
 
 Here the ledger also lends 16 euros to Jonas, who lives under the `People`
 branch:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 6
 $ kohle-cli record 2026-05-20 "Lent to Jonas" 16 --from Checking --to Jonas
 Recorded 16 EUR: credited Checking, debited Jonas
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -85,7 +85,7 @@ fifteen days old, is the one estimate above.
 ### A wrong close
 
 A close that should not have been stored is removed by undoing the
-`fetch-prices` run that stored it (see [Undo and redo](undo.md)). Reports then
+`kohle-cli price fetch` run that stored it (see [Undo and redo](undo.md)). Reports then
 read as if that run had never happened, for every date, and the right close can
 be fetched. The whole run is undone, with every close it stored. Here the first
 price file has a slip in `ACME`'s close:
@@ -98,17 +98,17 @@ ACME,2026-06-16,1105.00
 
 <!-- docs: uses prices-slip.csv -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ KOHLE_PRICE_FILE=prices-slip.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices-slip.csv kohle-cli price fetch
 unit    source     outcome    date          close  detail
 ------  ---------  ---------  ----------  -------  -------------
 ACME    file:ACME  priced     2026-06-16     1105  previous none
@@ -120,8 +120,8 @@ ACME         10.00  1105.00  2026-06-16          11050.00  fresh             100
 Market value: 11050.00
 0 of 1 holdings estimated
 $ kohle-cli undo
-Undid group 7: fetch-prices (1 closes)
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+Undid group 7: price fetch (1 closes)
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source     outcome    date          close  detail
 ------  ---------  ---------  ----------  -------  -------------
 ACME    file:ACME  priced     2026-06-16    110.5  previous none
@@ -191,21 +191,21 @@ sale against the oldest lots first, which is first in, first out (FIFO), per
 depot. Lots are rebuilt on every run and never stored.
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -293,17 +293,17 @@ Take a remittance of 90,000 rupees for 1,000 euros, a purchase of 50 shares at
 with a recorded rate of 0.0104 euros per rupee:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account IndianBank --type asset
+$ kohle-cli account add IndianBank --type asset
 Added account IndianBank (asset) with id 3
-$ kohle-cli add-account Demat --type asset
+$ kohle-cli account add Demat --type asset
 Added account Demat (asset) with id 4
-$ kohle-cli add-account DematCash --type asset
+$ kohle-cli account add DematCash --type asset
 Added account DematCash (asset) with id 5
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
-$ kohle-cli add-unit INFY "Infosys" --kind security
+$ kohle-cli unit add INFY "Infosys" --kind security
 Added unit INFY (security) with id 2
 $ kohle-cli record 2026-03-05 "Remittance" 90000 --from Checking --to IndianBank --to-unit INR --total 1000
 Recorded 90000 INR for 1000 EUR: credited Checking, debited IndianBank
@@ -337,23 +337,23 @@ is ignored. Selling from the second depot afterwards therefore charges the
 cost of the lot you bought, not the price of the move:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli add-account Depot2 --type asset
+$ kohle-cli account add Depot2 --type asset
 Added account Depot2 (asset) with id 6
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -415,21 +415,21 @@ day, role `salary`, of each month. Pass `--from` and `--to` to get the same rows
 whenever you run it:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -478,7 +478,7 @@ as `net-worth` does. Closes and rates need not share a date.
 
 That is why the history is flat at cost while the market column moves: buying
 shares swaps cash for shares at the same value, and the market column only moves
-once there is a close to value them at. `fetch-prices` stores only the latest
+once there is a close to value them at. `kohle-cli price fetch` stores only the latest
 close and does not backfill, so the history shows market movement only from the
 closes you have fetched: from 2 June for `GLOBEX` and from 16 June for `ACME`,
 and every earlier row is valued at cost. The
@@ -502,21 +502,21 @@ past month. `list-sampling-rules` prints it. The default is
 `mid-month: day 15; salary: last workday`:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -655,7 +655,7 @@ can move a date.
 needing a cap. A row's figure is debits minus credits on the account and
 everything under it, so a refund lowers its category, and an account with no
 entry in the range has no row. A category is printed with its sub-accounts
-beneath it, as `list-accounts` prints a tree, and the figure of a category is
+beneath it, as `kohle-cli account list` prints a tree, and the figure of a category is
 the sum of its sub-accounts. The top level is every expense account that has no
 expense account above it. `Unclassified Expense` is its own top-level row, and
 accounts under `People` are left out.
@@ -672,17 +672,17 @@ they came from, as in `budget`, and no price is read. For a capped account,
 [`budget`](budgeting.md#the-budget-report).
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Food --type expense
+$ kohle-cli account add Food --type expense
 Added account Food (expense) with id 3
-$ kohle-cli add-account Groceries --type expense --parent Food
+$ kohle-cli account add Groceries --type expense --parent Food
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Restaurants --type expense --parent Food
+$ kohle-cli account add Restaurants --type expense --parent Food
 Added account Restaurants (expense) with id 5
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 6
-$ kohle-cli add-account Gifts --type expense
+$ kohle-cli account add Gifts --type expense
 Added account Gifts (expense) with id 7
 $ kohle-cli record 2026-06-01 "June rent" 600 --from Checking --to Rent
 Recorded 600 EUR: credited Checking, debited Rent

@@ -164,13 +164,13 @@ def _patched_entry_points(
 
 
 _SCRIPT: list[list[str]] = [
-    ["add-account", "Depot", "--type", "asset"],
-    ["add-account", "Cash", "--type", "asset"],
-    ["add-account", "Broker", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-unit", "X1", "Thing", "--kind", "security"],
-    ["add-unit", "DE0005190003", "BMW", "--kind", "security"],
+    ["account", "add", "Depot", "--type", "asset"],
+    ["account", "add", "Cash", "--type", "asset"],
+    ["account", "add", "Broker", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["unit", "add", "X1", "Thing", "--kind", "security"],
+    ["unit", "add", "DE0005190003", "BMW", "--kind", "security"],
     ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     [
         "import-statement", "kohle-simple-broker", "Cash", "Broker",
@@ -180,8 +180,8 @@ _SCRIPT: list[list[str]] = [
     ["balance", "Cash"],
     ["net-worth"],
     ["list-operations"],
-    ["list-importer-plugins"],
-    ["list-units"],
+    ["plugin", "list"],
+    ["unit", "list"],
 ]
 
 
@@ -230,18 +230,18 @@ def test_third_plugin_binds_and_fetches_without_core_changes(
     factory = session_factory
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     ]
     for args in setup:
         result = runner.invoke(cli, args, obj=factory)
         assert result.exit_code == 0, result.output
 
-    bound = runner.invoke(cli, ["set-price-source", "X1", "third", "XYZ"], obj=factory)
-    fetched = runner.invoke(cli, ["fetch-prices"], obj=factory)
+    bound = runner.invoke(cli, ["price", "set-source", "X1", "third", "XYZ"], obj=factory)
+    fetched = runner.invoke(cli, ["price", "fetch"], obj=factory)
 
     assert bound.exit_code == 0, bound.output
     assert fetched.exit_code == 0, fetched.output
@@ -254,11 +254,11 @@ def test_third_plugin_binds_and_fetches_without_core_changes(
 def test_reports_leave_prices_and_operations_untouched(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "People", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     ]
     for args in setup:
@@ -288,11 +288,11 @@ def test_reports_leave_prices_and_operations_untouched(session_factory: sessionm
 def test_new_reports_leave_prices_operations_and_groups_untouched(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "People", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
         ["record", "2026-01-03", "sell", "4", "--from", "Depot", "--to", "Cash", "--from-unit", "X1", "--from-price", "6"],
     ]

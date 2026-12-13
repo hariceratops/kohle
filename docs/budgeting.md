@@ -41,13 +41,13 @@ A negative amount has to follow `--` so it is not read as an option, and
 `--from` must then come before the `--`:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
-$ kohle-cli add-account Restaurants --type expense
+$ kohle-cli account add Restaurants --type expense
 Added account Restaurants (expense) with id 4
-$ kohle-cli add-account Internet --type expense
+$ kohle-cli account add Internet --type expense
 Added account Internet (expense) with id 5
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
@@ -120,9 +120,9 @@ the group that set it, whose number `list-operations` shows, and once the cap is
 set at the right date March is one period:
 
 ```console
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 2
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 3
 $ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
@@ -179,15 +179,15 @@ the imported statement. The ranges in the second and third reports are narrower
 than the periods they show, so those periods come out whole all the same:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Groceries --type expense
+$ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 3
-$ kohle-cli add-account Restaurants --type expense
+$ kohle-cli account add Restaurants --type expense
 Added account Restaurants (expense) with id 4
-$ kohle-cli add-account Internet --type expense
+$ kohle-cli account add Internet --type expense
 Added account Internet (expense) with id 5
-$ kohle-cli add-account Fitness --type expense
+$ kohle-cli account add Fitness --type expense
 Added account Fitness (expense) with id 6
 $ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported

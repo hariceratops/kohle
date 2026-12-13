@@ -1,4 +1,4 @@
-"""`set-account-iban`, and the normalised IBAN check on `add-account`.
+"""`account set-iban`, and the normalised IBAN check on `account add`.
 
 Issue 148. Design `dev/design/edit-and-update.md` §4, §9 and §13.1.
 """
@@ -62,15 +62,15 @@ def _labels(session_factory: sessionmaker) -> list[str]:
 
 
 def _add(session_factory: sessionmaker, name: str, iban: str | None = None) -> None:
-    _ok(session_factory, "add-account", name, "--type", "asset", *(["--iban", iban] if iban else []))
+    _ok(session_factory, "account", "add", name, "--type", "asset", *(["--iban", iban] if iban else []))
 
 
 @pytest.mark.parametrize(
     ("old", "new", "label"),
     [
-        (None, _SPACED, f"set-account-iban Checking: - → {_SPACED}"),
-        (_OTHER, _SPACED, f"set-account-iban Checking: {_OTHER} → {_SPACED}"),
-        (_OTHER, None, f"set-account-iban Checking: {_OTHER} → -"),
+        (None, _SPACED, f"account set-iban Checking: - → {_SPACED}"),
+        (_OTHER, _SPACED, f"account set-iban Checking: {_OTHER} → {_SPACED}"),
+        (_OTHER, None, f"account set-iban Checking: {_OTHER} → -"),
     ],
     ids=["set", "replace", "clear"],
 )
@@ -99,8 +99,8 @@ def test_a_change_is_one_labelled_group_that_undoes_and_redoes(
 def test_the_cli_says_what_it_did(session_factory: sessionmaker) -> None:
     _add(session_factory, "Checking")
 
-    assert _ok(session_factory, "set-account-iban", "Checking", _SPACED) == f"Set the IBAN of Checking to {_SPACED}\n"
-    assert _ok(session_factory, "set-account-iban", "Checking", "--clear") == "Cleared the IBAN of Checking\n"
+    assert _ok(session_factory, "account", "set-iban", "Checking", _SPACED) == f"Set the IBAN of Checking to {_SPACED}\n"
+    assert _ok(session_factory, "account", "set-iban", "Checking", "--clear") == "Cleared the IBAN of Checking\n"
 
 
 @pytest.mark.parametrize(
@@ -116,7 +116,7 @@ def test_setting_the_current_value_writes_nothing(
     _add(session_factory, "Checking", held)
     before = _snapshot(session_factory)
 
-    assert _ok(session_factory, "set-account-iban", "Checking", *args) == message
+    assert _ok(session_factory, "account", "set-iban", "Checking", *args) == message
     assert _snapshot(session_factory) == before
 
 
@@ -127,7 +127,7 @@ def test_an_empty_string_is_refused_and_clears_nothing(
 ) -> None:
     _add(session_factory, "Checking", held)
 
-    assert _refused(session_factory, "set-account-iban", "Checking", empty) == "Error: IBAN cannot be empty\n"
+    assert _refused(session_factory, "account", "set-iban", "Checking", empty) == "Error: IBAN cannot be empty\n"
     res = SetAccountIban(session_factory()).execute(_id(session_factory, "Checking"), empty)
     assert isinstance(res.unwrap_err(), EmptyIBAN)
 
@@ -145,8 +145,8 @@ def test_both_commands_refuse_another_accounts_iban(session_factory: sessionmake
     _add(session_factory, "Savings", _SPACED)
     _add(session_factory, "Checking")
 
-    assert _refused(session_factory, "set-account-iban", "Checking", typed) == f"Error: {message}\n"
-    assert _refused(session_factory, "add-account", "Spare", "--iban", typed) == f"Error: {message}\n"
+    assert _refused(session_factory, "account", "set-iban", "Checking", typed) == f"Error: {message}\n"
+    assert _refused(session_factory, "account", "add", "Spare", "--iban", typed) == f"Error: {message}\n"
     res = SetAccountIban(session_factory()).execute(_id(session_factory, "Checking"), typed)
     assert isinstance(res.unwrap_err(), DuplicateIBAN)
 
@@ -154,7 +154,7 @@ def test_both_commands_refuse_another_accounts_iban(session_factory: sessionmake
 def test_an_account_can_respell_its_own_iban(session_factory: sessionmaker) -> None:
     _add(session_factory, "Checking", _PACKED)
 
-    _ok(session_factory, "set-account-iban", "Checking", _SPACED)
+    _ok(session_factory, "account", "set-iban", "Checking", _SPACED)
 
     assert _iban(session_factory, "Checking") == _SPACED
 
@@ -164,7 +164,7 @@ def test_the_iban_of_an_undone_account_is_free(session_factory: sessionmaker) ->
     _add(session_factory, "Savings", _SPACED)
     _ok(session_factory, "undo")
 
-    _ok(session_factory, "set-account-iban", "Checking", _PACKED)
+    _ok(session_factory, "account", "set-iban", "Checking", _PACKED)
 
     assert _iban(session_factory, "Checking") == _PACKED
 
@@ -174,12 +174,12 @@ def test_exactly_one_of_iban_and_clear_is_required(session_factory: sessionmaker
     _add(session_factory, "Checking", _OTHER)
     before = _snapshot(session_factory)
 
-    assert _kohle(session_factory, "set-account-iban", "Checking", *args).exit_code == 2
+    assert _kohle(session_factory, "account", "set-iban", "Checking", *args).exit_code == 2
     assert _snapshot(session_factory) == before
 
 
 def test_a_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker) -> None:
-    assert _refused(session_factory, "set-account-iban", "Checking", _SPACED) == (
+    assert _refused(session_factory, "account", "set-iban", "Checking", _SPACED) == (
         "Error: Account 'Checking' not found\n"
     )
     _add(session_factory, "Checking")
@@ -194,21 +194,21 @@ def test_a_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker)
 # --- Undo and redo keep IBANs unique ----------------------------------------
 
 
-@pytest.mark.parametrize("command", ["set-account-iban", "add-account"])
+@pytest.mark.parametrize("command", ["set-iban", "add"])
 def test_undo_is_refused_when_it_would_restore_a_clash(session_factory: sessionmaker, command: str) -> None:
     _add(session_factory, "Checking", _SPACED)
-    _ok(session_factory, "set-account-iban", "Checking", "--clear")
-    if command == "add-account":
+    _ok(session_factory, "account", "set-iban", "Checking", "--clear")
+    if command == "add":
         _add(session_factory, "Spare", _PACKED)
-        holder = "add-account Spare"
+        holder = "account add Spare"
     else:
         _add(session_factory, "Spare")
-        _ok(session_factory, "set-account-iban", "Spare", _PACKED)
-        holder = f"set-account-iban Spare: - → {_PACKED}"
+        _ok(session_factory, "account", "set-iban", "Spare", _PACKED)
+        holder = f"account set-iban Spare: - → {_PACKED}"
     newest = len(_labels(session_factory))
 
     assert _refused(session_factory, "undo", "2") == (
-        f"Error: Cannot undo group 2 (set-account-iban Checking: {_SPACED} → -): "
+        f"Error: Cannot undo group 2 (account set-iban Checking: {_SPACED} → -): "
         f"IBAN {_SPACED} already exists as {_PACKED} on Spare, "
         f"because of group {newest} ({holder}). Undo {newest} first.\n"
     )
@@ -216,12 +216,12 @@ def test_undo_is_refused_when_it_would_restore_a_clash(session_factory: sessionm
 
 def test_redo_is_refused_when_it_would_restore_a_clash(session_factory: sessionmaker) -> None:
     _add(session_factory, "Checking")
-    _ok(session_factory, "set-account-iban", "Checking", _SPACED)
+    _ok(session_factory, "account", "set-iban", "Checking", _SPACED)
     _ok(session_factory, "undo")
     _add(session_factory, "Spare", _PACKED)
 
     output = _refused(session_factory, "redo")
 
-    assert output.startswith(f"Error: Cannot redo group 2 (set-account-iban Checking: - → {_SPACED}): ")
+    assert output.startswith(f"Error: Cannot redo group 2 (account set-iban Checking: - → {_SPACED}): ")
     assert f"already exists as {_PACKED} on Spare" in output
-    assert "(add-account Spare)" in output
+    assert "(account add Spare)" in output

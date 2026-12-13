@@ -1,4 +1,4 @@
-"""`move-account`, and the parent refusals it shares with `add-account`.
+"""`account move`, and the parent refusals it shares with `account add`.
 
 Issue 149. Design `dev/design/edit-and-update.md` §5, §9, §13.1 and §16.
 """
@@ -86,7 +86,7 @@ def _newest_group(session_factory: sessionmaker) -> int:
 
 
 def _add(session_factory: sessionmaker, name: str, parent: str | None = None) -> None:
-    _ok(session_factory, "add-account", name, *(["--parent", parent] if parent else []))
+    _ok(session_factory, "account", "add", name, *(["--parent", parent] if parent else []))
 
 
 def _record(session_factory: sessionmaker, to: str) -> None:
@@ -101,11 +101,11 @@ def _apply_rules(session_factory: sessionmaker, tmp_path: Path, account: str | N
 
 
 def _add_below_the_use_case(session_factory: sessionmaker, name: str, parent: str) -> None:
-    """A placement `add-account` now refuses, as recorded before it did."""
+    """A placement `account add` now refuses, as recorded before it did."""
     parent_id = _id(session_factory, parent)
 
     def use_case(ctx: DbTransactionContext):
-        ctx.label = f"add-account {name}"
+        ctx.label = f"account add {name}"
         return add_account_service(ctx, name, AccountType.expense, None, parent_id)
 
     DbTransaction(session_factory()).execute(use_case).unwrap()
@@ -118,7 +118,7 @@ def ledger(session_factory: sessionmaker) -> sessionmaker:
     with session_factory() as session:
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     for name in ("Food", "Home", "Groceries"):
         _add(session_factory, name)
     return session_factory
@@ -130,9 +130,9 @@ def ledger(session_factory: sessionmaker) -> sessionmaker:
 @pytest.mark.parametrize(
     ("old", "new", "label"),
     [
-        (None, "Home", "move-account Groceries: - → Home"),
-        ("Food", "Home", "move-account Groceries: Food → Home"),
-        ("Food", None, "move-account Groceries: Food → -"),
+        (None, "Home", "account move Groceries: - → Home"),
+        ("Food", "Home", "account move Groceries: Food → Home"),
+        ("Food", None, "account move Groceries: Food → -"),
     ],
     ids=["from the top", "between parents", "to the top"],
 )
@@ -140,7 +140,7 @@ def test_a_move_is_one_labelled_group_that_undoes_and_redoes(
     ledger: sessionmaker, old: str | None, new: str | None, label: str
 ) -> None:
     if old:
-        _ok(ledger, "move-account", "Groceries", old)
+        _ok(ledger, "account", "move", "Groceries", old)
     account_id = _id(ledger, "Groceries")
     old_id = None if old is None else _id(ledger, old)
     new_id = None if new is None else _id(ledger, new)
@@ -162,16 +162,16 @@ def test_a_move_is_one_labelled_group_that_undoes_and_redoes(
 
 
 def test_the_cli_says_what_it_did(ledger: sessionmaker) -> None:
-    assert _ok(ledger, "move-account", "Groceries", "Home") == "Moved Groceries under Home\n"
-    assert _ok(ledger, "move-account", "Groceries", "--top-level") == "Moved Groceries to the top level\n"
+    assert _ok(ledger, "account", "move", "Groceries", "Home") == "Moved Groceries under Home\n"
+    assert _ok(ledger, "account", "move", "Groceries", "--top-level") == "Moved Groceries to the top level\n"
 
 
 def test_types_need_not_match_and_the_subtree_comes_along(ledger: sessionmaker) -> None:
     _add(ledger, "Bakery", "Groceries")
     _record(ledger, "Bakery")
 
-    _ok(ledger, "add-account", "Envelope", "--type", "asset")
-    _ok(ledger, "move-account", "Groceries", "Envelope")
+    _ok(ledger, "account", "add", "Envelope", "--type", "asset")
+    _ok(ledger, "account", "move", "Groceries", "Envelope")
 
     assert _parent(ledger, "Groceries") == "Envelope"
     assert _parent(ledger, "Bakery") == "Groceries"
@@ -182,7 +182,7 @@ def test_an_account_with_postings_and_a_rule_can_move(ledger: sessionmaker, tmp_
     _record(ledger, "Groceries")
     _apply_rules(ledger, tmp_path, "Groceries")
 
-    _ok(ledger, "move-account", "Groceries", "Home")
+    _ok(ledger, "account", "move", "Groceries", "Home")
 
     assert _parent(ledger, "Groceries") == "Home"
 
@@ -192,7 +192,7 @@ def test_an_account_with_postings_and_a_rule_can_move(ledger: sessionmaker, tmp_
     [
         ([], ["Groceries", "--top-level"], "Groceries is already at the top level; nothing changed\n"),
         (
-            [["move-account", "Groceries", "Home"]],
+            [["account", "move", "Groceries", "Home"]],
             ["Groceries", "Home"],
             "Groceries is already under Home; nothing changed\n",
         ),
@@ -206,7 +206,7 @@ def test_moving_to_the_current_parent_writes_nothing(
         _ok(ledger, *command)
     before = _snapshot(ledger)
 
-    assert _ok(ledger, "move-account", *args) == message
+    assert _ok(ledger, "account", "move", *args) == message
     assert _snapshot(ledger) == before
 
 
@@ -214,13 +214,13 @@ def test_moving_to_the_current_parent_writes_nothing(
 def test_exactly_one_of_parent_and_top_level_is_required(ledger: sessionmaker, args: list[str]) -> None:
     before = _snapshot(ledger)
 
-    assert _kohle(ledger, "move-account", *args).exit_code == 2
+    assert _kohle(ledger, "account", "move", *args).exit_code == 2
     assert _snapshot(ledger) == before
 
 
 @pytest.mark.parametrize("args", [["Nope", "Home"], ["Groceries", "Nope"]], ids=["account", "parent"])
 def test_a_lookup_miss_is_refused(ledger: sessionmaker, args: list[str]) -> None:
-    assert _refused(ledger, "move-account", *args) == "Error: Account 'Nope' not found\n"
+    assert _refused(ledger, "account", "move", *args) == "Error: Account 'Nope' not found\n"
 
 
 @pytest.mark.parametrize("stale", ["account", "parent"])
@@ -244,7 +244,7 @@ def test_a_stale_id_is_refused(ledger: sessionmaker, stale: str) -> None:
 def test_a_parent_with_postings_is_refused(ledger: sessionmaker) -> None:
     _record(ledger, "Food")
 
-    assert _refused(ledger, "move-account", "Groceries", "Food") == (
+    assert _refused(ledger, "account", "move", "Groceries", "Food") == (
         "Error: Account 'Food' already has postings and cannot become a parent; "
         "its postings would be stranded on it\n"
     )
@@ -257,11 +257,11 @@ def test_a_rule_target_is_refused_as_a_parent_until_the_rule_is_retired(
 ) -> None:
     _apply_rules(ledger, tmp_path, "Food")
 
-    assert "is where a rule sends lines" in _refused(ledger, "move-account", "Groceries", "Food")
-    assert "is where a rule sends lines" in _refused(ledger, "add-account", "Bakery", "--parent", "Food")
+    assert "is where a rule sends lines" in _refused(ledger, "account", "move", "Groceries", "Food")
+    assert "is where a rule sends lines" in _refused(ledger, "account", "add", "Bakery", "--parent", "Food")
 
     _apply_rules(ledger, tmp_path, None)
-    _ok(ledger, "move-account", "Groceries", "Food")
+    _ok(ledger, "account", "move", "Groceries", "Food")
     _add(ledger, "Bakery", "Food")
 
 
@@ -270,23 +270,23 @@ def test_a_bucket_is_refused_as_a_parent(ledger: sessionmaker, bucket: str) -> N
     _add(ledger, bucket)
     message = f"Error: Account {bucket!r} is one of kohle's buckets and cannot have sub-accounts\n"
 
-    assert _refused(ledger, "move-account", "Groceries", bucket) == message
-    assert _refused(ledger, "add-account", "Bakery", "--parent", bucket) == message
+    assert _refused(ledger, "account", "move", "Groceries", bucket) == message
+    assert _refused(ledger, "account", "add", "Bakery", "--parent", bucket) == message
 
 
 def test_add_account_reports_postings_before_a_rule(ledger: sessionmaker, tmp_path: Path) -> None:
     _record(ledger, "Food")
     _apply_rules(ledger, tmp_path, "Food")
 
-    assert "already has postings" in _refused(ledger, "add-account", "Bakery", "--parent", "Food")
+    assert "already has postings" in _refused(ledger, "account", "add", "Bakery", "--parent", "Food")
 
 
 @pytest.mark.parametrize("parent", ["Food", "Groceries", "Bakery"], ids=["itself", "a child", "a grandchild"])
 def test_a_cycle_is_refused(ledger: sessionmaker, parent: str) -> None:
-    _ok(ledger, "move-account", "Groceries", "Food")
+    _ok(ledger, "account", "move", "Groceries", "Food")
     _add(ledger, "Bakery", "Groceries")
 
-    assert _refused(ledger, "move-account", "Food", parent) == (
+    assert _refused(ledger, "account", "move", "Food", parent) == (
         f"Error: Account 'Food' cannot go under {parent!r}, which is inside it\n"
     )
     error = MoveAccount(ledger()).execute(_id(ledger, "Food"), _id(ledger, parent)).unwrap_err()
@@ -305,7 +305,7 @@ def test_a_cycle_is_refused(ledger: sessionmaker, parent: str) -> None:
 def test_the_people_subtree_is_closed_both_ways(ledger: sessionmaker, args: list[str], message: str) -> None:
     _add(ledger, "Anna", PEOPLE_ROOT)
 
-    assert _refused(ledger, "move-account", *args) == (
+    assert _refused(ledger, "account", "move", *args) == (
         f"Error: {message}: People decides net worth for every past date\n"
     )
 
@@ -314,8 +314,8 @@ def test_a_move_within_people_is_allowed(ledger: sessionmaker) -> None:
     _add(ledger, "Family", PEOPLE_ROOT)
     _add(ledger, "Anna", PEOPLE_ROOT)
 
-    _ok(ledger, "move-account", "Anna", "Family")
-    _ok(ledger, "move-account", "Anna", PEOPLE_ROOT)
+    _ok(ledger, "account", "move", "Anna", "Family")
+    _ok(ledger, "account", "move", "Anna", PEOPLE_ROOT)
 
     assert _parent(ledger, "Anna") == PEOPLE_ROOT
     error = MoveAccount(ledger()).execute(_id(ledger, "Anna"), None).unwrap_err()
@@ -327,7 +327,7 @@ def test_kohles_own_accounts_cannot_move(ledger: sessionmaker, name: str) -> Non
     if name != PEOPLE_ROOT:
         _add(ledger, name)
 
-    assert _refused(ledger, "move-account", name, "Home") == (
+    assert _refused(ledger, "account", "move", name, "Home") == (
         f"Error: {name!r} is kohle's own account and cannot be moved\n"
     )
     error = MoveAccount(ledger()).execute(_id(ledger, name), _id(ledger, "Home")).unwrap_err()
@@ -338,14 +338,14 @@ def test_kohles_own_accounts_cannot_move(ledger: sessionmaker, name: str) -> Non
 
 
 def test_undoing_a_move_is_refused_once_the_old_parent_has_postings(ledger: sessionmaker) -> None:
-    _ok(ledger, "move-account", "Groceries", "Food")
-    _ok(ledger, "move-account", "Groceries", "Home")
+    _ok(ledger, "account", "move", "Groceries", "Food")
+    _ok(ledger, "account", "move", "Groceries", "Home")
     move = _newest_group(ledger)
     _record(ledger, "Food")
     record = _newest_group(ledger)
 
     assert _refused(ledger, "undo", str(move)) == (
-        f"Error: Cannot undo group {move} (move-account Groceries: Food → Home): "
+        f"Error: Cannot undo group {move} (account move Groceries: Food → Home): "
         "Account 'Food' already has postings and cannot become a parent; its postings would be stranded on it, "
         f"because of group {record} (record 2026-03-05 Corner shop 80). Undo {record} first.\n"
     )
@@ -358,54 +358,54 @@ def test_redoing_a_record_is_refused_once_a_move_gave_its_account_a_child(ledger
     _record(ledger, "Food")
     record = _newest_group(ledger)
     _ok(ledger, "undo")
-    _ok(ledger, "move-account", "Groceries", "Food")
+    _ok(ledger, "account", "move", "Groceries", "Food")
     move = _newest_group(ledger)
 
     assert _refused(ledger, "redo") == (
         f"Error: Cannot redo group {record} (record 2026-03-05 Corner shop 80): "
         "Account 'Food' has sub-accounts and cannot hold postings, "
-        f"because of group {move} (move-account Groceries: - → Food). Undo {move} first.\n"
+        f"because of group {move} (account move Groceries: - → Food). Undo {move} first.\n"
     )
 
 
 def test_redoing_a_move_that_would_close_a_cycle_is_refused(ledger: sessionmaker) -> None:
-    _ok(ledger, "move-account", "Food", "Home")
+    _ok(ledger, "account", "move", "Food", "Home")
     first = _newest_group(ledger)
     _ok(ledger, "undo")
-    _ok(ledger, "move-account", "Home", "Food")
+    _ok(ledger, "account", "move", "Home", "Food")
     second = _newest_group(ledger)
 
     assert _refused(ledger, "redo") == (
-        f"Error: Cannot redo group {first} (move-account Food: - → Home): "
+        f"Error: Cannot redo group {first} (account move Food: - → Home): "
         "Account 'Food' cannot go under 'Home', which is inside it, "
-        f"because of group {second} (move-account Home: - → Food). Undo {second} first.\n"
+        f"because of group {second} (account move Home: - → Food). Undo {second} first.\n"
     )
     error = Redo(ledger()).execute().unwrap_err()
     assert isinstance(error, UndoBlocked)
     assert (error.reason, error.blockers) == (
         BlockReason.tree,
-        (Blocker(second, "move-account Home: - → Food"),),
+        (Blocker(second, "account move Home: - → Food"),),
     )
 
 
 def test_undoing_a_move_that_would_close_a_cycle_is_refused(ledger: sessionmaker) -> None:
-    _ok(ledger, "move-account", "Food", "Home")
-    _ok(ledger, "move-account", "Food", "--top-level")
+    _ok(ledger, "account", "move", "Food", "Home")
+    _ok(ledger, "account", "move", "Food", "--top-level")
     out = _newest_group(ledger)
-    _ok(ledger, "move-account", "Home", "Food")
+    _ok(ledger, "account", "move", "Home", "Food")
     under = _newest_group(ledger)
 
     output = _refused(ledger, "undo", str(out))
 
     assert "Account 'Food' cannot go under 'Home', which is inside it" in output
-    assert f"because of group {under} (move-account Home: - → Food). Undo {under} first." in output
+    assert f"because of group {under} (account move Home: - → Food). Undo {under} first." in output
 
 
 def test_undoing_a_move_is_refused_once_a_rule_sends_to_the_old_parent(
     ledger: sessionmaker, tmp_path: Path
 ) -> None:
-    _ok(ledger, "move-account", "Groceries", "Food")
-    _ok(ledger, "move-account", "Groceries", "Home")
+    _ok(ledger, "account", "move", "Groceries", "Food")
+    _ok(ledger, "account", "move", "Groceries", "Home")
     move = _newest_group(ledger)
     _apply_rules(ledger, tmp_path, "Food")
     applied = _newest_group(ledger)
@@ -419,11 +419,11 @@ def test_undoing_a_move_is_refused_once_a_rule_sends_to_the_old_parent(
 def test_undoing_a_move_out_of_a_bucket_is_refused(ledger: sessionmaker) -> None:
     _add(ledger, UNCLASSIFIED_EXPENSE)
     _add_below_the_use_case(ledger, "Odds", UNCLASSIFIED_EXPENSE)
-    _ok(ledger, "move-account", "Odds", "--top-level")
+    _ok(ledger, "account", "move", "Odds", "--top-level")
     move = _newest_group(ledger)
 
     assert _refused(ledger, "undo") == (
-        f"Error: Cannot undo group {move} (move-account Odds: Unclassified Expense → -): "
+        f"Error: Cannot undo group {move} (account move Odds: Unclassified Expense → -): "
         "Account 'Unclassified Expense' is one of kohle's buckets and cannot have sub-accounts.\n"
     )
 
@@ -436,7 +436,7 @@ def test_a_reverted_move_does_not_check_the_ibans(session_factory: sessionmaker)
         session.add(Account(name="Spare", type=AccountType.asset, iban="DE89370400440532013000"))
         session.commit()
     _add(session_factory, "Cash")
-    _ok(session_factory, "move-account", "Spare", "Cash")
+    _ok(session_factory, "account", "move", "Spare", "Cash")
 
     _ok(session_factory, "undo")
     _ok(session_factory, "redo")
@@ -449,11 +449,11 @@ def test_a_reverted_move_does_not_check_the_ibans(session_factory: sessionmaker)
 
 def test_an_account_with_entries_gets_a_child_through_a_new_parent(ledger: sessionmaker) -> None:
     _record(ledger, "Groceries")
-    assert "already has postings" in _refused(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    assert "already has postings" in _refused(ledger, "account", "add", "Bakery", "--parent", "Groceries")
 
-    _ok(ledger, "rename-account", "Groceries", "Groceries until April")
+    _ok(ledger, "account", "rename", "Groceries", "Groceries until April")
     _add(ledger, "Groceries")
-    _ok(ledger, "move-account", "Groceries until April", "Groceries")
+    _ok(ledger, "account", "move", "Groceries until April", "Groceries")
     _add(ledger, "Bakery", "Groceries")
 
     assert "80.00" in _ok(ledger, "balance", "Groceries")

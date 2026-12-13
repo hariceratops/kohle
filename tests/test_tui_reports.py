@@ -22,17 +22,17 @@ from tests.tui_helpers import cli, drive, status, table, table_rows
 
 def _seed(session_factory, priced: bool = True) -> KohleApp:
     commands = [
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
     ]
     if priced:
         commands += [
-            ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-            *(["add-unit", name, name, "--kind", "security"] for name in ("FRESH", "STALE", "NEVER", "INFY")),
+            ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+            *(["unit", "add", name, name, "--kind", "security"] for name in ("FRESH", "STALE", "NEVER", "INFY")),
             ["record", "2026-01-02", "Remit", "90000", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INR", "--total", "1000"],
             ["record", "2026-01-03", "Buy", "10", "--from", "Opening", "--to", "Demat", "--to-unit", "FRESH", "--total", "100"],
             ["record", "2026-01-03", "Buy", "3", "--from", "Opening", "--to", "Demat", "--to-unit", "STALE", "--total", "150"],
@@ -138,14 +138,14 @@ BUDGET_TODAY = date(2026, 2, 12)
 
 def _seed_budget(session_factory) -> KohleApp:
     commands = [
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Groceries"],
-        ["add-account", "Fun"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Groceries"],
+        ["account", "add", "Fun"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["move-state", "--from", "start", "BY"],
         ["set-cap", "Food", "300", "day 1", "--from", "2026-01-01"],
         ["set-cap", "Groceries", "100", "every 2 weeks from 2026-01-02", "--from", "2026-01-01"],

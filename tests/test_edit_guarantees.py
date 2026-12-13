@@ -18,10 +18,10 @@ from tests.test_rename_account import _kohle, _ok, _refused, _snapshot
 
 # Each edit command, with the module that calls its update service.
 _EDITS: list[tuple[list[str], ModuleType, str]] = [
-    (["rename-account", "Groceries", "Food"], accounts, "rename_account_service"),
-    (["set-account-iban", "Groceries", "DE89370400440532013000"], accounts, "set_account_iban_service"),
-    (["move-account", "Groceries", "Home"], accounts, "set_account_parent_service"),
-    (["rename-unit", "ACME", "Acme World Equity"], units, "rename_unit_service"),
+    (["account", "rename", "Groceries", "Food"], accounts, "rename_account_service"),
+    (["account", "set-iban", "Groceries", "DE89370400440532013000"], accounts, "set_account_iban_service"),
+    (["account", "move", "Groceries", "Home"], accounts, "set_account_parent_service"),
+    (["unit", "rename", "ACME", "Acme World Equity"], units, "rename_unit_service"),
     (["rename-group", "Trip", "Lisbon 2026"], splitting, "rename_split_group_service"),
     (["set-entry-description", "1", "Corner shop"], journal, "set_entry_description_service"),
 ]
@@ -32,10 +32,10 @@ _IDS = [argv[0] for argv, _, _ in _EDITS]
 def ledger(session_factory: sessionmaker) -> sessionmaker:
     """A ledger on which every command of `_EDITS` would change something."""
     for args in (
-        ["add-account", "Checking", "--type", "asset"],
-        ["add-account", "Groceries"],
-        ["add-account", "Home"],
-        ["add-unit", "ACME", "Acme Global Equity"],
+        ["account", "add", "Checking", "--type", "asset"],
+        ["account", "add", "Groceries"],
+        ["account", "add", "Home"],
+        ["unit", "add", "ACME", "Acme Global Equity"],
         ["add-group", "Trip"],
         ["record", "2026-03-05", "Corner shpo", "80", "--from", "Checking", "--to", "Groceries"],
     ):

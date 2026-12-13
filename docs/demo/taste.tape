@@ -19,16 +19,16 @@ Type `mkdir -p $D/config/kohle; printf 'state = "BW"\n' > $D/config/kohle/init.t
 Type `kohle-cli init >/dev/null; cp docs/examples/* $D/; cd $D; clear` Enter
 Show
 
-Type "kohle-cli add-account Checking --type asset" Enter
+Type "kohle-cli account add Checking --type asset" Enter
 Wait
 Sleep 1s
-Type "kohle-cli add-account Rent --type expense" Enter
+Type "kohle-cli account add Rent --type expense" Enter
 Wait
 Sleep 1s
-Type "kohle-cli add-account Groceries --type expense" Enter
+Type "kohle-cli account add Groceries --type expense" Enter
 Wait
 Sleep 1s
-Type "kohle-cli add-account Salary --type income" Enter
+Type "kohle-cli account add Salary --type income" Enter
 Wait
 Sleep 1s
 Type "kohle-cli apply-rules rules.toml --yes" Enter

@@ -20,12 +20,12 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "init": ["init"],
     "migrate": ["migrate"],
     "setting set": ["setting", "set", "foo", "x"],
-    "add-account": ["add-account", "Savings"],
-    "rename-account": ["rename-account", "Groceries", "Food"],
-    "set-account-iban": ["set-account-iban", "Groceries", "DE89370400440532013000"],
-    "move-account": ["move-account", "Groceries", "--top-level"],
-    "add-unit": ["add-unit", "IE00B4L5Y983", "Core MSCI World"],
-    "rename-unit": ["rename-unit", "IE00B4L5Y983", "MSCI World"],
+    "account add": ["account", "add", "Savings"],
+    "account rename": ["account", "rename", "Groceries", "Food"],
+    "account set-iban": ["account", "set-iban", "Groceries", "DE89370400440532013000"],
+    "account move": ["account", "move", "Groceries", "--top-level"],
+    "unit add": ["unit", "add", "IE00B4L5Y983", "Core MSCI World"],
+    "unit rename": ["unit", "rename", "IE00B4L5Y983", "MSCI World"],
     "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],
     "record": ["record", "2026-03-02", "Rewe", "10", "--from", "Cash", "--to", "Groceries"],
     "record-split": ["record-split", "2026-03-02", "Rewe", "--line", "Cash:10:EUR:1:credit", "--line", "Groceries:10:EUR:1:debit"],
@@ -44,8 +44,8 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "unjoin-transfer": ["unjoin-transfer", "2"],
     "complete-remittance": ["complete-remittance", "1", "90000"],
     "uncomplete-remittance": ["uncomplete-remittance", "1"],
-    "set-price-source": ["set-price-source", "IE00B4L5Y983", "alphavantage", "IWDA"],
-    "fetch-prices": ["fetch-prices"],
+    "price set-source": ["price", "set-source", "IE00B4L5Y983", "alphavantage", "IWDA"],
+    "price fetch": ["price", "fetch"],
     "set-sampling-rules": ["set-sampling-rules", "salary: last day"],
     "move-state": ["move-state", "--from", "start", "BY"],
     "set-cap": ["set-cap", "Groceries", "300", "day 1", "--from", "2026-01-01"],
@@ -66,10 +66,9 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
         "list-caps": ["list-caps"],
         "budget": ["budget"],
         "spending": ["spending"],
-        "list-accounts": ["list-accounts"],
-        "list-child-accounts": ["list-child-accounts", "Groceries"],
-        "list-units": ["list-units"],
-        "list-importer-plugins": ["list-importer-plugins"],
+        "account list": ["account", "list"],
+        "unit list": ["unit", "list"],
+        "plugin list": ["plugin", "list"],
         "entries-in-period": ["entries-in-period", "Cash", "2026-03-01", "2026-03-31"],
         "balance": ["balance", "Cash"],
         "list-operations": ["list-operations"],
@@ -104,8 +103,8 @@ def live(write_init_toml, run_init) -> Path:
     db = Path(os.environ["KOHLE_DB"])
     assert run_init().exit_code == 0
     for args in (
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Groceries"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Groceries"],
         ["record", "2026-03-01", "Aldi", "80", "--from", "Cash", "--to", "Groceries"],
     ):
         result = _invoke(*args)
@@ -152,16 +151,16 @@ def test_table_form_of_ledger_mode_is_equivalent(reader: Path, write_config) -> 
 def test_invalid_ledger_mode_stops_commands_but_not_help(write_config) -> None:
     config = write_config('ledger.mode = "Reader"\n')
 
-    result = _invoke("list-accounts")
+    result = _invoke("account", "list")
 
     assert result.exit_code == 1
     assert result.output == f"Error: {config}: invalid ledger.mode 'Reader'; expected one of writer, reader\n"
-    for args in (["--help"], ["list-accounts", "--help"]):
+    for args in (["--help"], ["account", "list", "--help"]):
         assert _invoke(*args).exit_code == 0
 
 
 def test_reads_work_on_a_reader_and_leave_the_copy_unchanged(live: Path, reader: Path, write_config) -> None:
-    commands = (["balance", "Cash"], ["list-accounts"], ["net-worth"], ["setting", "list"])
+    commands = (["balance", "Cash"], ["account", "list"], ["net-worth"], ["setting", "list"])
     write_config("")
     expected = [_invoke(*c).output for c in commands]
     write_config('ledger.mode = "reader"\n')
@@ -184,7 +183,7 @@ def test_reader_url_is_read_only(reader: Path) -> None:
 
     assert result.is_err
     assert "readonly" in str(result.unwrap_err())
-    assert "Savings" not in _invoke("list-accounts").output
+    assert "Savings" not in _invoke("account", "list").output
 
 
 def test_missing_file_on_a_reader_fails_without_init_hint(tmp_path: Path, write_config, monkeypatch) -> None:
@@ -192,7 +191,7 @@ def test_missing_file_on_a_reader_fails_without_init_hint(tmp_path: Path, write_
     monkeypatch.setenv("KOHLE_DB", str(missing))
     write_config('ledger.mode = "reader"\n')
 
-    result = _invoke("list-accounts")
+    result = _invoke("account", "list")
 
     assert result.exit_code == 1
     assert "this device is configured as a reader and never creates one" in result.output
@@ -240,7 +239,7 @@ def test_refusal_comes_before_plugins_load(reader: Path, config_file: Path, monk
     for name in ("load_price_plugins", "call_price_plugins", "load_plugins"):
         monkeypatch.setattr(f"kohle.app.cli.cli.{name}", boom)
 
-    for name in ("fetch-prices", "import-statement"):
+    for name in ("price fetch", "import-statement"):
         result = _invoke(*_WRITE_ARGV[name])
 
         assert result.exit_code == 1
@@ -262,7 +261,7 @@ def test_init_on_a_reader_creates_nothing(tmp_path: Path, write_config, monkeypa
 def test_injected_factory_write_is_refused(session, write_config) -> None:
     config = write_config('ledger.mode = "reader"\n')
 
-    result = CliRunner().invoke(cli, ["add-account", "Savings"], obj=lambda: session)
+    result = CliRunner().invoke(cli, ["account", "add", "Savings"], obj=lambda: session)
 
     assert result.exit_code == 1
     assert result.output == _reader_message(config)
@@ -291,10 +290,10 @@ def test_report_commands_are_not_writes() -> None:
 def test_explicit_writer_mode_behaves_as_before(live: Path, write_config) -> None:
     write_config('ledger.mode = "writer"\n')
 
-    result = _invoke("add-account", "Savings")
+    result = _invoke("account", "add", "Savings")
 
     assert result.exit_code == 0, result.output
-    assert "Savings" in _invoke("list-accounts").output
+    assert "Savings" in _invoke("account", "list").output
 
 
 def test_writes_flag_is_required() -> None:
@@ -310,6 +309,6 @@ def test_end_to_end_writer_to_reader(live: Path, tmp_path: Path, write_config, m
     config = write_config('ledger.mode = "reader"\n')
 
     assert _invoke("balance", "Cash").output == balance
-    refused = _invoke("add-account", "Savings")
+    refused = _invoke("account", "add", "Savings")
     assert refused.exit_code == 1
     assert refused.output == _reader_message(config)

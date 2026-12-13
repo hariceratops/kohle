@@ -1,36 +1,36 @@
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Savings --type asset --iban DE44500105175407324931
+$ account add Savings --type asset --iban DE44500105175407324931
 [exit 0]
 Added account Savings (asset) with id 2
 
-$ add-account Checking2 --type asset
+$ account add Checking2 --type asset
 [exit 0]
 Added account Checking2 (asset) with id 3
 
-$ add-account Savings2 --type asset
+$ account add Savings2 --type asset
 [exit 0]
 Added account Savings2 (asset) with id 4
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 5
 
-$ add-account Transfers --type asset
+$ account add Transfers --type asset
 [exit 0]
 Added account Transfers (asset) with id 6
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 7
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 8
 
@@ -143,7 +143,7 @@ account = "Groceries"
 [rule.when]
 description = "aldi"
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------

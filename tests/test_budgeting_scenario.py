@@ -33,14 +33,14 @@ def test_budget_table_with_parent_and_child_caps_a_mid_period_change_and_both_su
     session_factory, today
 ) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Dairy", "--parent", "Food"],
-        ["add-account", "Hobby"],
-        ["add-account", "Anna", "--parent", "People"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Dairy", "--parent", "Food"],
+        ["account", "add", "Hobby"],
+        ["account", "add", "Anna", "--parent", "People"],
     ):
         _run(session_factory, *args)
     _run(session_factory, "set-cap", "Food", "300", "day 1", "--from", "2026-01-01")

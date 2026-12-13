@@ -72,7 +72,7 @@ def _accounts(path: Path) -> set[str]:
 
 
 def _add_cash():
-    return CliRunner().invoke(cli, ["add-account", "Cash"])
+    return CliRunner().invoke(cli, ["account", "add", "Cash"])
 
 
 def test_busy_timeout_is_set_on_engines(ledger: Path) -> None:
@@ -113,7 +113,7 @@ def test_timeout_at_commit_gives_the_locked_message(ledger: Path, monkeypatch: p
 def test_timeout_in_the_schema_check_gives_the_locked_message(ledger: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(connection, "BUSY_TIMEOUT_SECONDS", 0.2)
     with _holding(ledger, ["BEGIN EXCLUSIVE"], 1.5):
-        result = CliRunner().invoke(cli, ["list-accounts"])
+        result = CliRunner().invoke(cli, ["account", "list"])
     assert result.exit_code == 1
     assert result.output == LOCKED
 
@@ -163,7 +163,7 @@ def _hold_security(ledger: Path) -> None:
     plugins = {"file": FilePriceFetcher()}
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("kohle.app.cli.cli.load_price_plugins", lambda: plugins)
-        result = CliRunner().invoke(cli, ["set-price-source", "X1", "file", "XYZ"])
+        result = CliRunner().invoke(cli, ["price", "set-source", "X1", "file", "XYZ"])
     assert result.exit_code == 0, result.output
 
 
@@ -184,7 +184,7 @@ def _prices(path: Path) -> list[tuple[str, str]]:
 
 def test_fetch_prices_waits_for_a_reader_before_committing(priced_ledger: Path) -> None:
     with _holding(priced_ledger, ["BEGIN", "SELECT count(*) FROM accounts"], 0.5):
-        result = CliRunner().invoke(cli, ["fetch-prices"])
+        result = CliRunner().invoke(cli, ["price", "fetch"])
     assert result.exit_code == 0, result.output
     assert len(_prices(priced_ledger)) == 1
 
@@ -215,7 +215,7 @@ def test_snapshot_taken_inside_a_fetch_prices_write_is_the_pre_commit_ledger(
 
     monkeypatch.setattr(prices, "add_price_service", add_price_then_snapshot)
 
-    result = CliRunner().invoke(cli, ["fetch-prices"])
+    result = CliRunner().invoke(cli, ["price", "fetch"])
 
     assert result.exit_code == 0, result.output
     (snapshot,) = taken

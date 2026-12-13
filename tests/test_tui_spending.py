@@ -29,14 +29,14 @@ TODAY = date(2026, 6, 30)
 
 def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Restaurants", "--parent", "Food"],
-        ["add-account", "Rent"],
-        ["add-account", "Gifts"],
-        ["add-account", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Restaurants", "--parent", "Food"],
+        ["account", "add", "Rent"],
+        ["account", "add", "Gifts"],
+        ["account", "add", "Cash", "--type", "asset"],
     ):
         assert cli(args, session_factory).exit_code == 0
     for day, amount, account, refund in (
@@ -417,11 +417,11 @@ def test_below_the_minimum_the_rows_are_plain_text_and_enter_still_drills(sessio
 
 
 def test_forty_categories_scroll_with_j_G_and_gg(session_factory) -> None:
-    for args in (["add-account", "People", "--type", "asset"], ["add-account", "Cash", "--type", "asset"]):
+    for args in (["account", "add", "People", "--type", "asset"], ["account", "add", "Cash", "--type", "asset"]):
         assert cli(args, session_factory).exit_code == 0
     for i in range(1, 41):
         name = f"Cat{i:02d}"
-        assert cli(["add-account", name], session_factory).exit_code == 0
+        assert cli(["account", "add", name], session_factory).exit_code == 0
         assert cli(["record", "2026-06-02", "x", str(1000 - i), "--from", "Cash", "--to", name], session_factory).exit_code == 0
     app = KohleApp(session_factory, Path("test.db"), None)
 

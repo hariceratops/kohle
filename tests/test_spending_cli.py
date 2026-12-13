@@ -25,15 +25,15 @@ def _pin_today(monkeypatch: pytest.MonkeyPatch, pinned: date) -> None:
 
 def _ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Restaurants", "--parent", "Food"],
-        ["add-account", "Rent"],
-        ["add-account", "Gifts"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Anna", "--parent", "People"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Restaurants", "--parent", "Food"],
+        ["account", "add", "Rent"],
+        ["account", "add", "Gifts"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Anna", "--parent", "People"],
     ):
         assert _run(session_factory, *args).exit_code == 0
     for day, amount, account, refund in (

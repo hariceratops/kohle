@@ -32,15 +32,15 @@ RULES = (
 )
 
 SCRIPT: list[list[str]] = [
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-account", "Checking", "--type", "asset", "--iban", "DE89370400440532013000"],
-    ["add-account", "Savings", "--type", "asset", "--iban", "DE44500105175407324931"],
-    ["add-account", "Checking2", "--type", "asset"],
-    ["add-account", "Savings2", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-account", "Transfers", "--type", "asset"],
-    ["add-account", "Groceries", "--type", "expense"],
-    ["add-account", "Rent", "--type", "expense"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["account", "add", "Checking", "--type", "asset", "--iban", "DE89370400440532013000"],
+    ["account", "add", "Savings", "--type", "asset", "--iban", "DE44500105175407324931"],
+    ["account", "add", "Checking2", "--type", "asset"],
+    ["account", "add", "Savings2", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["account", "add", "Transfers", "--type", "asset"],
+    ["account", "add", "Groceries", "--type", "expense"],
+    ["account", "add", "Rent", "--type", "expense"],
     # Checking first, no rules yet: both rows fall through, classify-rules moves them.
     ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
     ["import-statement", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
@@ -57,7 +57,7 @@ SCRIPT: list[list[str]] = [
     ["reclassify", "11", "Rent"],
     ["list-unclassified"],
     ["show-rules"],
-    ["list-accounts"],
+    ["account", "list"],
     ["balance", "Checking"],
     ["balance", "Savings"],
     ["balance", "Checking2"],

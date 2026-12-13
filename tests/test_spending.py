@@ -195,16 +195,16 @@ def ledger(session_factory):
         assert result.exit_code == 0, result.output
 
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Fun"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "IndianBank", "--type", "asset"],
-        ["add-account", "Anna", "--parent", "People"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Fun"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "IndianBank", "--type", "asset"],
+        ["account", "add", "Anna", "--parent", "People"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
         ["move-state", "--from", "start", "BY"],
         ["record", "2026-01-01", "Remit", "90000", "--from", "Cash", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
     ):
