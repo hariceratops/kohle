@@ -36,7 +36,7 @@ _EDIT_SCRIPT: list[list[str]] = [
     ["account", "add", "Vault", "--type", "asset"],
     ["account", "move", "Nest egg", "Vault"],
     ["unit", "rename", "X1", "Renamed thing"],
-    ["rename-group", "Trip", "Lisbon 2026"],
+    ["split-group", "rename", "Trip", "Lisbon 2026"],
     # The script's `record` of "dinner".
     ["ledger-entries", "set-description", "9", "Dinner with friends"],
 ]

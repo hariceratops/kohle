@@ -304,7 +304,7 @@ def test_nothing_is_listed_before_any_remittance(session: Session) -> None:
     assert ListPendingRemittances(session).execute().unwrap() == []
 
 
-# classify-rules
+# `kohle-cli classification-rules run`
 
 
 def test_classify_rules_applies_remittance_rules_to_fall_through_lines(session: Session, cash_rows, statement_row) -> None:
@@ -442,7 +442,7 @@ def test_the_lot_is_dated_the_day_the_euros_left_whatever_the_recording_order(
 def test_complete_remittance_refuses_an_amount_not_above_zero(session: Session, cash_rows, statement_row, amount: str) -> None:
     entry_id = _pending_out(session, cash_rows, statement_row)
 
-    result = CliRunner().invoke(cli, ["complete-remittance", str(entry_id), amount], obj=lambda: session)
+    result = CliRunner().invoke(cli, ["remittance", "complete", str(entry_id), amount], obj=lambda: session)
 
     assert result.exit_code == 2
     assert _currency_lines(session) == []
@@ -451,7 +451,7 @@ def test_complete_remittance_refuses_an_amount_not_above_zero(session: Session, 
 def test_the_command_reports_the_currency_and_the_euros(session: Session, cash_rows, statement_row) -> None:
     entry_id = _pending_out(session, cash_rows, statement_row)
 
-    result = CliRunner().invoke(cli, ["complete-remittance", str(entry_id), "90000"], obj=lambda: session)
+    result = CliRunner().invoke(cli, ["remittance", "complete", str(entry_id), "90000"], obj=lambda: session)
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == f"Completed remittance {entry_id}: 90000 INR for 1012.00 EUR"
@@ -467,7 +467,7 @@ def test_completing_twice_or_a_non_remittance_fails_and_writes_nothing(session: 
     coffee = CompleteRemittance(session).execute(_entry_id(session, "Coffee"), Decimal(1)).unwrap_err()
 
     assert isinstance(again, RemittanceCompleted) and again.completion_entry_id == first
-    assert "uncomplete-remittance" in str(again)
+    assert "`kohle-cli remittance uncomplete " in str(again)
     assert isinstance(coffee, NotARemittance)
     assert session.query(JournalEntry).count() == entries
     assert session.query(OperationGroup).count() == groups
@@ -495,7 +495,7 @@ def test_reclassify_and_split_line_refuse_a_completed_remittance(session: Sessio
     split = SplitImportedEntry(session).execute(entry_id, Decimal(0), []).unwrap_err()
 
     assert isinstance(reclassified, RemittanceCompleted)
-    assert str(reclassified).endswith(f"uncomplete-remittance {entry_id} first")
+    assert str(reclassified).endswith(f"`kohle-cli remittance uncomplete {entry_id}` first")
     assert isinstance(split, NotSplittable) and "it is a remittance" in str(split)
     assert session.query(JournalEntry).count() == entries
 
@@ -742,7 +742,7 @@ def test_the_command_reports_that_the_remittance_is_pending_again(session: Sessi
     AddAccount(session).execute("People", AccountType.asset)  # the reversal replays the lots
     CompleteRemittance(session).execute(entry_id, Decimal(90000)).unwrap()
 
-    result = CliRunner().invoke(cli, ["uncomplete-remittance", str(entry_id)], obj=lambda: session)
+    result = CliRunner().invoke(cli, ["remittance", "uncomplete", str(entry_id)], obj=lambda: session)
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == f"Remittance {entry_id} is pending again"

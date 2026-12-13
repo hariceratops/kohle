@@ -39,7 +39,7 @@ the tape's hidden opening section.
   `Set WaitPattern`) instead of sleeping for a guessed time. A fixed pause
   garbled the first recording, because `kohle-cli import` took longer than the
   pause and the next command was typed over its output.
-- The width is set so the longest line, the first rule in the `apply-rules`
+- The width is set so the longest line, the first rule in the `kohle-cli classification-rules load`
   summary, does not wrap.
 
 After regenerating, look at the first and last frames before committing, for

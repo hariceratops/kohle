@@ -410,7 +410,7 @@ class RulesChanged(RuleError):
 
     def __str__(self) -> str:
         return (
-            "the rules changed after this file was rendered; run show-rules or edit-rules again, "
+            "the rules changed after this file was rendered; run `kohle-cli classification-rules show` or `kohle-cli classification-rules edit` again, "
             "or delete the base line to apply it over the current rules"
         )
 
@@ -421,7 +421,7 @@ class ClassificationError(Exception):
 
 class ClassifyPlanChanged(ClassificationError):
     def __str__(self) -> str:
-        return "the ledger changed since the preview; run classify-rules again"
+        return "the ledger changed since the preview; run `kohle-cli classification-rules run` again"
 
 
 class NoClassificationForEntry(ClassificationError):
@@ -465,7 +465,7 @@ class TransferHasMirror(ClassificationError):
         self.mirror_id = mirror_id
 
     def __str__(self) -> str:
-        return f"Transfer {self.entry_id} already has a mirror, entry {self.mirror_id}; unjoin-transfer {self.mirror_id} first"
+        return f"Transfer {self.entry_id} already has a mirror, entry {self.mirror_id}; `kohle-cli transfer unjoin {self.mirror_id}` first"
 
 
 class NotTheMirror(ClassificationError):
@@ -497,7 +497,7 @@ class IsAMirror(ClassificationError):
     def __str__(self) -> str:
         return (
             f"Entry {self.entry_id} is the mirror of transfer {self.transfer_id}; "
-            f"unjoin-transfer {self.entry_id} first"
+            f"`kohle-cli transfer unjoin {self.entry_id}` first"
         )
 
 
@@ -529,7 +529,7 @@ class RemittanceCompleted(ClassificationError):
     def __str__(self) -> str:
         return (
             f"Remittance {self.entry_id} is completed by entry {self.completion_entry_id}; "
-            f"uncomplete-remittance {self.entry_id} first"
+            f"`kohle-cli remittance uncomplete {self.entry_id}` first"
         )
 
 

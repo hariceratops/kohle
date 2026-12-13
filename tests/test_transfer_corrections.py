@@ -176,7 +176,7 @@ def test_joining_refuses_a_transfer_that_already_has_a_mirror(session: Session, 
     err = res.unwrap_err()
     assert isinstance(err, TransferHasMirror)
     assert err.mirror_id == early
-    assert f"unjoin-transfer {early}" in str(err)
+    assert f"`kohle-cli transfer unjoin {early}`" in str(err)
     assert _state(session) == (entries, groups)
 
 
@@ -525,7 +525,7 @@ def test_reclassifying_a_mirror_is_refused(session: Session, cash_rows, statemen
     for target in ("Gifts", "Brokerage"):
         err = Reclassify(session).execute(mirror, target).unwrap_err()
         assert isinstance(err, IsAMirror)
-        assert f"unjoin-transfer {mirror}" in str(err)
+        assert f"`kohle-cli transfer unjoin {mirror}`" in str(err)
     assert _state(session) == (entries, groups)
 
 

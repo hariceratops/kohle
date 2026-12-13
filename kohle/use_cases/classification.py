@@ -234,7 +234,7 @@ class Reclassify(UnitOfWork[JournalEntry, ReclassifyError]):
 
 @dataclass(frozen=True, slots=True)
 class RerunMove:
-    """One line classify-rules would move, with what the preview shows."""
+    """One line `kohle-cli classification-rules run` would move, with what the preview shows."""
 
     entry_id: int
     entry_date: date
@@ -403,7 +403,7 @@ class ApplyClassifyRules(UnitOfWork[list[RerunMove], ClassifyRulesError]):
             moves = planned.unwrap()
             if [move.key for move in moves] != [move.key for move in expected]:
                 return Result.err(ClassifyPlanChanged())
-            ctx.label = f"classify-rules ({len(moves)} lines)"
+            ctx.label = f"classification-rules run ({len(moves)} lines)"
 
             pending_id: int | None = None
             for move in moves:

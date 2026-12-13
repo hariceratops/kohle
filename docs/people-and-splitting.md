@@ -191,7 +191,7 @@ the same line is still in effect: undo that one first, as the message says.
 ## Trips and other groups
 
 A group is a label, such as a trip, that ties several splits together. A group
-is created explicitly with `add-group` and looked up strictly: naming one that
+is created explicitly with `kohle-cli split-group add` and looked up strictly: naming one that
 does not exist fails, so a typo cannot quietly start a second group with a
 similar spelling. `--group` goes on `kohle-cli ledger-entries split`:
 
@@ -204,9 +204,9 @@ $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli add-group "Spring trip"
+$ kohle-cli split-group add "Spring trip"
 Added split group Spring trip with id 1
-$ kohle-cli add-group "Spring trip"
+$ kohle-cli split-group add "Spring trip"
 Error: Split group Spring trip already exists
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
@@ -225,7 +225,7 @@ moves it.
 
 ### Renaming a group
 
-`rename-group OLD NEW` gives a group another name. Its splits stay in it, and
+`kohle-cli split-group rename OLD NEW` gives a group another name. Its splits stay in it, and
 `kohle-cli ledger-entries split --group` and `settle-up --group` find it by the new name:
 
 ```console
@@ -235,11 +235,11 @@ $ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli add-group "Spring trip"
+$ kohle-cli split-group add "Spring trip"
 Added split group Spring trip with id 1
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli rename-group "Spring trip" "Lisbon 2026"
+$ kohle-cli split-group rename "Spring trip" "Lisbon 2026"
 Renamed group Spring trip to Lisbon 2026
 $ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15 --group "Lisbon 2026"
 Split entry 7: 30.20 own, Jonas 15
@@ -250,11 +250,11 @@ Jonas    you      EUR          47.00
 Settle with: kohle-cli record <date> "<description>" 47.00 --from Jonas --to <your account>
 $ kohle-cli settle-up --group "Spring trip"
 Error: Split group 'Spring trip' not found
-$ kohle-cli rename-group "Lisbon 2026" "Lisbon 2026"
+$ kohle-cli split-group rename "Lisbon 2026" "Lisbon 2026"
 Group Lisbon 2026 already has that name; nothing changed
-$ kohle-cli add-group "Summer"
+$ kohle-cli split-group add "Summer"
 Added split group Summer with id 2
-$ kohle-cli rename-group Summer "Lisbon 2026"
+$ kohle-cli split-group rename Summer "Lisbon 2026"
 Error: Split group Lisbon 2026 already exists
 ```
 
@@ -281,7 +281,7 @@ $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli add-group "Spring trip"
+$ kohle-cli split-group add "Spring trip"
 Added split group Spring trip with id 1
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
@@ -424,7 +424,7 @@ $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli add-group "Spring trip"
+$ kohle-cli split-group add "Spring trip"
 Added split group Spring trip with id 1
 $ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32

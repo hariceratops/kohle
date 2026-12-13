@@ -52,7 +52,7 @@ $ ledger-entries list-unclassified
          3  2026-04-20  Salary April                                      ACME GmbH        2500.00  Unclassified Income
          5  2026-04-30  Interest April                                    Sparkasse           0.40  Unclassified Income
 
-$ apply-rules rules.toml --yes
+$ classification-rules load rules.toml --yes
 [exit 0]
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Transfers { iban = "DE44500105175407324931" }
@@ -60,7 +60,7 @@ $ apply-rules rules.toml --yes
   rule 3 (new) -> Groceries { description = "aldi" }
 Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 
-$ classify-rules
+$ classification-rules run
 [exit 1]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
@@ -69,7 +69,7 @@ $ classify-rules
          2  2026-04-08  Card 0001 ALDI SUED 08-04-2026T18:45:12 purchase    -31.20  Unclassified Expense  Groceries       3
 Move 3 line(s)? [y/N]:Aborted!
  
-$ classify-rules --yes
+$ classification-rules run --yes
 [exit 0]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
@@ -119,12 +119,12 @@ $ ledger-entries list-unclassified
          5  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
         10  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "933bd39e14c5e573"
 

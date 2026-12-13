@@ -80,7 +80,7 @@ Classification rules store their condition tree as canonical TOML text
 condition and the account are immutable: a change retires the rule and adds a
 new one, and only the priority and note are ever updated. `match_rule` is pure
 and session-free, so the import loop opens no second transaction. A
-`classify-rules` move is recorded in `classifications.rerun_rule_id`, never as
+`kohle-cli classification-rules run` move is recorded in `classifications.rerun_rule_id`, never as
 a correction.
 
 Fields are edited in place by one use case per field, keyed by id

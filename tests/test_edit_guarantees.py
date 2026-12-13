@@ -22,7 +22,7 @@ _EDITS: list[tuple[list[str], ModuleType, str]] = [
     (["account", "set-iban", "Groceries", "DE89370400440532013000"], accounts, "set_account_iban_service"),
     (["account", "move", "Groceries", "Home"], accounts, "set_account_parent_service"),
     (["unit", "rename", "ACME", "Acme World Equity"], units, "rename_unit_service"),
-    (["rename-group", "Trip", "Lisbon 2026"], splitting, "rename_split_group_service"),
+    (["split-group", "rename", "Trip", "Lisbon 2026"], splitting, "rename_split_group_service"),
     (["ledger-entries", "set-description", "1", "Corner shop"], journal, "set_entry_description_service"),
 ]
 _IDS = [argv[0] for argv, _, _ in _EDITS]
@@ -36,7 +36,7 @@ def ledger(session_factory: sessionmaker) -> sessionmaker:
         ["account", "add", "Groceries"],
         ["account", "add", "Home"],
         ["unit", "add", "ACME", "Acme Global Equity"],
-        ["add-group", "Trip"],
+        ["split-group", "add", "Trip"],
         ["record", "2026-03-05", "Corner shpo", "80", "--from", "Checking", "--to", "Groceries"],
     ):
         _ok(session_factory, *args)

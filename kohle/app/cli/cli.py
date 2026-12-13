@@ -353,6 +353,18 @@ RENAMED_COMMANDS: dict[str, str] = {
     "list-unclassified": "ledger-entries list-unclassified",
     "import-statement": "import",
     "list-operations": "history",
+    "show-rules": "classification-rules show",
+    "apply-rules": "classification-rules load FILE",
+    "edit-rules": "classification-rules edit",
+    "classify-rules": "classification-rules run",
+    "join-transfer": "transfer join",
+    "unjoin-transfer": "transfer unjoin",
+    "list-unmirrored-transfers": "transfer list-unmirrored",
+    "complete-remittance": "remittance complete",
+    "uncomplete-remittance": "remittance uncomplete",
+    "list-pending-remittances": "remittance list-pending",
+    "add-group": "split-group add",
+    "rename-group": "split-group rename",
 }
 REMOVED_COMMANDS: dict[str, str] = {
     "list-child-accounts": "account list ACCOUNT",
@@ -429,6 +441,26 @@ def plugin_group() -> None:
 @cli.group(name="ledger-entries")
 def ledger_entries_group() -> None:
     """Entries recorded in the ledger: list, describe, reclassify and split."""
+
+
+@cli.group(name="classification-rules")
+def classification_rules_group() -> None:
+    """Rules that classify entries: show, load, edit and run."""
+
+
+@cli.group(name="transfer")
+def transfer_group() -> None:
+    """Transfers between your own accounts: join and unjoin."""
+
+
+@cli.group(name="remittance")
+def remittance_group() -> None:
+    """Remittances that wait for their other half."""
+
+
+@cli.group(name="split-group")
+def split_group_group() -> None:
+    """Split groups, such as a trip."""
 
 
 def _init_file_path() -> Path:
@@ -1119,9 +1151,9 @@ def redo_cmd(make_session):
     click.echo(reverted_text(res.unwrap()))
 
 
-@cli.command(writes=False)
+@classification_rules_group.command(name="show", writes=False)
 @click.pass_obj
-def show_rules_cmd(make_session):
+def classification_rules_show_cmd(make_session):
     """Print the classification rules as a rules file."""
     res = ShowRules(make_session()).execute()
     if res.is_err:
@@ -1158,11 +1190,11 @@ def _plan_summary(plan: RulePlan) -> str:
     return "\n".join(lines)
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="load", writes=True)
 @click.argument("file", type=click.File("rb"))
 @click.option("--yes", is_flag=True, help="Apply without asking.")
 @click.pass_obj
-def apply_rules_cmd(make_session, file, yes: bool):
+def classification_rules_load_cmd(make_session, file, yes: bool):
     """Apply a rules file, showing the plan first."""
     try:
         text = file.read().decode("utf-8")
@@ -1217,13 +1249,13 @@ def _rules_failure(err: Exception, body: str) -> click.ClickException:
     return click.ClickException(str(err))
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="edit", writes=True)
 @click.pass_obj
-def edit_rules_cmd(make_session):
+def classification_rules_edit_cmd(make_session):
     """Edit the classification rules in your editor."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR")
     if not editor:
-        raise click.ClickException("no editor: set $VISUAL or $EDITOR, or use show-rules and apply-rules")
+        raise click.ClickException("no editor: set $VISUAL or $EDITOR, or use `kohle-cli classification-rules show` and `kohle-cli classification-rules load`")
     shown = ShowRules(make_session()).execute()
     if shown.is_err:
         raise click.ClickException(str(shown.unwrap_err()))
@@ -1285,9 +1317,9 @@ def ledger_entries_list_unclassified_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@transfer_group.command(name="list-unmirrored", writes=False)
 @click.pass_obj
-def list_unmirrored_transfers_cmd(make_session):
+def transfer_list_unmirrored_cmd(make_session):
     """List the transfers whose mirror has not arrived."""
     res = ListUnmirroredTransfers(make_session()).execute()
     if res.is_err:
@@ -1310,9 +1342,9 @@ def list_unmirrored_transfers_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@remittance_group.command(name="list-pending", writes=False)
 @click.pass_obj
-def list_pending_remittances_cmd(make_session):
+def remittance_list_pending_cmd(make_session):
     """List the remittances still waiting for their other half."""
     res = ListPendingRemittances(make_session()).execute()
     if res.is_err:
@@ -1337,11 +1369,11 @@ def list_pending_remittances_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=True)
+@transfer_group.command(name="join", writes=True)
 @click.argument("line_entry", type=int)
 @click.argument("transfer_entry", type=int)
 @click.pass_obj
-def join_transfer_cmd(make_session, line_entry: int, transfer_entry: int):
+def transfer_join_cmd(make_session, line_entry: int, transfer_entry: int):
     """Join a fall-through line to a transfer as its mirror."""
     res = JoinTransfer(make_session()).execute(line_entry, transfer_entry)
     if res.is_err:
@@ -1349,10 +1381,10 @@ def join_transfer_cmd(make_session, line_entry: int, transfer_entry: int):
     click.echo(f"Joined entry {line_entry} to transfer {transfer_entry}")
 
 
-@cli.command(writes=True)
+@transfer_group.command(name="unjoin", writes=True)
 @click.argument("line_entry", type=int)
 @click.pass_obj
-def unjoin_transfer_cmd(make_session, line_entry: int):
+def transfer_unjoin_cmd(make_session, line_entry: int):
     """Undo the join of a line to its transfer."""
     res = UnjoinTransfer(make_session()).execute(line_entry)
     if res.is_err:
@@ -1360,11 +1392,11 @@ def unjoin_transfer_cmd(make_session, line_entry: int):
     click.echo(f"Unjoined entry {line_entry}")
 
 
-@cli.command(writes=True)
+@remittance_group.command(name="complete", writes=True)
 @click.argument("entry_id", type=int)
 @click.argument("amount", type=DECIMAL)
 @click.pass_obj
-def complete_remittance_cmd(make_session, entry_id: int, amount: Decimal):
+def remittance_complete_cmd(make_session, entry_id: int, amount: Decimal):
     """Complete a pending remittance with the currency received (outgoing) or paid out (incoming)."""
     if amount <= 0:
         raise click.BadParameter("must be above 0", param_hint="AMOUNT")
@@ -1375,10 +1407,10 @@ def complete_remittance_cmd(make_session, entry_id: int, amount: Decimal):
     click.echo(f"Completed remittance {entry_id}: {completed.quantity} {completed.unit_identifier} for {completed.euros:.2f} EUR")
 
 
-@cli.command(writes=True)
+@remittance_group.command(name="uncomplete", writes=True)
 @click.argument("entry_id", type=int)
 @click.pass_obj
-def uncomplete_remittance_cmd(make_session, entry_id: int):
+def remittance_uncomplete_cmd(make_session, entry_id: int):
     """Reverse a remittance's completion, returning it to pending so it can be completed again."""
     res = UncompleteRemittance(make_session()).execute(entry_id)
     if res.is_err:
@@ -1396,10 +1428,10 @@ def _move_kind_text(move: RerunMove) -> str:
             return move.kind.value
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="run", writes=True)
 @click.option("--yes", is_flag=True, help="Apply without asking.")
 @click.pass_obj
-def classify_rules_cmd(make_session, yes: bool):
+def classification_rules_run_cmd(make_session, yes: bool):
     """Classify unclassified entries with the current rules."""
     planned = PlanClassifyRules(make_session()).execute()
     if planned.is_err:
@@ -1446,10 +1478,10 @@ def ledger_entries_reclassify_cmd(make_session, entry_id: int, account: str):
     click.echo(f"Reclassified entry {entry_id} to {account}")
 
 
-@cli.command(writes=True)
+@split_group_group.command(name="add", writes=True)
 @click.argument("name")
 @click.pass_obj
-def add_group_cmd(make_session, name: str):
+def split_group_add_cmd(make_session, name: str):
     """Add a split group, such as a trip."""
     add_group = AddSplitGroup(make_session())
     res = add_group.execute(name)
@@ -1458,11 +1490,11 @@ def add_group_cmd(make_session, name: str):
     click.echo(f"Added split group {name} with id {res.unwrap().id}")
 
 
-@cli.command(writes=True)
+@split_group_group.command(name="rename", writes=True)
 @click.argument("old")
 @click.argument("new")
 @click.pass_obj
-def rename_group_cmd(make_session, old: str, new: str):
+def split_group_rename_cmd(make_session, old: str, new: str):
     """Rename a split group."""
     group_id = _looked_up(FindSplitGroupId(make_session()).execute(old))
     res = RenameSplitGroup(make_session()).execute(group_id, new)

@@ -10,7 +10,7 @@ did nothing but replace values:
 
 - `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`,
   `kohle-cli setting set`, `kohle-cli price set-source` and `kohle-cli price fetch`;
-- `kohle-cli account add`, `kohle-cli unit add` and `add-group`;
+- `kohle-cli account add`, `kohle-cli unit add` and `kohle-cli split-group add`;
 - `kohle-cli account set-iban` (see
   [Accounts and units](accounts-and-units.md#changing-an-iban));
 - `kohle-cli account move` (see
@@ -18,9 +18,9 @@ did nothing but replace values:
 - `kohle-cli account rename` and `kohle-cli unit rename` (see
   [Accounts and units](accounts-and-units.md#fixing-a-mistyped-account) and
   [Renaming a unit](accounts-and-units.md#renaming-a-unit));
-- `rename-group` (see
+- `kohle-cli split-group rename` (see
   [People and splitting](people-and-splitting.md#renaming-a-group));
-- `apply-rules` and `edit-rules`, whether they added, retired or reordered
+- `kohle-cli classification-rules load` and `kohle-cli classification-rules edit`, whether they added, retired or reordered
   rules;
 - `record` and `record-split`, with their lines (see
   [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
@@ -28,8 +28,8 @@ did nothing but replace values:
   [Recording entries](recording-entries.md#changing-a-description));
 - `kohle-cli import`, with its entries and their classification records (see
   [Import and classification](import-and-classification.md#undoing-an-import));
-- `classify-rules` and the corrections `kohle-cli ledger-entries reclassify`, `join-transfer`,
-  `unjoin-transfer`, `complete-remittance` and `uncomplete-remittance` (see
+- `kohle-cli classification-rules run` and the corrections `kohle-cli ledger-entries reclassify`, `kohle-cli transfer join`,
+  `kohle-cli transfer unjoin`, `kohle-cli remittance complete` and `kohle-cli remittance uncomplete` (see
   [Import and classification](import-and-classification.md#correct-or-undo));
 - `kohle-cli ledger-entries split` and `kohle-cli ledger-entries unsplit` (see
   [People and splitting](people-and-splitting.md#correct-or-undo)).

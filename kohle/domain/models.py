@@ -295,7 +295,7 @@ class Classification(base, Archivable):
     The labelled record a later ML phase trains on, which is why it is written
     from the first line ever classified: it cannot be reconstructed from the
     ledger afterwards. At import both account columns hold the same value on
-    both paths — they diverge only when a human corrects the line or classify-rules
+    both paths — they diverge only when a human corrects the line or `kohle-cli classification-rules run`
     moves it (rerun_rule_id records which), and that
     divergence is the entire record, so they must not be collapsed into one.
     """
@@ -309,7 +309,7 @@ class Classification(base, Archivable):
     # meaningful value rather than a tombstone, which is why a removed rule is
     # retired rather than deleted.
     matched_rule_id: Mapped[int | None] = mapped_column(ForeignKey("rules.id"), nullable=True)
-    # The rule a classify-rules run moved this line with, set only on a line
+    # The rule a `kohle-cli classification-rules run` moved this line with, set only on a line
     # that fell through at import. Not folded into matched_rule_id:
     # proposed_account_id must stay where the import entry put the line,
     # because `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` find the original line through it.
@@ -380,7 +380,7 @@ class SplitGroup(base, Archivable):
 
     Deliberately thin: no date range, no member list, no owner — a trip's
     date range is derivable from its splits' entries and nothing in the
-    spec asks for it. Created explicitly (`add-group`) and looked up
+    spec asks for it. Created explicitly (`kohle-cli split-group add`) and looked up
     strictly, the same rule that stops a typo in `--from` from becoming a
     new account.
     """

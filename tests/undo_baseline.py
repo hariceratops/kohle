@@ -54,7 +54,7 @@ def _statement(iban: str, *rows: str) -> str:
     return _HEADER.format(iban=iban) + "".join(rows) + "Account balance;06/30/2026;;;1000.00;EUR\n"
 
 
-# The second pair is further apart than the mirror window, so join-transfer has
+# The second pair is further apart than the mirror window, so `kohle-cli transfer join` has
 # a fall-through line to join.
 _CHECKING_LATE = _statement(
     "DE89370400440532013000",
@@ -73,28 +73,28 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["account", "add", "Nest", "--type", "asset", "--iban", NEST_IBAN],
     ["account", "add", "IndianBank", "--type", "asset"],
     ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
-    ["apply-rules", "@TRANSFER_RULES@", "--yes"],
-    ["edit-rules"],
-    ["show-rules"],
+    ["classification-rules", "load", "@TRANSFER_RULES@", "--yes"],
+    ["classification-rules", "edit"],
+    ["classification-rules", "show"],
     ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_APRIL@"],
     ["import", "kohle-deutsche-bank", "Nest", "@NEST_APRIL@"],
     ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_LATE@"],
-    ["list-unmirrored-transfers"],
+    ["transfer", "list-unmirrored"],
     ["import", "kohle-deutsche-bank", "Nest", "@NEST_LATE@"],
     ["ledger-entries", "list-unclassified"],
-    ["list-unmirrored-transfers"],
-    ["join-transfer", "@ARRIVED_LATE@", "@MOVE_TO_NEST@"],
-    ["list-unmirrored-transfers"],
-    ["unjoin-transfer", "@ARRIVED_LATE@"],
+    ["transfer", "list-unmirrored"],
+    ["transfer", "join", "@ARRIVED_LATE@", "@MOVE_TO_NEST@"],
+    ["transfer", "list-unmirrored"],
+    ["transfer", "unjoin", "@ARRIVED_LATE@"],
     ["ledger-entries", "list-unclassified"],
-    ["list-pending-remittances"],
-    ["complete-remittance", "@FERNWEH_PAYMENT@", "9000"],
-    ["uncomplete-remittance", "@FERNWEH_PAYMENT@"],
-    ["complete-remittance", "@FERNWEH_PAYMENT@", "90000"],
-    ["complete-remittance", "@FERNWEH_REFUND@", "90000"],
-    ["list-pending-remittances"],
-    ["classify-rules", "--yes"],
-    ["show-rules"],
+    ["remittance", "list-pending"],
+    ["remittance", "complete", "@FERNWEH_PAYMENT@", "9000"],
+    ["remittance", "uncomplete", "@FERNWEH_PAYMENT@"],
+    ["remittance", "complete", "@FERNWEH_PAYMENT@", "90000"],
+    ["remittance", "complete", "@FERNWEH_REFUND@", "90000"],
+    ["remittance", "list-pending"],
+    ["classification-rules", "run", "--yes"],
+    ["classification-rules", "show"],
     ["unit", "list"],
     ["account", "list"],
     ["setting", "list"],
@@ -121,7 +121,7 @@ ENTRY_IDS = {
     "@FERNWEH_REFUND@": "29",
 }
 
-# Appends a catch-all category rule, so edit-rules has a change to apply.
+# Appends a catch-all category rule, so `kohle-cli classification-rules edit` has a change to apply.
 _EDITOR = (
     "import sys\n"
     "with open(sys.argv[1], 'a') as f:\n"
@@ -171,7 +171,7 @@ def run_script(session_factory: sessionmaker, after: Callable[[list[str], int], 
         runner = CliRunner()
         for args in SCRIPT:
             args = [files.get(a, ENTRY_IDS.get(a, a)) for a in args]
-            # edit-rules is the one command that prompts.
+            # `kohle-cli classification-rules edit` is the one command that prompts.
             result = runner.invoke(cli, args, obj=session_factory, input="y\n")
             shown = " ".join(a if not a.startswith("/") else Path(a).name for a in args)
             blocks.append(f"$ {shown}\n[exit {result.exit_code}]\n{result.output}")

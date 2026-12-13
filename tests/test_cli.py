@@ -970,7 +970,7 @@ def test_who_owes_what_cli_lists_every_person_and_breaks_down_by_group(
     runner.invoke(
         cli, ["account", "add", "Bob", "--type", "asset", "--parent", "People"], obj=session_factory
     )
-    runner.invoke(cli, ["add-group", "Italy trip"], obj=session_factory)
+    runner.invoke(cli, ["split-group", "add", "Italy trip"], obj=session_factory)
     result = runner.invoke(
         cli,
         [

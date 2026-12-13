@@ -113,7 +113,7 @@ is added like any other (see [Accounts and units](accounts-and-units.md#currenci
 
 When the euros left through an imported card payment and the rupees are only
 known later, a remittance rule parks the payment in a pending bucket and
-`complete-remittance ENTRY_ID AMOUNT` posts this same two-amount form once you
+`kohle-cli remittance complete ENTRY_ID AMOUNT` posts this same two-amount form once you
 have the amount received, dated at the original payment (see
 [Remittances](import-and-classification.md#remittances)).
 
@@ -126,8 +126,8 @@ received from the pending bucket, dated at the original line. The gain over the
 lots' cost shows in `realised` under the currency's unit. If the account holds
 fewer rupees than `AMOUNT`, the command fails and writes nothing.
 
-If the amount was mistyped, `uncomplete-remittance ENTRY_ID` reverses the
-completion and puts the remittance back in pending, and `complete-remittance`
+If the amount was mistyped, `kohle-cli remittance uncomplete ENTRY_ID` reverses the
+completion and puts the remittance back in pending, and `kohle-cli remittance complete`
 then redoes it with the right amount. It works in both directions. The reversal
 is a new entry dated like the completion and linked to it, so nothing is
 edited or deleted and the audit trail keeps every step. The lot replay treats

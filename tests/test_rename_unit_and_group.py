@@ -1,4 +1,4 @@
-"""`unit rename` and `rename-group`.
+"""`unit rename` and `kohle-cli split-group rename`.
 
 Issue 147. Design `dev/design/edit-and-update.md` §6, §13.1.
 """
@@ -133,7 +133,7 @@ def test_a_group_rename_is_one_labelled_group_with_one_update(session_factory: s
 
     assert edited == Edited("Trip", "Lisbon 2026")
     assert _group_names(session_factory) == {"Lisbon 2026"}
-    assert _groups(session_factory) == ["add-group Trip", "rename-group Trip → Lisbon 2026"]
+    assert _groups(session_factory) == ["split-group add Trip", "split-group rename Trip → Lisbon 2026"]
     assert _updates(session_factory) == [("split_groups", group_id, "name", "Trip", "Lisbon 2026")]
 
 
@@ -142,11 +142,11 @@ def test_split_line_and_settle_up_find_the_group_by_its_new_name(session_factory
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "import", "kohle-deutsche-bank", "Checking", str(STATEMENT))
     _ok(session_factory, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
-    _ok(session_factory, "add-group", "Trip")
+    _ok(session_factory, "split-group", "add", "Trip")
     _ok(session_factory, "ledger-entries", "split", "4", "--mine", "32", "--share", "Jonas:32", "--group", "Trip")
     settled = _ok(session_factory, "settle-up", "--group", "Trip")
 
-    assert _ok(session_factory, "rename-group", "Trip", "Lisbon") == "Renamed group Trip to Lisbon\n"
+    assert _ok(session_factory, "split-group", "rename", "Trip", "Lisbon") == "Renamed group Trip to Lisbon\n"
 
     assert _ok(session_factory, "settle-up", "--group", "Lisbon") == settled
     _refused(session_factory, "settle-up", "--group", "Trip")
@@ -156,7 +156,7 @@ def test_split_line_and_settle_up_find_the_group_by_its_new_name(session_factory
 
 def test_a_group_rename_undoes_and_redoes(session_factory: sessionmaker) -> None:
     _add_group(session_factory, "Trip")
-    _ok(session_factory, "rename-group", "Trip", "Lisbon")
+    _ok(session_factory, "split-group", "rename", "Trip", "Lisbon")
 
     _ok(session_factory, "undo")
     assert _group_names(session_factory) == {"Trip"}
@@ -170,7 +170,7 @@ def test_renaming_a_group_to_its_current_name_writes_nothing(session_factory: se
     listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
-    output = _ok(session_factory, "rename-group", "Trip", name)
+    output = _ok(session_factory, "split-group", "rename", "Trip", name)
 
     assert output == "Group Trip already has that name; nothing changed\n"
     assert _ok(session_factory, "history") == listed
@@ -181,20 +181,20 @@ def test_renaming_a_group_to_its_current_name_writes_nothing(session_factory: se
 def test_an_empty_group_name_is_refused(session_factory: sessionmaker, name: str) -> None:
     _add_group(session_factory, "Trip")
 
-    assert _refused(session_factory, "rename-group", "Trip", name) == "Error: Split group name cannot be empty\n"
+    assert _refused(session_factory, "split-group", "rename", "Trip", name) == "Error: Split group name cannot be empty\n"
 
 
 def test_a_group_name_held_by_another_group_is_refused(session_factory: sessionmaker) -> None:
     group_id = _add_group(session_factory, "Trip")
     _add_group(session_factory, "Flat")
 
-    assert _refused(session_factory, "rename-group", "Trip", " Flat ") == "Error: Split group Flat already exists\n"
+    assert _refused(session_factory, "split-group", "rename", "Trip", " Flat ") == "Error: Split group Flat already exists\n"
     res = RenameSplitGroup(session_factory()).execute(group_id, "Flat")
     assert isinstance(res.unwrap_err(), DuplicateSplitGroup)
 
 
 def test_a_group_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker) -> None:
-    assert _refused(session_factory, "rename-group", "Trip", "Flat") == "Error: Split group 'Trip' not found\n"
+    assert _refused(session_factory, "split-group", "rename", "Trip", "Flat") == "Error: Split group 'Trip' not found\n"
     _add_group(session_factory, "Trip")
     group_id = FindSplitGroupId(session_factory()).execute("Trip").unwrap()
     _ok(session_factory, "undo")
@@ -208,15 +208,15 @@ def test_a_group_lookup_miss_and_a_stale_id_are_refused(session_factory: session
 
 def test_undoing_a_group_rename_is_refused_once_the_old_name_is_taken(session_factory: sessionmaker) -> None:
     _add_group(session_factory, "Trip")
-    _ok(session_factory, "rename-group", "Trip", "Lisbon")
+    _ok(session_factory, "split-group", "rename", "Trip", "Lisbon")
     _add_group(session_factory, "Trip")
 
     output = _refused(session_factory, "undo", "2")
 
     assert "holds the same unique key" in output
-    assert "group 3 (add-group Trip)" in output
+    assert "group 3 (split-group add Trip)" in output
 
 
-@pytest.mark.parametrize("command", ["unit", "rename", "rename-group"])
-def test_a_missing_argument_is_a_usage_error(session_factory: sessionmaker, command: str) -> None:
-    assert _kohle(session_factory, command, "Trip").exit_code == 2
+@pytest.mark.parametrize("command", [["unit", "rename"], ["split-group", "rename"]])
+def test_a_missing_argument_is_a_usage_error(session_factory: sessionmaker, command: list[str]) -> None:
+    assert _kohle(session_factory, *command, "Trip").exit_code == 2

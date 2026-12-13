@@ -82,7 +82,7 @@ def _apply_rules(session_factory: sessionmaker, tmp_path: Path, account: str | N
     """Replace the rules with one sending to `account`, or with none."""
     path = tmp_path / "rules.toml"
     path.write_text(f'[[rule]]\naccount = "{account}"\n[rule.when]\nany_field = "REWE"\n' if account else "")
-    _ok(session_factory, "apply-rules", str(path), "--yes")
+    _ok(session_factory, "classification-rules", "load", str(path), "--yes")
 
 
 @pytest.fixture
@@ -257,7 +257,7 @@ def test_redoing_a_child_is_refused_once_a_rule_sends_to_its_parent(
     output = _refused(ledger, "redo")
 
     assert "Account 'Groceries' is where a rule sends lines and cannot become a parent" in output
-    assert f"because of group {applied} (apply-rules" in output
+    assert f"because of group {applied} (classification-rules load" in output
 
 
 def test_redoing_a_child_of_a_bucket_is_refused(session_factory: sessionmaker) -> None:

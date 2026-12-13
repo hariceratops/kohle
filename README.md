@@ -58,7 +58,7 @@ $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
 $ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
-$ kohle-cli apply-rules rules.toml --yes
+$ kohle-cli classification-rules load rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Rent { iban = "DE02120300000000202051", amount = { min = 400, max = 1500 }, direction = "out" }
   rule 2 (new) -> Groceries { any_field = "FRISCHMARKT|KORNLADEN" }

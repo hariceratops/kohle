@@ -458,7 +458,7 @@ def test_a_fault_while_absorbing_leaves_nothing_written_and_no_group(
     assert session.query(Classification).count() == classifications
 
 
-# classify-rules (issue 128, design §6, §18.3)
+# `kohle-cli classification-rules run` (issue 128, design §6, §18.3)
 
 
 def _import_unruled(session: Session, cash_rows, statement_row, *, out_rows=None, in_rows=None) -> None:
@@ -511,7 +511,7 @@ def test_the_preview_shows_both_lines_with_a_kind_column(session: Session, cash_
     _apply(session, _transfer_rule("Savings")).unwrap()
     out_id = _by_kind(session, ClassificationKind.category)[0].journal_entry_id
 
-    result = CliRunner().invoke(cli, ["classify-rules"], obj=lambda: session, input="n\n")
+    result = CliRunner().invoke(cli, ["classification-rules", "run"], obj=lambda: session, input="n\n")
 
     lines = result.output.splitlines()
     assert lines[0].split() == ["entry_id", "date", "description", "amount", "from", "to", "rule", "kind"]

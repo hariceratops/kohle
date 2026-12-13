@@ -159,7 +159,7 @@ def set_rerun_outcome_service(
     remittance_account_id: int | None = None,
     remittance_unit_id: int | None = None,
 ) -> Result[Classification, ClassificationError]:
-    """Record a classify-rules move: final_account_id, rerun_rule_id and kind
+    """Record a `kohle-cli classification-rules run` move: final_account_id, rerun_rule_id and kind
     are set, corrected stays false because no human made the call.
 
     proposed_account_id and matched_rule_id are untouched: `kohle-cli ledger-entries reclassify` and
@@ -191,7 +191,7 @@ def rerun_candidates_service(
     ctx: DbTransactionContext, bucket_account_ids: Iterable[int], statement_account_id: int | None = None
 ) -> Result[list[Classification], ClassificationError]:
     """The untouched fall-throughs: still on a bucket, and neither a rule nor
-    a human nor an earlier classify-rules run has decided them. Split lines
+    a human nor an earlier `kohle-cli classification-rules run` has decided them. Split lines
     are left out because `kohle-cli ledger-entries reclassify` refuses them (the bucket no longer holds
     the full amount).
 

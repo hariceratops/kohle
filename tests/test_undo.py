@@ -1,7 +1,7 @@
 """Undo and redo through the use cases and the CLI.
 
 Issue 139-144. Design `dev/design/undo-delete-edit.md` §17.3.
-Undo reverts every group the ledger records, the corrections and `classify-rules`
+Undo reverts every group the ledger records, the corrections and `kohle-cli classification-rules run`
 included (issue 144).
 """
 
@@ -543,13 +543,13 @@ def _add_people(session_factory: sessionmaker) -> None:
 
 
 def _rules(session_factory: sessionmaker) -> str:
-    return _ok(session_factory, "show-rules").split("\n", 1)[1]
+    return _ok(session_factory, "classification-rules", "show").split("\n", 1)[1]
 
 
 def _apply_rules(session_factory: sessionmaker, tmp_path: Path, text: str) -> str:
     path = tmp_path / "rules.toml"
     path.write_text(text)
-    return _ok(session_factory, "apply-rules", str(path), "--yes")
+    return _ok(session_factory, "classification-rules", "load", str(path), "--yes")
 
 
 def test_a_mistyped_account_is_undone_and_added_again(session_factory: sessionmaker) -> None:
@@ -622,15 +622,15 @@ def test_an_undone_unit_is_added_again_as_a_new_row(session_factory: sessionmake
 
 
 def test_an_added_split_group_is_undone_added_again_and_redone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-group", "Trip")
+    _ok(session_factory, "split-group", "add", "Trip")
 
-    assert _ok(session_factory, "undo") == "Undid group 1: add-group Trip\n"
+    assert _ok(session_factory, "undo") == "Undid group 1: split-group add Trip\n"
     # The name is free again while the group is undone, and taken once it is back.
-    _ok(session_factory, "add-group", "Trip")
+    _ok(session_factory, "split-group", "add", "Trip")
     _ok(session_factory, "undo")
 
-    assert _ok(session_factory, "redo") == "Redid group 3: add-group Trip\n"
-    assert _kohle(session_factory, "add-group", "Trip").exit_code == 1
+    assert _ok(session_factory, "redo") == "Redid group 3: split-group add Trip\n"
+    assert _kohle(session_factory, "split-group", "add", "Trip").exit_code == 1
 
 
 def test_an_added_rule_is_undone_and_redone(session_factory: sessionmaker, tmp_path: Path) -> None:
@@ -640,7 +640,7 @@ def test_an_added_rule_is_undone_and_redone(session_factory: sessionmaker, tmp_p
     with_rule = _rules(session_factory)
     assert with_rule != rules
 
-    assert _ok(session_factory, "undo").startswith("Undid group 2: apply-rules")
+    assert _ok(session_factory, "undo").startswith("Undid group 2: classification-rules load")
     assert _rules(session_factory) == rules
 
     _ok(session_factory, "redo")
@@ -670,7 +670,7 @@ def test_edit_rules_is_undone_like_apply_rules(
     rules = _rules(session_factory)
     monkeypatch.setenv("EDITOR", "ed")
     monkeypatch.setattr("click.edit", lambda text=None, **kwargs: text + _RULE)
-    assert CliRunner().invoke(cli, ["edit-rules"], obj=session_factory, input="y\n").exit_code == 0
+    assert CliRunner().invoke(cli, ["classification-rules", "edit"], obj=session_factory, input="y\n").exit_code == 0
     assert _rules(session_factory) != rules
 
     _ok(session_factory, "undo")
@@ -715,7 +715,7 @@ def test_a_unit_with_a_price_source_cannot_be_undone(session_factory: sessionmak
 
 
 def test_a_split_group_with_a_split_cannot_be_undone(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-group", "Trip")
+    _ok(session_factory, "split-group", "add", "Trip")
     with session_factory() as session:
         session.add(JournalEntry(id=1, entry_date=TODAY, reference="r1"))
         session.add(Split(journal_entry_id=1, group_id=1))
@@ -723,7 +723,7 @@ def test_a_split_group_with_a_split_cannot_be_undone(session_factory: sessionmak
 
     # No group recorded the split, so it is named by table and id.
     assert _refused(session_factory, "undo") == (
-        "Error: Cannot undo group 1 (add-group Trip): what it created is still used by splits 1.\n"
+        "Error: Cannot undo group 1 (split-group add Trip): what it created is still used by splits 1.\n"
     )
 
 
@@ -816,7 +816,7 @@ def test_redoing_a_retirement_is_not_refused_for_what_still_names_the_rule(
         session.commit()
 
     # A command retires a rule that classifications name, so redoing it may.
-    assert _ok(session_factory, "redo").startswith("Redid group 3: apply-rules")
+    assert _ok(session_factory, "redo").startswith("Redid group 3: classification-rules load")
 
 
 # --- Undoing hand-recorded entries (issue 142) ------------------------------
@@ -1124,7 +1124,7 @@ def _import_reports(session_factory: sessionmaker) -> list[str]:
         _ok(session_factory, *argv)
         for argv in (
             ["ledger-entries", "list-unclassified"],
-            ["list-unmirrored-transfers"],
+            ["transfer", "list-unmirrored"],
             ["balance", "Checking"],
             ["balance", "Savings"],
             ["net-worth"],
@@ -1320,11 +1320,11 @@ def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker
     _import(banked, "Checking", _TRANSFERS)
     # Savings' row arrives more than three days late, so it falls through.
     _import(banked, "Savings", _SAVINGS_LATE)
-    _ok(banked, "join-transfer", "3", "1")
+    _ok(banked, "transfer", "join", "3", "1")
 
     message = _refused(banked, "undo", "6")
 
-    assert "group 7 (join-transfer 3 → 1)" in message
+    assert "group 7 (transfer join 3 → 1)" in message
     _ok(banked, "undo", "7")
     assert _ok(banked, "undo", "6") == "Undid group 6: import Savings (1 entries)\n"
 
@@ -1334,16 +1334,16 @@ def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionma
     _ok(banked, "unit", "add", "INR", "Indian rupee", "--kind", "currency")
     _apply_rules(banked, tmp_path, _REMITTANCE_RULE)
     _import(banked, "Checking", _REMITTANCE_CSV)
-    _ok(banked, "complete-remittance", "1", "90000")
+    _ok(banked, "remittance", "complete", "1", "90000")
 
     message = _refused(banked, "undo", "7")
 
-    assert "group 8 (complete-remittance 1 (90000 INR))" in message
+    assert "group 8 (remittance complete 1 (90000 INR))" in message
     _ok(banked, "undo", "8")
     assert _ok(banked, "undo", "7") == "Undid group 7: import Checking (1 entries)\n"
 
 
-# --- Undoing corrections and classify-rules runs (issue 144) -----------------
+# --- Undoing corrections and `kohle-cli classification-rules run` runs (issue 144) -----------------
 
 _ALDI_RULE = '[[rule]]\naccount = "Groceries"\n[rule.when]\nany_field = "ALDI"\n'
 
@@ -1354,7 +1354,7 @@ def _correction_reports(session_factory: sessionmaker) -> list[str]:
         *(
             _ok(session_factory, *argv)
             for argv in (
-                ["list-pending-remittances"],
+                ["remittance", "list-pending"],
                 ["who-owes-what"],
                 ["balance", "Groceries"],
                 ["balance", "Unclassified Expense"],
@@ -1369,27 +1369,27 @@ def test_undoing_a_classify_rules_run_returns_its_lines_to_unclassified(banked: 
     before = _correction_reports(banked)
     classifications = _classifications(banked)
     assert "ALDI" in _ok(banked, "ledger-entries", "list-unclassified")
-    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 1 line(s)\n")
+    assert _ok(banked, "classification-rules", "run", "--yes").endswith("Moved 1 line(s)\n")
     moved = _correction_reports(banked)
     assert moved != before
 
-    assert _ok(banked, "undo") == "Undid group 6: classify-rules (1 lines)\n"
+    assert _ok(banked, "undo") == "Undid group 6: classification-rules run (1 lines)\n"
 
     assert _correction_reports(banked) == before
     assert "ALDI" in _ok(banked, "ledger-entries", "list-unclassified")
     assert _classifications(banked) == classifications
-    assert _ok(banked, "redo") == "Redid group 6: classify-rules (1 lines)\n"
+    assert _ok(banked, "redo") == "Redid group 6: classification-rules run (1 lines)\n"
     assert _correction_reports(banked) == moved
 
 
 def test_a_classify_rules_run_is_made_again_after_its_undo(banked: sessionmaker, tmp_path: Path) -> None:
     _import(banked, "Checking", _CHECKING_APRIL)
     _apply_rules(banked, tmp_path, _ALDI_RULE)
-    _ok(banked, "classify-rules", "--yes")
+    _ok(banked, "classification-rules", "run", "--yes")
     moved = _correction_reports(banked)
     _ok(banked, "undo")
 
-    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 1 line(s)\n")
+    assert _ok(banked, "classification-rules", "run", "--yes").endswith("Moved 1 line(s)\n")
 
     assert _correction_reports(banked) == moved
 
@@ -1404,10 +1404,10 @@ def test_undoing_a_classify_rules_run_that_absorbed_a_mirror_leaves_the_transfer
     _apply_rules(banked, tmp_path, _TRANSFER_RULE)
     before = _correction_reports(banked)
     classifications = _classifications(banked)
-    assert _ok(banked, "classify-rules", "--yes").endswith("Moved 2 line(s)\n")
+    assert _ok(banked, "classification-rules", "run", "--yes").endswith("Moved 2 line(s)\n")
     moved = _correction_reports(banked)
 
-    assert _ok(banked, "undo") == "Undid group 7: classify-rules (2 lines)\n"
+    assert _ok(banked, "undo") == "Undid group 7: classification-rules run (2 lines)\n"
 
     assert _correction_reports(banked) == before
     assert _classifications(banked) == classifications
@@ -1524,26 +1524,26 @@ def late_transfer(banked: sessionmaker, tmp_path: Path) -> sessionmaker:
 def test_undoing_a_join_leaves_the_late_row_unjoined(late_transfer: sessionmaker) -> None:
     before = _correction_reports(late_transfer)
     classifications = _classifications(late_transfer)
-    assert _ok(late_transfer, "join-transfer", "3", "1") == "Joined entry 3 to transfer 1\n"
+    assert _ok(late_transfer, "transfer", "join", "3", "1") == "Joined entry 3 to transfer 1\n"
     joined = _correction_reports(late_transfer)
     assert joined != before
 
-    assert _ok(late_transfer, "undo") == "Undid group 7: join-transfer 3 → 1\n"
+    assert _ok(late_transfer, "undo") == "Undid group 7: transfer join 3 → 1\n"
 
     assert _correction_reports(late_transfer) == before
     assert _classifications(late_transfer) == classifications
-    assert _ok(late_transfer, "redo") == "Redid group 7: join-transfer 3 → 1\n"
+    assert _ok(late_transfer, "redo") == "Redid group 7: transfer join 3 → 1\n"
     assert _correction_reports(late_transfer) == joined
 
 
 def test_undoing_an_unjoin_joins_the_row_again(late_transfer: sessionmaker) -> None:
-    _ok(late_transfer, "join-transfer", "3", "1")
+    _ok(late_transfer, "transfer", "join", "3", "1")
     joined = _correction_reports(late_transfer)
-    _ok(late_transfer, "unjoin-transfer", "3")
+    _ok(late_transfer, "transfer", "unjoin", "3")
     unjoined = _correction_reports(late_transfer)
     assert unjoined != joined
 
-    assert _ok(late_transfer, "undo") == "Undid group 8: unjoin-transfer 3\n"
+    assert _ok(late_transfer, "undo") == "Undid group 8: transfer unjoin 3\n"
 
     assert _correction_reports(late_transfer) == joined
     _ok(late_transfer, "redo")
@@ -1563,35 +1563,35 @@ def remitted(banked: sessionmaker, tmp_path: Path) -> sessionmaker:
 
 def test_undoing_a_completed_remittance_makes_it_pending_again(remitted: sessionmaker) -> None:
     before = _correction_reports(remitted)
-    assert _ok(remitted, "list-pending-remittances") != "No pending remittances\n"
-    _ok(remitted, "complete-remittance", "1", "90000")
+    assert _ok(remitted, "remittance", "list-pending") != "No pending remittances\n"
+    _ok(remitted, "remittance", "complete", "1", "90000")
     completed = _correction_reports(remitted)
     assert completed != before
 
-    assert _ok(remitted, "undo") == "Undid group 8: complete-remittance 1 (90000 INR)\n"
+    assert _ok(remitted, "undo") == "Undid group 8: remittance complete 1 (90000 INR)\n"
 
     assert _correction_reports(remitted) == before
-    assert _ok(remitted, "redo") == "Redid group 8: complete-remittance 1 (90000 INR)\n"
+    assert _ok(remitted, "redo") == "Redid group 8: remittance complete 1 (90000 INR)\n"
     assert _correction_reports(remitted) == completed
     # Completing again after an undo posts a new completion.
     _ok(remitted, "undo")
-    _ok(remitted, "complete-remittance", "1", "90000")
+    _ok(remitted, "remittance", "complete", "1", "90000")
     assert _correction_reports(remitted) == completed
 
 
 def test_undoing_an_uncomplete_completes_the_remittance_again(remitted: sessionmaker) -> None:
-    _ok(remitted, "complete-remittance", "1", "90000")
+    _ok(remitted, "remittance", "complete", "1", "90000")
     completed = _correction_reports(remitted)
-    _ok(remitted, "uncomplete-remittance", "1")
+    _ok(remitted, "remittance", "uncomplete", "1")
     pending = _correction_reports(remitted)
     assert pending != completed
 
-    assert _ok(remitted, "undo") == "Undid group 9: uncomplete-remittance 1\n"
+    assert _ok(remitted, "undo") == "Undid group 9: remittance uncomplete 1\n"
 
     assert _correction_reports(remitted) == completed
     # A second uncomplete after the undo of the first reverses the completion
     # anew; its reversal carries the same `reverses` key as the undone one.
-    _ok(remitted, "uncomplete-remittance", "1")
+    _ok(remitted, "remittance", "uncomplete", "1")
     assert _correction_reports(remitted) == pending
     _ok(remitted, "undo")
     _ok(remitted, "redo")
@@ -1599,23 +1599,23 @@ def test_undoing_an_uncomplete_completes_the_remittance_again(remitted: sessionm
 
 
 def test_a_remittance_completion_is_refused_while_its_uncomplete_is_in_effect(remitted: sessionmaker) -> None:
-    _ok(remitted, "complete-remittance", "1", "90000")
-    _ok(remitted, "uncomplete-remittance", "1")
+    _ok(remitted, "remittance", "complete", "1", "90000")
+    _ok(remitted, "remittance", "uncomplete", "1")
 
     message = _refused(remitted, "undo", "8")
 
-    assert "group 9 (uncomplete-remittance 1)" in message
+    assert "group 9 (remittance uncomplete 1)" in message
     assert message.endswith("Undo 9 first.\n")
 
 
 def test_every_correction_group_can_be_undone_back_to_the_first_import(late_transfer: sessionmaker) -> None:
     # Bare undo walks back through whatever the corrections wrote, newest first.
     before = _correction_reports(late_transfer)
-    _ok(late_transfer, "join-transfer", "3", "1")
-    _ok(late_transfer, "unjoin-transfer", "3")
+    _ok(late_transfer, "transfer", "join", "3", "1")
+    _ok(late_transfer, "transfer", "unjoin", "3")
     _ok(late_transfer, "ledger-entries", "reclassify", "2", "Groceries")
 
-    for expected in ("ledger-entries reclassify 2 → Groceries", "unjoin-transfer 3", "join-transfer 3 → 1"):
+    for expected in ("ledger-entries reclassify 2 → Groceries", "transfer unjoin 3", "transfer join 3 → 1"):
         assert expected in _ok(late_transfer, "undo")
 
     assert _correction_reports(late_transfer) == before

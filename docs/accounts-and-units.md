@@ -75,7 +75,7 @@ An empty IBAN is refused and does not clear; use `--clear`. `kohle-cli account a
 an IBAN that another account holds in the same way. Setting the IBAN an account
 already has changes nothing; otherwise a change is one group, which
 [`undo` and `redo`](undo.md) take back and put back. Transfers already paired and
-lines already classified stay as they are; later imports, `classify-rules` and
+lines already classified stay as they are; later imports, `kohle-cli classification-rules run` and
 `kohle-cli ledger-entries reclassify` use the new IBAN.
 
 ### Fixing a mistyped account
@@ -142,8 +142,8 @@ Error: 'People' is kohle's own account and cannot be renamed
 
 A rename does not reach text that already holds the old name:
 
-- a rule file written out before the rename is refused by `apply-rules` as
-  stale, when one of its rules names the account. A fresh `show-rules` shows the
+- a rule file written out before the rename is refused by `kohle-cli classification-rules load` as
+  stale, when one of its rules names the account. A fresh `kohle-cli classification-rules show` shows the
   new name;
 - your own scripts that pass the old name no longer find the account;
 - the labels in `kohle-cli history` keep the names used at the time.
@@ -169,7 +169,7 @@ Only live accounts count for the name, so the mistyped one does not stand in
 the way. Once something has been recorded to an account, adding it cannot be
 undone until those entries are: the message names the group
 ([Undo and redo](undo.md) explains it), and a rename is the simpler fix. Undoing
-the addition works for `kohle-cli unit add` and `add-group` too.
+the addition works for `kohle-cli unit add` and `kohle-cli split-group add` too.
 
 ### Account trees
 

@@ -77,7 +77,7 @@ class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
             text = name.strip()
             if not text:
                 return Result.err(EmptySplitGroupName())
-            ctx.label = f"add-group {text}"
+            ctx.label = f"split-group add {text}"
             return add_split_group_service(ctx, text)
 
         return self._run(use_case)
@@ -104,7 +104,7 @@ class RenameSplitGroup(UnitOfWork[Edited[str], SplitError]):
             if not new:
                 return Result.err(EmptySplitGroupName())
 
-            ctx.label = f"rename-group {old} → {new}"
+            ctx.label = f"split-group rename {old} → {new}"
             return rename_split_group_service(ctx, group_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)

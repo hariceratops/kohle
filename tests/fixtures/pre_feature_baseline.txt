@@ -140,7 +140,7 @@ $ record 2026-03-06 dinner 45.50 --from Checking --to Groceries
 [exit 0]
 Recorded 45.50 EUR: credited Checking, debited Groceries
 
-$ add-group Trip
+$ split-group add Trip
 [exit 0]
 Added split group Trip with id 1
 
@@ -203,27 +203,27 @@ $ ledger-entries list-unclassified
         13  2026-03-27  Account fee                                       -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003                             -                  12.40  Unclassified Income
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "e3b0c44298fc1c14"
 
-$ apply-rules rules.toml --yes
+$ classification-rules load rules.toml --yes
 [exit 0]
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Groceries { description = "aldi" }
 Applied: 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "35832037965f8201"
 
@@ -232,7 +232,7 @@ account = "Groceries"
 [rule.when]
 description = "aldi"
 
-$ classify-rules --yes
+$ classification-rules run --yes
 [exit 0]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------

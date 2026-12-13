@@ -41,13 +41,13 @@ SCRIPT: list[list[str]] = [
     ["account", "add", "Transfers", "--type", "asset"],
     ["account", "add", "Groceries", "--type", "expense"],
     ["account", "add", "Rent", "--type", "expense"],
-    # Checking first, no rules yet: both rows fall through, classify-rules moves them.
+    # Checking first, no rules yet: both rows fall through, `kohle-cli classification-rules run` moves them.
     ["import", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
     ["import", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
     ["ledger-entries", "list-unclassified"],
-    ["apply-rules", "@RULES@", "--yes"],
-    ["classify-rules"],
-    ["classify-rules", "--yes"],
+    ["classification-rules", "load", "@RULES@", "--yes"],
+    ["classification-rules", "run"],
+    ["classification-rules", "run", "--yes"],
     ["ledger-entries", "list-unclassified"],
     # Savings first, rules in place: both rows are classified at import.
     ["import", "kohle-deutsche-bank", "Savings2", "@SAVINGS@"],
@@ -56,7 +56,7 @@ SCRIPT: list[list[str]] = [
     ["ledger-entries", "list-unclassified"],
     ["ledger-entries", "reclassify", "11", "Rent"],
     ["ledger-entries", "list-unclassified"],
-    ["show-rules"],
+    ["classification-rules", "show"],
     ["account", "list"],
     ["balance", "Checking"],
     ["balance", "Savings"],

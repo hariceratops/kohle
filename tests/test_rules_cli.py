@@ -1,4 +1,4 @@
-"""Layer 2/3 — show-rules, apply-rules, edit-rules through the CLI (design §17.3, §17.4, §17.6)."""
+"""Layer 2/3 — `kohle-cli classification-rules show`, `kohle-cli classification-rules load`, `kohle-cli classification-rules edit` through the CLI (design §17.3, §17.4, §17.6)."""
 
 import re
 import tomllib
@@ -41,8 +41,8 @@ def test_show_rules_prints_the_set_as_toml_in_evaluation_order_without_ids(
     runner = CliRunner()
     _seed(runner, session_factory)
 
-    first = runner.invoke(cli, ["show-rules"], obj=session_factory)
-    second = runner.invoke(cli, ["show-rules"], obj=session_factory)
+    first = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory)
+    second = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory)
 
     assert first.exit_code == 0
     assert first.output == second.output
@@ -57,14 +57,14 @@ def test_show_rules_prints_the_set_as_toml_in_evaluation_order_without_ids(
 def test_show_rules_base_depends_on_content_only(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     _seed(runner, session_factory)
-    before = tomllib.loads(runner.invoke(cli, ["show-rules"], obj=session_factory).output)["base"]
+    before = tomllib.loads(runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output)["base"]
 
     # Without its base line the original is applied over the current rules.
-    shown = runner.invoke(cli, ["show-rules"], obj=session_factory).output
+    shown = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output
     without_base = re.sub(r"^base = .*\n", "", shown, flags=re.MULTILINE)
 
     def base() -> str:
-        return tomllib.loads(runner.invoke(cli, ["show-rules"], obj=session_factory).output)["base"]
+        return tomllib.loads(runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output)["base"]
 
     add_rule(session_factory(), "LIDL", "Groceries")
     changed = base()
@@ -79,7 +79,7 @@ def test_show_rules_base_depends_on_content_only(session_factory: sessionmaker) 
 
 
 def test_show_rules_on_an_empty_set_is_a_header_and_a_base(session_factory: sessionmaker) -> None:
-    result = CliRunner().invoke(cli, ["show-rules"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["classification-rules", "show"], obj=session_factory)
 
     assert result.exit_code == 0
     data = tomllib.loads(result.output)
@@ -106,7 +106,7 @@ def _write(tmp_path: Path, text: str) -> str:
 
 
 def _apply(runner: CliRunner, session_factory: sessionmaker, tmp_path: Path, text: str, *args: str, **kwargs):
-    return runner.invoke(cli, ["apply-rules", _write(tmp_path, text), *args], obj=session_factory, **kwargs)
+    return runner.invoke(cli, ["classification-rules", "load", _write(tmp_path, text), *args], obj=session_factory, **kwargs)
 
 
 def test_show_rules_piped_to_apply_rules_reports_no_changes_and_writes_nothing(
@@ -115,7 +115,7 @@ def test_show_rules_piped_to_apply_rules_reports_no_changes_and_writes_nothing(
     runner = CliRunner()
     _seed(runner, session_factory)
     add_rule(session_factory(), "LIDL", "Groceries")
-    shown = runner.invoke(cli, ["show-rules"], obj=session_factory).output
+    shown = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output
     groups = _count(session_factory, OperationGroup)
     operations = _count(session_factory, Operation)
     before = _live(session_factory)
@@ -143,7 +143,7 @@ def test_apply_rules_accepts_the_new_conditions_and_matches_them_case_insensitiv
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-1] == "Applied: 1 added, 2 retired, 0 reordered, 0 note changed, 0 unchanged"
-    shown = tomllib.loads(runner.invoke(cli, ["show-rules"], obj=session_factory).output)
+    shown = tomllib.loads(runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output)
     assert shown["rule"] == [
         {
             "account": "Rent",
@@ -202,7 +202,7 @@ def test_apply_rules_refuses_when_the_stored_rules_changed_after_the_file_was_re
 ) -> None:
     runner = CliRunner()
     _seed(runner, session_factory)
-    rendered = runner.invoke(cli, ["show-rules"], obj=session_factory).output
+    rendered = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output
     add_rule(session_factory(), "LIDL", "Groceries")
     before = _live(session_factory)
     groups = _count(session_factory, OperationGroup)
@@ -427,7 +427,7 @@ def test_one_iban_splits_by_amount_between_two_accounts(
             .all()
         }
     assert landed == {"p-1": "Household", "p-2": "Savings"}
-    shown = runner.invoke(cli, ["show-rules"], obj=session_factory).output
+    shown = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output
     assert "amount = { min = 400, max = 600 }" in shown
     assert 'direction = "out"' in shown
     again = _apply(runner, session_factory, tmp_path, shown, "--yes")
@@ -445,7 +445,7 @@ def test_nested_any_and_not_rules_round_trip_through_show_rules_and_classify_lin
     )
     assert _apply(runner, session_factory, tmp_path, text, "--yes").exit_code == 0
 
-    shown = runner.invoke(cli, ["show-rules"], obj=session_factory).output
+    shown = runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output
     again = _apply(runner, session_factory, tmp_path, shown, "--yes")
 
     assert 'any = [\n  { description = "rewe" },\n  { counterparty = "edeka", not = { description = "pfand" } },\n]\n' in shown
@@ -478,15 +478,15 @@ def test_rule_writing_commands_are_refused_on_a_reader_and_show_rules_runs(
     refusal = f"Error: this device is configured as a reader; `ledger.mode` is set in {config}\n"
 
     for argv in (
-        ["apply-rules", _write(tmp_path, ""), "--yes"],
-        ["edit-rules"],
-        ["classify-rules", "--yes"],
+        ["classification-rules", "load", _write(tmp_path, ""), "--yes"],
+        ["classification-rules", "edit"],
+        ["classification-rules", "run", "--yes"],
     ):
         result = runner.invoke(cli, argv, obj=session_factory)
         assert result.exit_code == 1
         assert result.output == refusal
 
-    assert runner.invoke(cli, ["show-rules"], obj=session_factory).exit_code == 0
+    assert runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).exit_code == 0
     assert _count(session_factory, OperationGroup) == groups
 
 
@@ -508,7 +508,7 @@ class _Editor:
 
 
 def _edit(runner: CliRunner, session_factory: sessionmaker, **kwargs):
-    return runner.invoke(cli, ["edit-rules"], obj=session_factory, **kwargs)
+    return runner.invoke(cli, ["classification-rules", "edit"], obj=session_factory, **kwargs)
 
 
 _NEW_RULE = '[[rule]]\naccount = "Rent"\n[rule.when]\nany_field = "NEW"\n'
@@ -550,7 +550,7 @@ def test_visual_wins_over_editor_and_the_editor_gets_the_rendered_rules(
     _edit(runner, session_factory)
 
     assert editor.editors == ["visual-ed"]
-    assert editor.texts == [runner.invoke(cli, ["show-rules"], obj=session_factory).output]
+    assert editor.texts == [runner.invoke(cli, ["classification-rules", "show"], obj=session_factory).output]
 
 
 @pytest.mark.usefixtures("editor_env")

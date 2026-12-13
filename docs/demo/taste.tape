@@ -31,7 +31,7 @@ Sleep 1s
 Type "kohle-cli account add Salary --type income" Enter
 Wait
 Sleep 1s
-Type "kohle-cli apply-rules rules.toml --yes" Enter
+Type "kohle-cli classification-rules load rules.toml --yes" Enter
 Wait
 Sleep 1s
 Type "kohle-cli import kohle-deutsche-bank Checking statement.csv" Enter
