@@ -231,7 +231,7 @@ def _process_unit(book: _Book, unit_lines: list[JournalLine], paid: dict[int, tu
 
 def _currency_with_people(book: _Book, entry_lines: list[JournalLine]) -> CurrencyWithPeople | None:
     """Currencies are held in lots, which People accounts do not have; the
-    who-owes-what fold would otherwise read such a line as euros."""
+    `kohle-cli report owed` fold would otherwise read such a line as euros."""
     for line in entry_lines:
         if line.account_id in book.people and _lot_valued(line):
             unit = line.unit if _foreign_currency(line.unit) else line.price_unit
@@ -261,7 +261,7 @@ def replay(
     units get lots, and by default every unit does, since a unit with no kind
     is replayed as a security. The ledger report passes `_replayed`; the fold's
     readers pass `_foreign_currency`, so that a security shortfall cannot fail
-    `net-worth`.
+    `kohle-cli report net-worth`.
 
     An entry is replayed as a whole, because what a purchase paid in a currency
     costs is what that currency's lots cost: currencies first, then the lines

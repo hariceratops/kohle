@@ -6,7 +6,7 @@ authoritative description for page authors).
 A checked example is any fenced block whose info string is `console`:
 
     ```console
-    $ kohle-cli add-account Checking --type asset
+    $ kohle-cli account add Checking --type asset
     Added account Checking (asset) with id 2
     ```
 

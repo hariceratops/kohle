@@ -276,11 +276,11 @@ def test_a_refused_range_keeps_the_chart(session_factory) -> None:
 
 def test_no_caps_shows_one_line_and_the_totals(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Lunch"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Lunch"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["record", "2026-01-05", "x", "12", "--from", "Cash", "--to", "Lunch"],
     ):
         assert cli(args, session_factory).exit_code == 0

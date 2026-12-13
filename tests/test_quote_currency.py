@@ -328,9 +328,9 @@ def test_cli_set_price_source_currency_and_fetch_prices_suffix(
     pin_today(TODAY)
     runner = CliRunner()
 
-    refused = runner.invoke(cli, ["set-price-source", "X1", "file", "XYZ", "--currency", "NOPE"], obj=factory)
-    bound = runner.invoke(cli, ["set-price-source", "X1", "file", "XYZ", "--currency", "INR"], obj=factory)
-    fetched = runner.invoke(cli, ["fetch-prices"], obj=factory)
+    refused = runner.invoke(cli, ["price", "set-source", "X1", "file", "XYZ", "--currency", "NOPE"], obj=factory)
+    bound = runner.invoke(cli, ["price", "set-source", "X1", "file", "XYZ", "--currency", "INR"], obj=factory)
+    fetched = runner.invoke(cli, ["price", "fetch"], obj=factory)
 
     assert refused.exit_code != 0
     assert "cannot be a quote currency" in refused.output

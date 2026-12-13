@@ -14,7 +14,6 @@ from kohle.domain.domain_errors import (
     EndDatePrecedesStartDateError,
     ImportedEntryDescription,
     ImportStatementError,
-    InvalidDateError,
     JournalError,
     MalformedStatementRow,
     MissingInstrumentAccount,
@@ -85,13 +84,6 @@ from kohle.use_cases.transfers import (
 from kohle.use_cases.units import get_or_create_unit
 
 
-def parse_date(input_date: str) -> Result[date, InvalidDateError]:
-    try:
-        return Result.ok(date.fromisoformat(input_date))
-    except ValueError:
-        return Result.err(InvalidDateError(input_date))
-
-
 def _optional_str(value: str | None) -> str | None:
     """`''` and `'   '` are the same fact as absent, and a placeholder would be
     a value a rule could match (design §3.1)."""
@@ -133,7 +125,7 @@ class SetEntryDescription(UnitOfWork[Edited[str], JournalError]):
                 return Result.err(ImportedEntryDescription(entry_id))
 
             before, after = (_one_line(text) or '""' for text in (old, description))
-            ctx.label = f"set-entry-description {entry_id}: {before} → {after}"
+            ctx.label = f"ledger-entries set-description {entry_id}: {before} → {after}"
             return set_entry_description_service(ctx, entry_id, description).map(lambda _: Edited(old, description))
 
         return self._run(use_case)
@@ -623,7 +615,7 @@ class ImportStatement(UnitOfWork[int, ImportStatementError]):
                 imported += 1
 
             into = cash_account_name if instrument_account_name is None else f"{cash_account_name}, {instrument_account_name}"
-            ctx.label = f"import-statement {into} ({imported} entries)"
+            ctx.label = f"import {into} ({imported} entries)"
             return Result.ok(imported)
 
         return self._run(use_case)
@@ -652,7 +644,7 @@ class Statement:
 def period_range(
     start: date, end: date, start_text: str, end_text: str
 ) -> Result[tuple[date, date], EndDatePrecedesStartDateError]:
-    """The range rule of `entries-in-period` and the Accounts lines: `to` after
+    """The range rule of `kohle-cli ledger-entries list` and the Accounts lines: `to` after
     `from`. The texts are what the refusal quotes."""
     if start >= end:
         return Result.err(EndDatePrecedesStartDateError(start_text, end_text))
@@ -662,7 +654,7 @@ def period_range(
 def _period_lines(
     ctx: DbTransactionContext, account_id: int, start: date, end: date, start_text: str, end_text: str
 ) -> Result[list[StatementLine], JournalError | EndDatePrecedesStartDateError]:
-    """The one query behind `entries-in-period` and the TUI's statement, so the
+    """The one query behind `kohle-cli ledger-entries list` and the TUI's statement, so the
     two list the same lines by construction. The texts are what the refusal
     quotes: the CLI quotes what the user typed."""
     ranged = period_range(start, end, start_text, end_text)
@@ -692,23 +684,14 @@ def _period_lines(
 
 class QueryJournalByPeriod(UnitOfWork[list[StatementLine], QueryJournalByPeriodError]):
     def execute(
-        self, account_name: str, start_date_str: str, end_date_str: str
+        self, account_name: str, start: date, end: date
     ) -> Result[list[StatementLine], QueryJournalByPeriodError]:
         def use_case(ctx: DbTransactionContext) -> Result[list[StatementLine], QueryJournalByPeriodError]:
             account_res = get_account_by_name_service(ctx, account_name)
             if account_res.is_err:
                 return Result.err(account_res.unwrap_err())
 
-            start_res = parse_date(start_date_str)
-            if start_res.is_err:
-                return Result.err(start_res.unwrap_err())
-            end_res = parse_date(end_date_str)
-            if end_res.is_err:
-                return Result.err(end_res.unwrap_err())
-
-            lines_res = _period_lines(
-                ctx, account_res.unwrap().id, start_res.unwrap(), end_res.unwrap(), start_date_str, end_date_str
-            )
+            lines_res = _period_lines(ctx, account_res.unwrap().id, start, end, start.isoformat(), end.isoformat())
             if lines_res.is_err:
                 return Result.err(lines_res.unwrap_err())
             return Result.ok(lines_res.unwrap())
@@ -846,7 +829,7 @@ def aggregate_by_unit_through(
 
 def account_balance(ctx: DbTransactionContext, account_id: int) -> Result[list[UnitBalance], BalanceError]:
     """The balance of an account and its descendants, by unit — the fold
-    `QueryAccountBalance` runs for `balance`, factored out so `WhoOwesWhat`
+    `QueryAccountBalance` runs for `kohle-cli report balance`, factored out so `WhoOwesWhat`
     can call it once per person account without a name lookup (design §7.1,
     §9.2)."""
     descendants_res = descendant_account_ids_service(ctx, account_id)
@@ -964,7 +947,7 @@ def net_worth(ctx: DbTransactionContext) -> Result[NetWorthReport, BalanceError]
     to exactly 0, which would look like a bug rather than a definition error
     (design §9.2). Receivables are the People subtree, unioned in by
     membership rather than selected by account type, so a person account
-    still counts even with the default `expense` type `add-account` gives
+    still counts even with the default `expense` type `kohle-cli account add` gives
     it, and nothing is double-counted since the partition is by subtree.
     Factored out of `NetWorth` so `reporting.ValuedNetWorth` can run the same
     partition inside its own transaction."""

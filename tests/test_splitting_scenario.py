@@ -2,7 +2,7 @@
 
 The spec's own worked example (dev/specs/expense-splitting.md): import a
 line, split it retroactively between the user's own expense account and a
-person account, undo it, edit it, and interact with `reclassify`. If this
+person account, undo it, edit it, and interact with `kohle-cli ledger-entries reclassify`. If this
 passes, issues 019-021's core paths are done (018 is covered directly in
 test_migration_downgrade.py and test_cli.py).
 
@@ -155,7 +155,7 @@ def test_undo_and_edit_a_split_scenario(session: Session, people_root, cash_rows
 
     # All four entries remain readable: the import, the first split, the
     # undo/reversal, and the re-split — all present in the journal, findable
-    # through entries-in-period and list-operations.
+    # through ledger-entries list and history.
     split_row_after_edit = split_by_entry_service(DbTransactionContext(session), entry_id)
     assert split_row_after_edit.is_ok
     assert split_row_after_edit.unwrap().adjusting_entry_id == edited.unwrap().id
@@ -178,7 +178,7 @@ def test_reclassify_split_interaction_guards(
     reclassified = Reclassify(session).execute(entry_id, "Eating out")
     assert reclassified.is_ok
 
-    # Split first, then reclassify: refused, and balances are unchanged.
+    # Split first, then `kohle-cli ledger-entries reclassify`: refused, and balances are unchanged.
     split = SplitImportedEntry(session).execute(
         entry_id, Decimal(32), [PersonShare("Alice", Decimal(48))]
     )
@@ -217,8 +217,8 @@ def test_reclassify_split_interaction_guards(
 def test_an_undone_split_no_longer_blocks_reclassify(
     session: Session, people_root, cash_rows, statement_row
 ) -> None:
-    """unsplit-line keeps the splits row with no current allocation, and the
-    entry holds its full quantity again, so reclassify has nothing to refuse."""
+    """ledger-entries unsplit keeps the splits row with no current allocation, and the
+    entry holds its full quantity again, so `kohle-cli ledger-entries reclassify` has nothing to refuse."""
     AddAccount(session).execute("Checking", AccountType.asset, "DE1")
     AddAccount(session).execute("Eating out", AccountType.expense)
     AddAccount(session).execute("Restaurants", AccountType.expense)

@@ -70,7 +70,6 @@ from kohle.use_cases.accounts import (
     AddAccount,
     FindAccountId,
     ListAccount,
-    ListChildAccounts,
     MoveAccount,
     RenameAccount,
     SetAccountIban,
@@ -298,7 +297,7 @@ class _KohleCommand(click.Command):
     runs. Both happen in invoke because Click runs the group callback before
     parsing the subcommand's arguments, and `<command> --help` must work with
     a bad config file or no ledger. opens_ledger=False means the hook does not
-    open the ledger: the command either needs none (list-config, get-config) or
+    open the ledger: the command either needs none (config list, config get) or
     opens it through kohle/db (init, migrate, snapshot).
     A factory injected through obj (tests) is the caller's schema, unchecked;
     the config file is read regardless. `writes` is required so that no command
@@ -327,13 +326,177 @@ class _KohleCommand(click.Command):
         return super().invoke(ctx)
 
 
+# Old flat names, refused at resolution until the January rollout deletes this
+# block and _KohleGroup.resolve_command. Values are the spec mapping's "New"
+# cells verbatim (dev/specs/cli-command-naming.md); tests check them row for row.
+RENAMED_COMMANDS: dict[str, str] = {
+    "list-config": "config list",
+    "get-config": "config get",
+    "list-settings": "setting list",
+    "set-setting": "setting set",
+    "add-account": "account add",
+    "list-accounts": "account list [ACCOUNT]",
+    "rename-account": "account rename",
+    "move-account": "account move",
+    "set-account-iban": "account set-iban",
+    "add-unit": "unit add",
+    "list-units": "unit list",
+    "rename-unit": "unit rename",
+    "fetch-prices": "price fetch",
+    "set-price-source": "price set-source",
+    "list-importer-plugins": "plugin list",
+    "entries-in-period": "ledger-entries list ACCOUNT --from --to",
+    "set-entry-description": "ledger-entries set-description",
+    "reclassify": "ledger-entries reclassify",
+    "split-line": "ledger-entries split",
+    "unsplit-line": "ledger-entries unsplit",
+    "list-unclassified": "ledger-entries list-unclassified",
+    "import-statement": "import",
+    "list-operations": "history",
+    "show-rules": "classification-rules show",
+    "apply-rules": "classification-rules load FILE",
+    "edit-rules": "classification-rules edit",
+    "classify-rules": "classification-rules run",
+    "join-transfer": "transfer join",
+    "unjoin-transfer": "transfer unjoin",
+    "list-unmirrored-transfers": "transfer list-unmirrored",
+    "complete-remittance": "remittance complete",
+    "uncomplete-remittance": "remittance uncomplete",
+    "list-pending-remittances": "remittance list-pending",
+    "add-group": "split-group add",
+    "rename-group": "split-group rename",
+    "balance": "report balance",
+    "net-worth": "report net-worth",
+    "net-worth-history": "report net-worth-history",
+    "positions": "report open-positions",
+    "realised": "report realised-gains",
+    "budget": "report budget",
+    "spending": "report spending",
+    "who-owes-what": "report owed",
+    "settle-up": "report settle-up",
+    "list-caps": "spending-cap list",
+    "set-cap": "spending-cap set",
+    "end-cap": "spending-cap end",
+    "list-states": "workday-calendar list",
+    "move-state": "workday-calendar set --from",
+    "list-sampling-rules": "net-worth-sampling list",
+    "set-sampling-rules": "net-worth-sampling set",
+}
+REMOVED_COMMANDS: dict[str, str] = {
+    "list-child-accounts": "account list ACCOUNT",
+}
+
+
+def _old_name_error(name: str) -> click.ClickException | None:
+    if name in RENAMED_COMMANDS:
+        return click.ClickException(f"`{name}` was renamed to `kohle-cli {RENAMED_COMMANDS[name]}`")
+    if name in REMOVED_COMMANDS:
+        return click.ClickException(f"`{name}` was removed; use `kohle-cli {REMOVED_COMMANDS[name]}`")
+    return None
+
+
 class _KohleGroup(click.Group):
+    """`group_class = type` makes `@group.group()` build another _KohleGroup,
+    so every leaf anywhere in the tree is a _KohleCommand. A group itself
+    reads no config and opens no ledger: that all stays in the leaf's invoke,
+    which is what keeps `--help` at every level working with a bad config
+    file or no ledger."""
+
     command_class = _KohleCommand
+    group_class = type
+
+    def resolve_command(self, ctx: click.Context, args: list[str]):
+        # Top level only: several old top-level names are also new subcommand names.
+        if ctx.parent is None and (refusal := _old_name_error(args[0])) is not None:
+            raise refusal
+        return super().resolve_command(ctx, args)
 
 
 @click.group(cls=_KohleGroup)
 def cli() -> None:
     """Record and query a double-entry ledger of accounts, units and entries."""
+
+
+@cli.group(name="config")
+def config_group() -> None:
+    """This device's config file, config.toml.
+
+    kohle never writes this file. Settings stored in the ledger are under
+    `kohle-cli setting`.
+    """
+
+
+@cli.group(name="setting")
+def setting_group() -> None:
+    """Settings stored in the ledger.
+
+    This device's own config file, config.toml, is under `kohle-cli config`.
+    """
+
+
+@cli.group(name="account")
+def account_group() -> None:
+    """Accounts: add, list, rename, move and set the IBAN."""
+
+
+@cli.group(name="unit")
+def unit_group() -> None:
+    """Units: currencies and securities."""
+
+
+@cli.group(name="price")
+def price_group() -> None:
+    """Prices of units: fetch them and set where they come from."""
+
+
+@cli.group(name="plugin")
+def plugin_group() -> None:
+    """Installed plugins."""
+
+
+@cli.group(name="ledger-entries")
+def ledger_entries_group() -> None:
+    """Entries recorded in the ledger: list, describe, reclassify and split."""
+
+
+@cli.group(name="classification-rules")
+def classification_rules_group() -> None:
+    """Rules that classify entries: show, load, edit and run."""
+
+
+@cli.group(name="transfer")
+def transfer_group() -> None:
+    """Transfers between your own accounts: join and unjoin."""
+
+
+@cli.group(name="remittance")
+def remittance_group() -> None:
+    """Remittances that wait for their other half."""
+
+
+@cli.group(name="split-group")
+def split_group_group() -> None:
+    """Split groups, such as a trip."""
+
+
+@cli.group(name="report")
+def report_group() -> None:
+    """Reports: balances, net worth, positions, gains, budget, spending and who owes what."""
+
+
+@cli.group(name="spending-cap")
+def spending_cap_group() -> None:
+    """Spending caps on expense accounts."""
+
+
+@cli.group(name="workday-calendar")
+def workday_calendar_group() -> None:
+    """The state whose public holidays count as non-workdays."""
+
+
+@cli.group(name="net-worth-sampling")
+def net_worth_sampling_group() -> None:
+    """The rules that choose which dates the net-worth history samples."""
 
 
 def _init_file_path() -> Path:
@@ -402,9 +565,9 @@ def _with_source(value: object, source: str) -> str:
     return f"{value}  ({source})"
 
 
-@cli.command(opens_ledger=False, writes=False)
+@config_group.command(name="list", opens_ledger=False, writes=False)
 @pass_device_config
-def list_config_cmd(config: DeviceConfig) -> None:
+def config_list_cmd(config: DeviceConfig) -> None:
     """List the device settings with where each value comes from."""
     for key in DEVICE_KEYS:
         e = effective(config, key)
@@ -413,20 +576,20 @@ def list_config_cmd(config: DeviceConfig) -> None:
     click.echo(f"file: {config.path}{'' if config.found else ' (not found)'}")
 
 
-@cli.command(opens_ledger=False, writes=False)
+@config_group.command(name="get", opens_ledger=False, writes=False)
 @click.argument("key")
 @pass_device_config
-def get_config_cmd(config: DeviceConfig, key: str) -> None:
+def config_get_cmd(config: DeviceConfig, key: str) -> None:
     """Print the effective value of one device setting."""
     if key not in DEVICE_KEYS:
         raise click.ClickException(str(UnknownDeviceKey(key, list(DEVICE_KEYS))))
     click.echo(str(effective(config, key).value))
 
 
-@cli.command(writes=False)
+@setting_group.command(name="list", writes=False)
 @pass_device_config
 @click.pass_obj
-def list_settings_cmd(make_session, config: DeviceConfig):
+def setting_list_cmd(make_session, config: DeviceConfig):
     """List the ledger settings."""
     res = ListSettings(make_session()).execute()
     if res.is_err:
@@ -440,12 +603,12 @@ def list_settings_cmd(make_session, config: DeviceConfig):
     click.echo(f"revision: {report.revision or '(none)'}")
 
 
-@cli.command(writes=True)
+@setting_group.command(name="set", writes=True)
 @click.argument("key")
 @click.argument("value")
 @pass_device_config
 @click.pass_obj
-def set_setting_cmd(make_session, config: DeviceConfig, key: str, value: str):
+def setting_set_cmd(make_session, config: DeviceConfig, key: str, value: str):
     """Set a ledger setting."""
     if key in DEVICE_KEYS:
         raise click.ClickException(str(DeviceKeyNotASetting(key, config.path)))
@@ -457,12 +620,12 @@ def set_setting_cmd(make_session, config: DeviceConfig, key: str, value: str):
     click.echo(f"Set {key} to {value}")
 
 
-@cli.command(writes=True)
+@workday_calendar_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
               help="start or YYYY-MM-DD: the first day the state applies")
 @click.argument("state")
 @click.pass_obj
-def move_state_cmd(make_session, effective_from: date, state: str):
+def workday_calendar_set_cmd(make_session, effective_from: date, state: str):
     """Change the state the ledger applies, from a given date."""
     res = MoveState(make_session()).execute(effective_from, state)
     if res.is_err:
@@ -471,16 +634,16 @@ def move_state_cmd(make_session, effective_from: date, state: str):
     click.echo(f"Set state from {label} to {res.unwrap().state}")
 
 
-@cli.command(writes=False)
+@workday_calendar_group.command(name="list", writes=False)
 @click.pass_obj
-def list_states_cmd(make_session):
+def workday_calendar_list_cmd(make_session):
     """List the states and the dates they take effect."""
     res = ListStates(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo("No state recorded; run `kohle-cli move-state --from start <code>`")
+        click.echo("No state recorded; run `kohle-cli workday-calendar set --from start <code>`")
         return
     rows = [
         {"from": "start" if e.effective_from == START else e.effective_from, "state": e.state}
@@ -489,14 +652,14 @@ def list_states_cmd(make_session):
     click.echo(tabulate(rows, headers="keys"))
 
 
-@cli.command(writes=True)
+@spending_cap_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=click.DateTime(formats=["%Y-%m-%d"]), required=True,
               help="YYYY-MM-DD: the first day the cap applies")
 @click.argument("account")
 @click.argument("amount", type=DECIMAL)
 @click.argument("rule")
 @click.pass_obj
-def set_cap_cmd(make_session, effective_from: datetime, account: str, amount: Decimal, rule: str):
+def spending_cap_set_cmd(make_session, effective_from: datetime, account: str, amount: Decimal, rule: str):
     """Set a spending cap on an account, from a given date."""
     res = SetCap(make_session()).execute(account, amount, rule, effective_from.date())
     if res.is_err:
@@ -505,12 +668,12 @@ def set_cap_cmd(make_session, effective_from: datetime, account: str, amount: De
     click.echo(f"Set cap on {account} from {entry.effective_from.isoformat()}: {entry.amount:.2f}, {entry.rule}")
 
 
-@cli.command(writes=True)
+@spending_cap_group.command(name="end", writes=True)
 @click.option("--from", "effective_from", type=click.DateTime(formats=["%Y-%m-%d"]), required=True,
               help="YYYY-MM-DD: the first day with no cap")
 @click.argument("account")
 @click.pass_obj
-def end_cap_cmd(make_session, effective_from: datetime, account: str):
+def spending_cap_end_cmd(make_session, effective_from: datetime, account: str):
     """End an account's spending cap from a given date."""
     res = EndCap(make_session()).execute(account, effective_from.date())
     if res.is_err:
@@ -518,16 +681,16 @@ def end_cap_cmd(make_session, effective_from: datetime, account: str):
     click.echo(f"Ended cap on {account} from {res.unwrap().effective_from.isoformat()}")
 
 
-@cli.command(writes=False)
+@spending_cap_group.command(name="list", writes=False)
 @click.pass_obj
-def list_caps_cmd(make_session):
+def spending_cap_list_cmd(make_session):
     """List the spending caps."""
     res = ListCaps(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo('No caps; set one with `kohle-cli set-cap <account> <amount> "<rule>" --from YYYY-MM-DD`')
+        click.echo('No caps; set one with `kohle-cli spending-cap set <account> <amount> "<rule>" --from YYYY-MM-DD`')
         return
     rows = [
         {
@@ -541,10 +704,10 @@ def list_caps_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(writes=True)
+@net_worth_sampling_group.command(name="set", writes=True)
 @click.argument("rules")
 @click.pass_obj
-def set_sampling_rules_cmd(make_session, rules: str):
+def net_worth_sampling_set_cmd(make_session, rules: str):
     """Set the rules that choose which dates the history samples."""
     res = SetSamplingRules(make_session()).execute(rules)
     if res.is_err:
@@ -552,9 +715,9 @@ def set_sampling_rules_cmd(make_session, rules: str):
     click.echo(f"Set sampling rules to {res.unwrap()}")
 
 
-@cli.command(writes=False)
+@net_worth_sampling_group.command(name="list", writes=False)
 @click.pass_obj
-def list_sampling_rules_cmd(make_session):
+def net_worth_sampling_list_cmd(make_session):
     """List the history sampling rules."""
     res = ListSamplingRules(make_session()).execute()
     if res.is_err:
@@ -562,13 +725,13 @@ def list_sampling_rules_cmd(make_session):
     click.echo(res.unwrap())
 
 
-@cli.command(writes=True)
+@account_group.command(name="add", writes=True)
 @click.argument("name")
 @click.option("--type", "account_type", type=click.Choice([t.name for t in AccountType]), default="expense")
 @click.option("--iban", default=None)
 @click.option("--parent", default=None, help="Name of the parent account, for virtual sub-accounts")
 @click.pass_obj
-def add_account_cmd(make_session, name: str, account_type: str, iban: str | None, parent: str | None):
+def account_add_cmd(make_session, name: str, account_type: str, iban: str | None, parent: str | None):
     """Add an account."""
     add_account = AddAccount(make_session())
     res = add_account.execute(name, AccountType[account_type], iban, parent)
@@ -583,11 +746,11 @@ def _looked_up[E: Exception](found: Result[int, E]) -> int:
     return found.unwrap()
 
 
-@cli.command(writes=True)
+@account_group.command(name="rename", writes=True)
 @click.argument("old")
 @click.argument("new")
 @click.pass_obj
-def rename_account_cmd(make_session, old: str, new: str):
+def account_rename_cmd(make_session, old: str, new: str):
     """Rename an account."""
     account_id = _looked_up(FindAccountId(make_session()).execute(old))
     res = RenameAccount(make_session()).execute(account_id, new)
@@ -596,12 +759,12 @@ def rename_account_cmd(make_session, old: str, new: str):
     click.echo(renamed_account_text(res.unwrap()))
 
 
-@cli.command(writes=True)
+@account_group.command(name="set-iban", writes=True)
 @click.argument("account")
 @click.argument("iban", required=False)
 @click.option("--clear", is_flag=True, help="Remove the IBAN")
 @click.pass_obj
-def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
+def account_set_iban_cmd(make_session, account: str, iban: str | None, clear: bool):
     """Set or clear an account's IBAN."""
     if clear == (iban is not None):
         raise click.BadParameter("give exactly one of IBAN and --clear")
@@ -612,12 +775,12 @@ def set_account_iban_cmd(make_session, account: str, iban: str | None, clear: bo
     click.echo(set_iban_text(account, res.unwrap()))
 
 
-@cli.command(writes=True)
+@account_group.command(name="move", writes=True)
 @click.argument("account")
 @click.argument("parent", required=False)
 @click.option("--top-level", is_flag=True, help="Take the account out from under its parent")
 @click.pass_obj
-def move_account_cmd(make_session, account: str, parent: str | None, top_level: bool):
+def account_move_cmd(make_session, account: str, parent: str | None, top_level: bool):
     """Move an account under another parent, or to the top level."""
     if top_level == (parent is not None):
         raise click.BadParameter("give exactly one of PARENT and --top-level")
@@ -629,10 +792,10 @@ def move_account_cmd(make_session, account: str, parent: str | None, top_level: 
     click.echo(moved_account_text(account, parent, res.unwrap().changed))
 
 
-@cli.command(writes=False)
+@account_group.command(name="list", writes=False)
 @click.argument("account", required=False)
 @click.pass_obj
-def list_accounts_cmd(make_session, account: str | None):
+def account_list_cmd(make_session, account: str | None):
     """List the accounts as a tree, or one account and its sub-accounts."""
     list_accounts = ListAccount(make_session())
     res = list_accounts.execute()
@@ -650,25 +813,12 @@ def list_accounts_cmd(make_session, account: str | None):
     click.echo(tabulate(rows, headers="keys"))
 
 
-@cli.command(writes=False)
-@click.argument("parent_name")
-@click.pass_obj
-def list_child_accounts_cmd(make_session, parent_name: str):
-    """List the child accounts of an account."""
-    list_children = ListChildAccounts(make_session())
-    res = list_children.execute(parent_name)
-    if res.is_err:
-        raise click.ClickException(str(res.unwrap_err()))
-    for a in res.unwrap():
-        click.echo(f"{a.id}: name={a.name}, type={a.type.name}")
-
-
-@cli.command(writes=True)
+@unit_group.command(name="add", writes=True)
 @click.argument("identifier")
 @click.argument("name")
 @click.option("--kind", type=click.Choice([k.name for k in UnitKind]), default="security")
 @click.pass_obj
-def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
+def unit_add_cmd(make_session, identifier: str, name: str, kind: str):
     """Add a unit, such as a currency or a security."""
     add_unit = AddUnit(make_session())
     res = add_unit.execute(identifier, name, UnitKind[kind])
@@ -677,11 +827,11 @@ def add_unit_cmd(make_session, identifier: str, name: str, kind: str):
     click.echo(f"Added unit {identifier} ({kind}) with id {res.unwrap().id}")
 
 
-@cli.command(writes=True)
+@unit_group.command(name="rename", writes=True)
 @click.argument("identifier")
 @click.argument("name")
 @click.pass_obj
-def rename_unit_cmd(make_session, identifier: str, name: str):
+def unit_rename_cmd(make_session, identifier: str, name: str):
     """Change a unit's display name."""
     unit_id = _looked_up(FindUnitId(make_session()).execute(identifier))
     res = RenameUnit(make_session()).execute(unit_id, name)
@@ -694,9 +844,9 @@ def rename_unit_cmd(make_session, identifier: str, name: str):
     click.echo(f"Renamed unit {identifier} to {edited.after}")
 
 
-@cli.command(writes=False)
+@unit_group.command(name="list", writes=False)
 @click.pass_obj
-def list_units_cmd(make_session):
+def unit_list_cmd(make_session):
     """List the units."""
     list_units = ListUnits(make_session())
     res = list_units.execute()
@@ -706,8 +856,8 @@ def list_units_cmd(make_session):
         click.echo(f"{u.id}: {u.identifier} ({u.kind.name}) {u.name}")
 
 
-@cli.command(writes=False)
-def list_importer_plugins():
+@plugin_group.command(name="list", writes=False)
+def plugin_list_cmd():
     """List the installed statement importer plugins."""
     plugins = load_plugins()
 
@@ -718,13 +868,13 @@ def list_importer_plugins():
         click.echo(name)
 
 
-@cli.command(writes=True)
+@cli.command(name="import", writes=True)
 @click.argument("plugin_name", required=True)
 @click.argument("cash_account")
 @click.argument("instrument_account", nargs=-1, metavar="[INSTRUMENT_ACCOUNT]")
 @click.argument("statement_file", type=click.Path(exists=True))
 @click.pass_obj
-def import_statement(
+def import_cmd(
     make_session, plugin_name: str, cash_account: str, instrument_account: tuple[str, ...], statement_file
 ):
     """Import a statement file through an importer plugin."""
@@ -873,11 +1023,11 @@ def record_split_cmd(make_session, entry_date, description: str, lines: list[Lin
     click.echo(f"Recorded entry with {len(entry.lines)} lines")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="set-description", writes=True)
 @click.argument("entry", type=int)
 @click.argument("description")
 @click.pass_obj
-def set_entry_description_cmd(make_session, entry: int, description: str):
+def ledger_entries_set_description_cmd(make_session, entry: int, description: str):
     """Change the description of an entry that was not imported."""
     res = SetEntryDescription(make_session()).execute(entry, description)
     if res.is_err:
@@ -885,23 +1035,24 @@ def set_entry_description_cmd(make_session, entry: int, description: str):
     click.echo(set_description_text(entry, res.unwrap()))
 
 
-@cli.command(writes=False)
-@click.argument('account_name')
-@click.argument("start")
-@click.argument("end")
+@ledger_entries_group.command(name="list", writes=False)
+@click.argument("account_name")
+@click.option("--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), required=True, help="First date, YYYY-MM-DD")
+@click.option("--to", "end", type=click.DateTime(formats=["%Y-%m-%d"]), required=True, help="Last date, YYYY-MM-DD")
 @click.pass_obj
-def entries_in_period(make_session, account_name, start, end):
+def ledger_entries_list_cmd(make_session, account_name, start, end):
     """List an account's entries between two dates."""
     query = QueryJournalByPeriod(make_session())
-    res = query.execute(account_name, start, end)
+    res = query.execute(account_name, start.date(), end.date())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     lines = res.unwrap()
     priced = any(line.price_unit is not None for line in lines)
     rows = [
         {
-            # First column, matching list-unclassified: it is split-line's
-            # handle onto the line, and entries-in-period is otherwise the
+            # First column, matching ledger-entries list-unclassified: it is
+            # ledger-entries split's handle onto the line, and
+            # ledger-entries list is otherwise the
             # only place a classified-away line's id can be read at all
             # (design §4.1).
             "entry_id": line.entry_id,
@@ -919,11 +1070,11 @@ def entries_in_period(make_session, account_name, start, end):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@report_group.command(name="balance", writes=False)
 @click.argument("account_name")
 @MAX_AGE_DAYS
 @click.pass_obj
-def balance_cmd(make_session, account_name: str, max_age_days: int):
+def report_balance_cmd(make_session, account_name: str, max_age_days: int):
     """Show an account's balance valued in the base unit."""
     res = QueryValuedBalance(make_session()).execute(account_name, date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1000,9 +1151,9 @@ def _operation_rows(group: GroupView) -> list[dict]:
     ]
 
 
-@cli.command(writes=False)
+@cli.command(name="history", writes=False)
 @click.pass_obj
-def list_operations_cmd(make_session):
+def history_cmd(make_session):
     """List the operations recorded in the ledger."""
     list_operations = ListOperations(make_session())
     res = list_operations.execute()
@@ -1036,9 +1187,9 @@ def redo_cmd(make_session):
     click.echo(reverted_text(res.unwrap()))
 
 
-@cli.command(writes=False)
+@classification_rules_group.command(name="show", writes=False)
 @click.pass_obj
-def show_rules_cmd(make_session):
+def classification_rules_show_cmd(make_session):
     """Print the classification rules as a rules file."""
     res = ShowRules(make_session()).execute()
     if res.is_err:
@@ -1075,11 +1226,11 @@ def _plan_summary(plan: RulePlan) -> str:
     return "\n".join(lines)
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="load", writes=True)
 @click.argument("file", type=click.File("rb"))
 @click.option("--yes", is_flag=True, help="Apply without asking.")
 @click.pass_obj
-def apply_rules_cmd(make_session, file, yes: bool):
+def classification_rules_load_cmd(make_session, file, yes: bool):
     """Apply a rules file, showing the plan first."""
     try:
         text = file.read().decode("utf-8")
@@ -1134,13 +1285,13 @@ def _rules_failure(err: Exception, body: str) -> click.ClickException:
     return click.ClickException(str(err))
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="edit", writes=True)
 @click.pass_obj
-def edit_rules_cmd(make_session):
+def classification_rules_edit_cmd(make_session):
     """Edit the classification rules in your editor."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR")
     if not editor:
-        raise click.ClickException("no editor: set $VISUAL or $EDITOR, or use show-rules and apply-rules")
+        raise click.ClickException("no editor: set $VISUAL or $EDITOR, or use `kohle-cli classification-rules show` and `kohle-cli classification-rules load`")
     shown = ShowRules(make_session()).execute()
     if shown.is_err:
         raise click.ClickException(str(shown.unwrap_err()))
@@ -1175,9 +1326,9 @@ def edit_rules_cmd(make_session):
     click.echo(f"Applied: {summary.splitlines()[0]}")
 
 
-@cli.command(writes=False)
+@ledger_entries_group.command(name="list-unclassified", writes=False)
 @click.pass_obj
-def list_unclassified_cmd(make_session):
+def ledger_entries_list_unclassified_cmd(make_session):
     """List the entries no rule has classified."""
     list_unclassified = ListUnclassified(make_session())
     res = list_unclassified.execute()
@@ -1187,7 +1338,7 @@ def list_unclassified_cmd(make_session):
     if not lines:
         click.echo("No unclassified lines")
         return
-    # entry_id first: it is reclassify's handle onto the line (design §2.4).
+    # entry_id first: it is ledger-entries reclassify's handle onto the line (design §2.4).
     rows = [
         {
             "entry_id": line.entry_id,
@@ -1202,9 +1353,9 @@ def list_unclassified_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@transfer_group.command(name="list-unmirrored", writes=False)
 @click.pass_obj
-def list_unmirrored_transfers_cmd(make_session):
+def transfer_list_unmirrored_cmd(make_session):
     """List the transfers whose mirror has not arrived."""
     res = ListUnmirroredTransfers(make_session()).execute()
     if res.is_err:
@@ -1227,9 +1378,9 @@ def list_unmirrored_transfers_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=False)
+@remittance_group.command(name="list-pending", writes=False)
 @click.pass_obj
-def list_pending_remittances_cmd(make_session):
+def remittance_list_pending_cmd(make_session):
     """List the remittances still waiting for their other half."""
     res = ListPendingRemittances(make_session()).execute()
     if res.is_err:
@@ -1254,11 +1405,11 @@ def list_pending_remittances_cmd(make_session):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
 
 
-@cli.command(writes=True)
+@transfer_group.command(name="join", writes=True)
 @click.argument("line_entry", type=int)
 @click.argument("transfer_entry", type=int)
 @click.pass_obj
-def join_transfer_cmd(make_session, line_entry: int, transfer_entry: int):
+def transfer_join_cmd(make_session, line_entry: int, transfer_entry: int):
     """Join a fall-through line to a transfer as its mirror."""
     res = JoinTransfer(make_session()).execute(line_entry, transfer_entry)
     if res.is_err:
@@ -1266,10 +1417,10 @@ def join_transfer_cmd(make_session, line_entry: int, transfer_entry: int):
     click.echo(f"Joined entry {line_entry} to transfer {transfer_entry}")
 
 
-@cli.command(writes=True)
+@transfer_group.command(name="unjoin", writes=True)
 @click.argument("line_entry", type=int)
 @click.pass_obj
-def unjoin_transfer_cmd(make_session, line_entry: int):
+def transfer_unjoin_cmd(make_session, line_entry: int):
     """Undo the join of a line to its transfer."""
     res = UnjoinTransfer(make_session()).execute(line_entry)
     if res.is_err:
@@ -1277,11 +1428,11 @@ def unjoin_transfer_cmd(make_session, line_entry: int):
     click.echo(f"Unjoined entry {line_entry}")
 
 
-@cli.command(writes=True)
+@remittance_group.command(name="complete", writes=True)
 @click.argument("entry_id", type=int)
 @click.argument("amount", type=DECIMAL)
 @click.pass_obj
-def complete_remittance_cmd(make_session, entry_id: int, amount: Decimal):
+def remittance_complete_cmd(make_session, entry_id: int, amount: Decimal):
     """Complete a pending remittance with the currency received (outgoing) or paid out (incoming)."""
     if amount <= 0:
         raise click.BadParameter("must be above 0", param_hint="AMOUNT")
@@ -1292,10 +1443,10 @@ def complete_remittance_cmd(make_session, entry_id: int, amount: Decimal):
     click.echo(f"Completed remittance {entry_id}: {completed.quantity} {completed.unit_identifier} for {completed.euros:.2f} EUR")
 
 
-@cli.command(writes=True)
+@remittance_group.command(name="uncomplete", writes=True)
 @click.argument("entry_id", type=int)
 @click.pass_obj
-def uncomplete_remittance_cmd(make_session, entry_id: int):
+def remittance_uncomplete_cmd(make_session, entry_id: int):
     """Reverse a remittance's completion, returning it to pending so it can be completed again."""
     res = UncompleteRemittance(make_session()).execute(entry_id)
     if res.is_err:
@@ -1313,10 +1464,10 @@ def _move_kind_text(move: RerunMove) -> str:
             return move.kind.value
 
 
-@cli.command(writes=True)
+@classification_rules_group.command(name="run", writes=True)
 @click.option("--yes", is_flag=True, help="Apply without asking.")
 @click.pass_obj
-def classify_rules_cmd(make_session, yes: bool):
+def classification_rules_run_cmd(make_session, yes: bool):
     """Classify unclassified entries with the current rules."""
     planned = PlanClassifyRules(make_session()).execute()
     if planned.is_err:
@@ -1350,11 +1501,11 @@ def classify_rules_cmd(make_session, yes: bool):
     click.echo(f"Moved {len(moves)} line(s)")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="reclassify", writes=True)
 @click.argument("entry_id", type=int)
 @click.argument("account")
 @click.pass_obj
-def reclassify_cmd(make_session, entry_id: int, account: str):
+def ledger_entries_reclassify_cmd(make_session, entry_id: int, account: str):
     """Move an entry to another account."""
     reclassify = Reclassify(make_session())
     res = reclassify.execute(entry_id, account)
@@ -1363,10 +1514,10 @@ def reclassify_cmd(make_session, entry_id: int, account: str):
     click.echo(f"Reclassified entry {entry_id} to {account}")
 
 
-@cli.command(writes=True)
+@split_group_group.command(name="add", writes=True)
 @click.argument("name")
 @click.pass_obj
-def add_group_cmd(make_session, name: str):
+def split_group_add_cmd(make_session, name: str):
     """Add a split group, such as a trip."""
     add_group = AddSplitGroup(make_session())
     res = add_group.execute(name)
@@ -1375,11 +1526,11 @@ def add_group_cmd(make_session, name: str):
     click.echo(f"Added split group {name} with id {res.unwrap().id}")
 
 
-@cli.command(writes=True)
+@split_group_group.command(name="rename", writes=True)
 @click.argument("old")
 @click.argument("new")
 @click.pass_obj
-def rename_group_cmd(make_session, old: str, new: str):
+def split_group_rename_cmd(make_session, old: str, new: str):
     """Rename a split group."""
     group_id = _looked_up(FindSplitGroupId(make_session()).execute(old))
     res = RenameSplitGroup(make_session()).execute(group_id, new)
@@ -1392,7 +1543,7 @@ def rename_group_cmd(make_session, old: str, new: str):
     click.echo(f"Renamed group {edited.before} to {edited.after}")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="split", writes=True)
 @click.argument("entry_id", type=int)
 @click.option("--mine", "own_share", type=DECIMAL, required=True, help="Your own share of the line")
 @click.option(
@@ -1408,7 +1559,7 @@ def rename_group_cmd(make_session, old: str, new: str):
     help="Trip/label to tag the split under; absent clears it, present sets or moves it",
 )
 @click.pass_obj
-def split_line_cmd(
+def ledger_entries_split_cmd(
     make_session, entry_id: int, own_share: Decimal, shares: list[PersonShare], group_name: str | None
 ):
     """Split an imported entry between you and other people."""
@@ -1419,10 +1570,10 @@ def split_line_cmd(
     click.echo(f"Split entry {entry_id}: {own_share} own, " + ", ".join(f"{s.person_name} {s.quantity}" for s in shares))
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="unsplit", writes=True)
 @click.argument("entry_id", type=int)
 @click.pass_obj
-def unsplit_line_cmd(make_session, entry_id: int):
+def ledger_entries_unsplit_cmd(make_session, entry_id: int):
     """Undo the split of an entry."""
     unsplit = UnsplitEntry(make_session())
     res = unsplit.execute(entry_id)
@@ -1431,10 +1582,10 @@ def unsplit_line_cmd(make_session, entry_id: int):
     click.echo(f"Undid the split of entry {entry_id}")
 
 
-@cli.command(writes=False)
+@report_group.command(name="owed", writes=False)
 @click.option("--by-group", is_flag=True, default=False, help="Break the view down per group instead")
 @click.pass_obj
-def who_owes_what_cmd(make_session, by_group: bool):
+def report_owed_cmd(make_session, by_group: bool):
     """Show what each person owes you or you owe them."""
     if by_group:
         _print_who_owes_what_by_group(make_session)
@@ -1486,7 +1637,7 @@ def _print_who_owes_what_by_group(make_session):
         ]
         click.echo(tabulate(rows, headers="keys", floatfmt=".2f"))
     # These figures are a historical allocation, not a live balance: they
-    # do not fall as debts get settled, unlike who-owes-what's own totals
+    # do not fall as debts get settled, unlike `kohle-cli report owed`'s own totals
     # (design §2.3, §7.2).
     click.echo("\nNote: group figures are historical allocations, not settlement-adjusted balances.")
 
@@ -1558,10 +1709,10 @@ def _net_worth_rows(section: str, rows: list[ValuedBalance]) -> list[dict]:
     ]
 
 
-@cli.command(writes=False)
+@report_group.command(name="net-worth", writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
-def net_worth_cmd(make_session, max_age_days: int):
+def report_net_worth_cmd(make_session, max_age_days: int):
     """Show net worth valued in the base unit."""
     res = ValuedNetWorth(make_session()).execute(date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1580,10 +1731,10 @@ def net_worth_cmd(make_session, max_age_days: int):
     _echo_subtotals(report.subtotals)
 
 
-@cli.command(writes=False)
+@report_group.command(name="open-positions", writes=False)
 @MAX_AGE_DAYS
 @click.pass_obj
-def positions_cmd(make_session, max_age_days: int):
+def report_open_positions_cmd(make_session, max_age_days: int):
     """Show open positions with their cost and market value."""
     res = QueryPositions(make_session()).execute(date.today(), max_age_days)  # noqa: DTZ011 - the user's local date, by design
     if res.is_err:
@@ -1610,13 +1761,13 @@ def positions_cmd(make_session, max_age_days: int):
     _echo_subtotals(res.unwrap().subtotals)
 
 
-@cli.command(writes=False)
+@report_group.command(name="realised-gains", writes=False)
 @click.option(
     "--year", type=click.IntRange(min=1), default=None,
     help="Only sales dated in this year; their cost still comes from earlier lots",
 )
 @click.pass_obj
-def realised_cmd(make_session, year: int | None):
+def report_realised_gains_cmd(make_session, year: int | None):
     """Show realised gains and losses on sales."""
     res = QueryRealised(make_session()).execute(year)
     if res.is_err:
@@ -1641,13 +1792,13 @@ def realised_cmd(make_session, year: int | None):
     click.echo(f"\nRealised gain: {realised_gain(sales):.2f}")
 
 
-@cli.command(writes=False)
+@report_group.command(name="settle-up", writes=False)
 @click.option(
     "--group", "group_name", default=None,
     help="Restrict to one group's participants, keeping their full balances (design §8.2)",
 )
 @click.pass_obj
-def settle_up_cmd(make_session, group_name: str | None):
+def report_settle_up_cmd(make_session, group_name: str | None):
     """Show the payments that settle up what people owe."""
     res = SettleUp(make_session()).execute(group_name)
     if res.is_err:
@@ -1682,7 +1833,7 @@ def settle_up_cmd(make_session, group_name: str | None):
         )
 
 
-@cli.command(writes=True)
+@price_group.command(name="set-source", writes=True)
 @click.argument("unit")
 @click.argument("plugin")
 @click.argument("symbol")
@@ -1691,7 +1842,7 @@ def settle_up_cmd(make_session, group_name: str | None):
     help="Currency the symbol's closes are quoted in: EUR or an existing currency unit",
 )
 @click.pass_obj
-def set_price_source_cmd(make_session, unit: str, plugin: str, symbol: str, quote_currency: str):
+def price_set_source_cmd(make_session, unit: str, plugin: str, symbol: str, quote_currency: str):
     """Choose the price plugin, symbol and quote currency for a unit."""
     res = SetPriceSource(make_session()).execute(
         unit, plugin, symbol, sorted(load_price_plugins()), quote_currency
@@ -1756,9 +1907,9 @@ def _fetch_row(outcome: FetchOutcome) -> dict[str, str]:
             assert_never(outcome)
 
 
-@cli.command(writes=True)
+@price_group.command(name="fetch", writes=True)
 @click.pass_obj
-def fetch_prices_cmd(make_session):
+def price_fetch_cmd(make_session):
     """Fetch prices from the configured price sources."""
     targets_res = ListPriceTargets(make_session()).execute()
     if targets_res.is_err:
@@ -1784,7 +1935,7 @@ def fetch_prices_cmd(make_session):
         raise click.ClickException(f"{unpriced} held securities unpriced")
 
 
-@cli.command(writes=False)
+@report_group.command(name="net-worth-history", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="First date sampled; defaults to the earliest ledger entry",
@@ -1799,7 +1950,7 @@ def fetch_prices_cmd(make_session):
 )
 @MAX_AGE_DAYS
 @click.pass_obj
-def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
+def report_net_worth_history_cmd(make_session, start, end, role: str | None, max_age_days: int):
     """Show net worth sampled over time."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = history_range(start.date() if start else None, end.date() if end else None, today)
@@ -1825,7 +1976,7 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(name="budget", writes=False)
+@report_group.command(name="budget", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="Show periods overlapping from this date; defaults to 1 January of --to's year",
@@ -1835,7 +1986,7 @@ def net_worth_history_cmd(make_session, start, end, role: str | None, max_age_da
     help="Show periods overlapping up to this date, not after today; defaults to today",
 )
 @click.pass_obj
-def budget_cmd(make_session, start, end):
+def report_budget_cmd(make_session, start, end):
     """Show spending against caps for each period."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = budget_range(start.date() if start else None, end.date() if end else None, today)
@@ -1867,7 +2018,7 @@ def budget_cmd(make_session, start, end):
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-@cli.command(writes=False)
+@report_group.command(name="spending", writes=False)
 @click.option(
     "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
     help="First day; defaults to 29 days before --to, a range of 30 days",
@@ -1877,7 +2028,7 @@ def budget_cmd(make_session, start, end):
     help="Last day, not after today; defaults to today",
 )
 @click.pass_obj
-def spending_cmd(make_session, start, end):
+def report_spending_cmd(make_session, start, end):
     """Show net spending per expense category, with each category's sub-accounts."""
     today = date.today()  # noqa: DTZ011 - the user's local date, by design
     window = spending_range(start.date() if start else None, end.date() if end else None, today)

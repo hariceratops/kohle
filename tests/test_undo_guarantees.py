@@ -5,7 +5,7 @@ Each runs the undo oracle's script (`tests/undo_baseline.py`), which drives ever
 command against one ledger.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -21,24 +21,24 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
 from kohle.services.revert_services import set_columns_service
 from kohle.use_cases import operations, settings
+from tests.cli_tree import command_path, walk
 from tests.test_live_rows import _GHOSTS, _SOFT_DELETABLE
 from tests.test_reader import _WRITE_ARGV
 from tests.undo_baseline import BASELINE, run_script
 
-commands: Mapping[str, Any] = cli.commands
 _TRAIL = {"operation_groups", "operations"}
 # The edit commands, run on the oracle's ledger after its script: the oracle
 # itself is frozen (tests/undo_baseline.py).
 _EDIT_SCRIPT: list[list[str]] = [
-    ["rename-account", "Nest", "Nest egg"],
-    ["set-account-iban", "Nest egg", "DE02120300000000202051"],
+    ["account", "rename", "Nest", "Nest egg"],
+    ["account", "set-iban", "Nest egg", "DE02120300000000202051"],
     # A parent of its own: every account of the script has postings or a rule.
-    ["add-account", "Vault", "--type", "asset"],
-    ["move-account", "Nest egg", "Vault"],
-    ["rename-unit", "X1", "Renamed thing"],
-    ["rename-group", "Trip", "Lisbon 2026"],
+    ["account", "add", "Vault", "--type", "asset"],
+    ["account", "move", "Nest egg", "Vault"],
+    ["unit", "rename", "X1", "Renamed thing"],
+    ["split-group", "rename", "Trip", "Lisbon 2026"],
     # The script's `record` of "dinner".
-    ["set-entry-description", "9", "Dinner with friends"],
+    ["ledger-entries", "set-description", "9", "Dinner with friends"],
 ]
 
 
@@ -73,7 +73,7 @@ def test_a_ledger_where_nothing_was_undone_prints_what_it_printed_before(session
 
 @pytest.fixture
 def settable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The registry is empty, so the script's `set-setting` is refused; registering its key lets it write."""
+    """The registry is empty, so the script's `setting set` is refused; registering its key lets it write."""
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
 
 
@@ -87,7 +87,7 @@ def test_undo_then_redo_restores_every_live_row_after_every_write_command(
         nonlocal newest
         written = _newest_group(session_factory)
         first, newest = newest, written
-        if not commands[args[0]].writes or exit_code != 0 or written == first:
+        if not walk(args)[0].writes or exit_code != 0 or written == first:
             return
         assert written == first + 1, f"{args} wrote {written - first} groups"
         expected = _rows(session_factory, live_only=True)
@@ -101,7 +101,7 @@ def test_undo_then_redo_restores_every_live_row_after_every_write_command(
         restored = _rows(session_factory, live_only=True)
         for table, rows in expected.items():
             assert restored[table] == rows, f"{args}: {table} differs after undo and redo"
-        exercised.add(args[0])
+        exercised.add(command_path(args))
         newest = _newest_group(session_factory)
 
     run_script(session_factory, after)
@@ -168,7 +168,7 @@ def test_a_crash_part_way_through_reverting_an_import_changes_nothing(
 
     def after(args: list[str], exit_code: int) -> None:
         nonlocal checked
-        if checked or args[:3] != ["import-statement", "kohle-deutsche-bank", "Checking"] or exit_code != 0:
+        if checked or args[:3] != ["import", "kohle-deutsche-bank", "Checking"] or exit_code != 0:
             return
         checked = True
         _assert_a_crash_changes_nothing(session_factory, monkeypatch, service, direction, _newest_group(session_factory))

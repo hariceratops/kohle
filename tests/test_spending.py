@@ -1,4 +1,4 @@
-"""Spending report: the pure fold, and its agreement with `budget`.
+"""Spending report: the pure fold, and its agreement with `kohle-cli report budget`.
 
 Design `dev/design/tui-graphs.md` §2, §9."""
 
@@ -195,17 +195,17 @@ def ledger(session_factory):
         assert result.exit_code == 0, result.output
 
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Fun"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "IndianBank", "--type", "asset"],
-        ["add-account", "Anna", "--parent", "People"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["move-state", "--from", "start", "BY"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Fun"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "IndianBank", "--type", "asset"],
+        ["account", "add", "Anna", "--parent", "People"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
         ["record", "2026-01-01", "Remit", "90000", "--from", "Cash", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
     ):
         run(*args)
@@ -228,7 +228,7 @@ def _spend(run, day: str, amount: str, account: str, refund: bool = False) -> No
     ids=["monthly", "non-monthly", "parent with children", "currency expense"],
 )
 def test_a_period_equals_the_budget_spent_for_that_period(session_factory, ledger, cap_account, rule, periods) -> None:
-    ledger("set-cap", cap_account, "300", rule, "--from", "2026-01-01")
+    ledger("spending-cap", "set", cap_account, "300", rule, "--from", "2026-01-01")
     for day, amount, account in (
         ("2026-02-03", "40", "Groceries"), ("2026-02-10", "25", "Bakery"), ("2026-02-12", "9", "Fun"),
         ("2026-02-20", "13", "Fun"), ("2026-03-05", "70", "Groceries"), ("2026-03-07", "5", "Anna"),

@@ -81,7 +81,7 @@ def test_j_shows_the_next_accounts_lines_as_the_cli_does(session_factory) -> Non
     async def scenario(pilot) -> None:
         await pilot.press("j", "j")
         await until(pilot, lambda: _heading(app) == "Savings")
-        expected = cli(["entries-in-period", "Savings", "2026-03-01", "2026-03-30"], session_factory).output
+        expected = cli(["ledger-entries", "list", "Savings", "--from", "2026-03-01", "--to", "2026-03-30"], session_factory).output
         assert "interest" in expected
         assert [row[1] for row in table_rows(app, "accounts", 1)] == ["interest", "gift"]
         await pilot.press("k")
@@ -325,7 +325,7 @@ def test_a_failed_read_empties_only_the_right_pane(session_factory, monkeypatch)
 def test_a_reader_browses_both_panes_and_refuses_edits(session_factory) -> None:
     app = _seed(session_factory)
     app.reader = DeviceIsReader(Path("config.toml"))
-    before = cli(["list-operations"], session_factory).output
+    before = cli(["history"], session_factory).output
 
     async def scenario(pilot) -> None:
         await pilot.press("j")
@@ -338,13 +338,13 @@ def test_a_reader_browses_both_panes_and_refuses_edits(session_factory) -> None:
         assert status(app) == str(app.reader)
 
     _run(app, scenario)
-    assert cli(["list-operations"], session_factory).output == before
-    assert CliRunner().invoke(kohle_cli, ["list-accounts"], obj=session_factory).exit_code == 0
+    assert cli(["history"], session_factory).output == before
+    assert CliRunner().invoke(kohle_cli, ["account", "list"], obj=session_factory).exit_code == 0
 
 
 def test_the_tree_shows_the_indented_name_and_the_iban(session_factory) -> None:
     app = _seed(session_factory)
-    assert cli(["set-account-iban", "Checking", "DE89370400440532013000"], session_factory).exit_code == 0
+    assert cli(["account", "set-iban", "Checking", "DE89370400440532013000"], session_factory).exit_code == 0
 
     async def scenario(pilot) -> None:
         assert table_rows(app, "accounts") == [
@@ -383,7 +383,7 @@ def test_m_moves_the_account_as_the_cli_does_and_u_undoes_it(session_factory) ->
         await pilot.press("u")
         await pilot.pause()
         assert _tree(session_factory) == before
-        runner = cli(["move-account", "Groceries", "Assets"], session_factory)
+        runner = cli(["account", "move", "Groceries", "Assets"], session_factory)
         assert runner.exit_code == 0, runner.output
         assert _tree(session_factory) == moved
 
@@ -486,7 +486,7 @@ def test_the_tree_puts_each_type_under_a_heading_in_order_with_names_sorted(sess
         ("Zeta", "asset", "Bank"),
         ("Alpha", "asset", "Bank"),
     ):
-        args = ["add-account", name, "--type", kind, *(["--parent", parent] if parent else [])]
+        args = ["account", "add", name, "--type", kind, *(["--parent", parent] if parent else [])]
         assert cli(args, session_factory).exit_code == 0
     app = KohleApp(session_factory, Path("test.db"), None)
 

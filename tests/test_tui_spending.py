@@ -29,14 +29,14 @@ TODAY = date(2026, 6, 30)
 
 def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Restaurants", "--parent", "Food"],
-        ["add-account", "Rent"],
-        ["add-account", "Gifts"],
-        ["add-account", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Restaurants", "--parent", "Food"],
+        ["account", "add", "Rent"],
+        ["account", "add", "Gifts"],
+        ["account", "add", "Cash", "--type", "asset"],
     ):
         assert cli(args, session_factory).exit_code == 0
     for day, amount, account, refund in (
@@ -60,9 +60,9 @@ def _chart(app: KohleApp) -> BarChart:
 
 
 def _cli_levels(session_factory, *args: str) -> dict[str | None, list[tuple[str, str, str]]]:
-    """`kohle-cli spending`'s rows as (name, spent, share), by parent name (None at the top)."""
+    """`kohle-cli report spending`'s rows as (name, spent, share), by parent name (None at the top)."""
     with time_machine.travel(TODAY, tick=True):
-        output = cli(["spending", *args], session_factory).output
+        output = cli(["report", "spending", *args], session_factory).output
     levels: dict[str | None, list[tuple[str, str, str]]] = {None: []}
     parent: str | None = None
     for line in output.splitlines()[2:-1]:
@@ -336,7 +336,7 @@ def test_bad_input_shows_the_clis_message_and_keeps_the_last_range(session_facto
             assert _chart(app).rows == before
             if argv:
                 with time_machine.travel(TODAY, tick=True):
-                    assert cli_text in cli(["spending", *argv], app.make_session).output
+                    assert cli_text in cli(["report", "spending", *argv], app.make_session).output
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -417,11 +417,11 @@ def test_below_the_minimum_the_rows_are_plain_text_and_enter_still_drills(sessio
 
 
 def test_forty_categories_scroll_with_j_G_and_gg(session_factory) -> None:
-    for args in (["add-account", "People", "--type", "asset"], ["add-account", "Cash", "--type", "asset"]):
+    for args in (["account", "add", "People", "--type", "asset"], ["account", "add", "Cash", "--type", "asset"]):
         assert cli(args, session_factory).exit_code == 0
     for i in range(1, 41):
         name = f"Cat{i:02d}"
-        assert cli(["add-account", name], session_factory).exit_code == 0
+        assert cli(["account", "add", name], session_factory).exit_code == 0
         assert cli(["record", "2026-06-02", "x", str(1000 - i), "--from", "Cash", "--to", name], session_factory).exit_code == 0
     app = KohleApp(session_factory, Path("test.db"), None)
 

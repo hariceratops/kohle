@@ -1,4 +1,4 @@
-"""`rename-account`: the first edit use case.
+"""`account rename`: the first edit use case.
 
 Issue 146. Design `dev/design/edit-and-update.md` §13.1.
 """
@@ -81,7 +81,7 @@ def test_a_rename_is_one_labelled_group_with_one_update(session_factory: session
 
     assert edited == Edited("Groceris", "Groceries")
     assert _names(session_factory) == {"Groceries"}
-    assert _groups(session_factory) == ["add-account Groceris", "rename-account Groceris → Groceries"]
+    assert _groups(session_factory) == ["account add Groceris", "account rename Groceris → Groceries"]
     with session_factory() as session:
         (op,) = session.scalars(select(Operation).where(Operation.action == "update")).all()
         assert (op.entity_type, op.entity_id, op.field) == ("accounts", account_id, "name")
@@ -89,45 +89,45 @@ def test_a_rename_is_one_labelled_group_with_one_update(session_factory: session
 
 
 def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", PEOPLE_ROOT, "--type", "asset")
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceris")
+    _ok(session_factory, "account", "add", PEOPLE_ROOT, "--type", "asset")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceris")
     _ok(session_factory, "record", "2026-03-05", "Corner shop", "80", "--from", "Checking", "--to", "Groceris")
-    _ok(session_factory, "set-cap", "Groceris", "200", "day 1", "--from", "2026-01-01")
+    _ok(session_factory, "spending-cap", "set", "Groceris", "200", "day 1", "--from", "2026-01-01")
 
     def figures(name: str) -> list[str]:
         return [
-            _ok(session_factory, "balance", name),
-            _ok(session_factory, "entries-in-period", name, "2026-03-01", "2026-03-31"),
-            _ok(session_factory, "list-caps"),
+            _ok(session_factory, "report", "balance", name),
+            _ok(session_factory, "ledger-entries", "list", name, "--from", "2026-03-01", "--to", "2026-03-31"),
+            _ok(session_factory, "spending-cap", "list"),
         ]
 
     before = figures("Groceris")
 
-    assert _ok(session_factory, "rename-account", "Groceris", "Groceries") == "Renamed account Groceris to Groceries\n"
+    assert _ok(session_factory, "account", "rename", "Groceris", "Groceries") == "Renamed account Groceris to Groceries\n"
     balance, entries, caps = figures("Groceries")
     assert (balance, entries) == (before[0], before[1])
     assert caps.split() == before[2].replace("Groceris", "Groceries").split()
 
     _ok(session_factory, "undo")
     assert figures("Groceris") == before
-    assert _kohle(session_factory, "balance", "Groceries").exit_code == 1
+    assert _kohle(session_factory, "report", "balance", "Groceries").exit_code == 1
 
     _ok(session_factory, "redo")
     assert figures("Groceries") == [balance, entries, caps]
-    assert _kohle(session_factory, "balance", "Groceris").exit_code == 1
+    assert _kohle(session_factory, "report", "balance", "Groceris").exit_code == 1
 
 
 @pytest.mark.parametrize("name", ["Food", "  Food  "])
 def test_renaming_to_the_current_name_writes_nothing(session_factory: sessionmaker, name: str) -> None:
     _add(session_factory, "Food")
-    listed = _ok(session_factory, "list-operations")
+    listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
-    output = _ok(session_factory, "rename-account", "Food", name)
+    output = _ok(session_factory, "account", "rename", "Food", name)
 
     assert output == "Account Food already has that name; nothing changed\n"
-    assert _ok(session_factory, "list-operations") == listed
+    assert _ok(session_factory, "history") == listed
     assert _snapshot(session_factory) == before
 
 
@@ -138,7 +138,7 @@ def test_renaming_a_reserved_account_to_its_own_name_is_a_quiet_no_op(
     _add(session_factory, reserved)
     before = _snapshot(session_factory)
 
-    _ok(session_factory, "rename-account", reserved, reserved)
+    _ok(session_factory, "account", "rename", reserved, reserved)
 
     assert _snapshot(session_factory) == before
 
@@ -147,14 +147,14 @@ def test_renaming_a_reserved_account_to_its_own_name_is_a_quiet_no_op(
 def test_an_empty_name_is_refused(session_factory: sessionmaker, name: str) -> None:
     _add(session_factory, "Food")
 
-    assert _refused(session_factory, "rename-account", "Food", name) == "Error: Account name cannot be empty\n"
+    assert _refused(session_factory, "account", "rename", "Food", name) == "Error: Account name cannot be empty\n"
 
 
 def test_a_name_held_by_another_account_is_refused(session_factory: sessionmaker) -> None:
     _add(session_factory, "Food")
     _add(session_factory, "Rent")
 
-    assert _refused(session_factory, "rename-account", "Food", " Rent ") == "Error: Account Rent already exists\n"
+    assert _refused(session_factory, "account", "rename", "Food", " Rent ") == "Error: Account Rent already exists\n"
     res = RenameAccount(session_factory()).execute(_id(session_factory, "Food"), "Rent")
     assert isinstance(res.unwrap_err(), DuplicateAccountName)
 
@@ -164,7 +164,7 @@ def test_a_name_freed_by_an_undone_account_can_be_taken(session_factory: session
     _add(session_factory, "Rent")
     _ok(session_factory, "undo")
 
-    _ok(session_factory, "rename-account", "Food", "Rent")
+    _ok(session_factory, "account", "rename", "Food", "Rent")
 
     assert _names(session_factory) == {"Rent"}
 
@@ -178,7 +178,7 @@ def test_renaming_to_a_reserved_name_is_refused(
     if people_exists:
         _add(session_factory, PEOPLE_ROOT)
 
-    output = _refused(session_factory, "rename-account", "Friends", reserved)
+    output = _refused(session_factory, "account", "rename", "Friends", reserved)
 
     assert output == f"Error: {reserved!r} is reserved: kohle finds its own account by that name\n"
 
@@ -188,7 +188,7 @@ def test_renaming_to_a_reserved_name_is_refused(
 def test_renaming_a_reserved_account_is_refused(session_factory: sessionmaker, reserved: str, new: str) -> None:
     _add(session_factory, reserved)
 
-    output = _refused(session_factory, "rename-account", reserved, new)
+    output = _refused(session_factory, "account", "rename", reserved, new)
 
     assert output == f"Error: {reserved!r} is kohle's own account and cannot be renamed\n"
 
@@ -196,14 +196,14 @@ def test_renaming_a_reserved_account_is_refused(session_factory: sessionmaker, r
 def test_reserved_names_match_case_and_add_account_still_accepts_them(session_factory: sessionmaker) -> None:
     _add(session_factory, "Friends")
 
-    _ok(session_factory, "rename-account", "Friends", "people")
-    _ok(session_factory, "add-account", PEOPLE_ROOT, "--type", "asset")
+    _ok(session_factory, "account", "rename", "Friends", "people")
+    _ok(session_factory, "account", "add", PEOPLE_ROOT, "--type", "asset")
 
     assert _names(session_factory) == {"people", PEOPLE_ROOT}
 
 
 def test_a_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker) -> None:
-    assert _refused(session_factory, "rename-account", "Groceris", "Groceries") == (
+    assert _refused(session_factory, "account", "rename", "Groceris", "Groceries") == (
         "Error: Account 'Groceris' not found\n"
     )
     _add(session_factory, "Food")
@@ -218,15 +218,15 @@ def test_a_lookup_miss_and_a_stale_id_are_refused(session_factory: sessionmaker)
 
 
 def test_a_missing_argument_is_a_usage_error(session_factory: sessionmaker) -> None:
-    assert _kohle(session_factory, "rename-account", "Food").exit_code == 2
+    assert _kohle(session_factory, "account", "rename", "Food").exit_code == 2
 
 
 def test_undo_is_refused_once_another_account_has_taken_the_old_name(session_factory: sessionmaker) -> None:
     _add(session_factory, "Food")
-    _ok(session_factory, "rename-account", "Food", "Meals")
+    _ok(session_factory, "account", "rename", "Food", "Meals")
     _add(session_factory, "Food")
 
     output = _refused(session_factory, "undo", "2")
 
     assert "holds the same unique key" in output
-    assert "group 3 (add-account Food)" in output
+    assert "group 3 (account add Food)" in output

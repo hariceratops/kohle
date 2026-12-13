@@ -16,8 +16,8 @@ from kohle.infrastructure.transaction_context import DbTransactionContext
 
 @crud_retrieve
 def split_by_entry_service(ctx: DbTransactionContext, journal_entry_id: int) -> Result[Split, SplitError]:
-    """The one splits row for a journal entry — split-line's and
-    reclassify's shared lookup (design §4.4, §5.4)."""
+    """The one splits row for a journal entry — `kohle-cli ledger-entries split`'s and
+    `kohle-cli ledger-entries reclassify`'s shared lookup (design §4.4, §5.4)."""
 
     def op(session: Session) -> Split | None:
         return session.query(Split).filter(Split.journal_entry_id == journal_entry_id).one_or_none()
@@ -88,7 +88,7 @@ def set_split_adjusting_entry_service(
 def set_split_group_service(
     ctx: DbTransactionContext, journal_entry_id: int, group_id: int | None
 ) -> Result[Split, SplitError]:
-    """`--group` is authoritative on every run of `split-line` (design §5.3):
+    """`--group` is authoritative on every run of `kohle-cli ledger-entries split` (design §5.3):
     absent, it clears the group; given, it sets or moves it. Only called on
     an existing row — `SplitImportedEntry` always posts through
     `set_split_adjusting_entry_service` first, which creates the row on a
@@ -185,7 +185,7 @@ def get_split_group_by_name_service(ctx: DbTransactionContext, name: str) -> Res
 
 @crud_retrieve
 def list_split_groups_service(ctx: DbTransactionContext) -> Result[list[SplitGroup], SplitError]:
-    """Every group, including one with no splits yet — `who-owes-what
+    """Every group, including one with no splits yet — `kohle-cli report owed
     --by-group` enumerates all of them rather than only the ones with
     current allocations (design §2.2, §7.2)."""
 

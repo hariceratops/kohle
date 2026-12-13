@@ -203,7 +203,7 @@ def post_correction(
         ),
     ]
     # Dated the original entry's date, not today: balance and
-    # entries-in-period are period queries, and dating the correction
+    # ledger-entries list are period queries, and dating the correction
     # today would leave the original period permanently misreported.
     return post_entry(ctx, entry.entry_date, uuid4().hex, description, lines)
 

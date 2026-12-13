@@ -45,7 +45,7 @@ CORRECTION_PREFIXES = ("Classify: ", "Reclassify: ")
 
 def signed(line: StatementLine) -> StatementLine:
     """A debit is positive and a credit negative on every account, as in
-    `kohle-cli balance`, so the TUI and the CLI never disagree on a sign."""
+    `kohle-cli report balance`, so the TUI and the CLI never disagree on a sign."""
     return line if line.is_debit else replace(line, quantity=-line.quantity)
 
 

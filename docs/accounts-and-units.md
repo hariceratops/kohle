@@ -23,15 +23,15 @@ root for the people you share costs with. Leave it alone for now;
 [People and splitting](people-and-splitting.md) explains it.
 
 ```console
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account    type    iban
 ---------  ------  ------
 People     asset   -
-$ kohle-cli add-account Checking --type asset --iban DE89370400440532013000
+$ kohle-cli account add Checking --type asset --iban DE89370400440532013000
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Cash --type asset
+$ kohle-cli account add Cash --type asset
 Added account Cash (asset) with id 3
-$ kohle-cli add-account Cash --type asset
+$ kohle-cli account add Cash --type asset
 Error: Account Cash already exists
 ```
 
@@ -43,86 +43,86 @@ from.
 
 ### Changing an IBAN
 
-`set-account-iban ACCOUNT IBAN` sets or replaces an account's IBAN, and
+`kohle-cli account set-iban ACCOUNT IBAN` sets or replaces an account's IBAN, and
 `--clear` removes it:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Savings --type asset --iban DE02120300000000202051
+$ kohle-cli account add Savings --type asset --iban DE02120300000000202051
 Added account Savings (asset) with id 3
-$ kohle-cli set-account-iban Checking "DE89 3704 0044 0532 0130 00"
+$ kohle-cli account set-iban Checking "DE89 3704 0044 0532 0130 00"
 Set the IBAN of Checking to DE89 3704 0044 0532 0130 00
-$ kohle-cli set-account-iban Savings de89370400440532013000
+$ kohle-cli account set-iban Savings de89370400440532013000
 Error: IBAN de89370400440532013000 already exists as DE89 3704 0044 0532 0130 00 on Checking
-$ kohle-cli set-account-iban Checking "DE89 3704 0044 0532 0130 00"
+$ kohle-cli account set-iban Checking "DE89 3704 0044 0532 0130 00"
 Checking already has that IBAN; nothing changed
-$ kohle-cli set-account-iban Savings --clear
+$ kohle-cli account set-iban Savings --clear
 Cleared the IBAN of Savings
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account    type    iban
 ---------  ------  ---------------------------
 Checking   asset   DE89 3704 0044 0532 0130 00
 People     asset   -
 Savings    asset   -
 $ kohle-cli undo
-Undid group 5: set-account-iban Savings: DE02120300000000202051 → -
-$ kohle-cli set-account-iban Savings ""
+Undid group 5: account set-iban Savings: DE02120300000000202051 → -
+$ kohle-cli account set-iban Savings ""
 Error: IBAN cannot be empty
 ```
 
-An empty IBAN is refused and does not clear; use `--clear`. `add-account` refuses
+An empty IBAN is refused and does not clear; use `--clear`. `kohle-cli account add` refuses
 an IBAN that another account holds in the same way. Setting the IBAN an account
 already has changes nothing; otherwise a change is one group, which
 [`undo` and `redo`](undo.md) take back and put back. Transfers already paired and
-lines already classified stay as they are; later imports, `classify-rules` and
-`reclassify` use the new IBAN.
+lines already classified stay as they are; later imports, `kohle-cli classification-rules run` and
+`kohle-cli ledger-entries reclassify` use the new IBAN.
 
 ### Fixing a mistyped account
 
-`rename-account OLD NEW` gives an account another name. Everything recorded
+`kohle-cli account rename OLD NEW` gives an account another name. Everything recorded
 against the account stays with it, so caps, entries and balances read the same
 under the new name:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Groceris
+$ kohle-cli account add Groceris
 Added account Groceris (expense) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceris
 Recorded 80 EUR: credited Checking, debited Groceris
-$ kohle-cli set-cap Groceris 200 "day 1" --from 2026-01-01
+$ kohle-cli spending-cap set Groceris 200 "day 1" --from 2026-01-01
 Set cap on Groceris from 2026-01-01: 200.00, day 1
-$ kohle-cli rename-account Groceris Groceries
+$ kohle-cli account rename Groceris Groceries
 Renamed account Groceris to Groceries
-$ kohle-cli list-caps
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-03-31
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-03-31
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
-$ kohle-cli balance Groceries
+$ kohle-cli report balance Groceries
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         80.00  -        -                      80.00  -                   1.00
 Total (base currency)       80.00  -        -                      80.00  -                   -
-$ kohle-cli rename-account Groceries Groceries
+$ kohle-cli account rename Groceries Groceries
 Account Groceries already has that name; nothing changed
 $ kohle-cli undo
-Undid group 6: rename-account Groceris → Groceries
-$ kohle-cli list-caps
+Undid group 6: account rename Groceris → Groceries
+$ kohle-cli spending-cap list
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceris   2026-01-01  200.00  day 1
 $ kohle-cli redo
-Redid group 6: rename-account Groceris → Groceries
+Redid group 6: account rename Groceris → Groceries
 ```
 
 The new name is trimmed. It cannot be empty or the name of another account.
 Renaming an account to the name it already has changes nothing and adds nothing
-to `list-operations`. Otherwise a rename is one group, which
+to `kohle-cli history`. Otherwise a rename is one group, which
 [`undo` and `redo`](undo.md) take back and put back. Undoing it is refused once
 another account has taken the old name.
 
@@ -132,33 +132,33 @@ Four names are reserved, because kohle finds its own accounts by them:
 before an account of that name exists. The match is exact, including case.
 
 ```console
-$ kohle-cli add-account Sundries
+$ kohle-cli account add Sundries
 Added account Sundries (expense) with id 2
-$ kohle-cli rename-account Sundries "Unclassified Expense"
+$ kohle-cli account rename Sundries "Unclassified Expense"
 Error: 'Unclassified Expense' is reserved: kohle finds its own account by that name
-$ kohle-cli rename-account People Friends
+$ kohle-cli account rename People Friends
 Error: 'People' is kohle's own account and cannot be renamed
 ```
 
 A rename does not reach text that already holds the old name:
 
-- a rule file written out before the rename is refused by `apply-rules` as
-  stale, when one of its rules names the account. A fresh `show-rules` shows the
+- a rule file written out before the rename is refused by `kohle-cli classification-rules load` as
+  stale, when one of its rules names the account. A fresh `kohle-cli classification-rules show` shows the
   new name;
 - your own scripts that pass the old name no longer find the account;
-- the labels in `list-operations` keep the names used at the time.
+- the labels in `kohle-cli history` keep the names used at the time.
 
 An account that nothing uses yet can also be taken away with `undo` and added
 again under the right name:
 
 ```console
-$ kohle-cli add-account Chekcing --type asset
+$ kohle-cli account add Chekcing --type asset
 Added account Chekcing (asset) with id 2
 $ kohle-cli undo
-Undid group 2: add-account Chekcing
-$ kohle-cli add-account Checking --type asset
+Undid group 2: account add Chekcing
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 3
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account    type    iban
 ---------  ------  ------
 Checking   asset   -
@@ -169,7 +169,7 @@ Only live accounts count for the name, so the mistyped one does not stand in
 the way. Once something has been recorded to an account, adding it cannot be
 undone until those entries are: the message names the group
 ([Undo and redo](undo.md) explains it), and a rename is the simpler fix. Undoing
-the addition works for `add-unit` and `add-group` too.
+the addition works for `kohle-cli unit add` and `kohle-cli split-group add` too.
 
 ### Account trees
 
@@ -178,24 +178,24 @@ read together. A common use is a virtual envelope: a sub-account of `Cash`
 that sets aside money for one purpose, such as groceries, without a second
 bank account behind it.
 
-`list-accounts` draws the tree, marking a parent with a trailing `/`. Name an
+`kohle-cli account list` draws the tree, marking a parent with a trailing `/`. Name an
 account to see just its subtree:
 
 ```console
-$ kohle-cli add-account Cash --type asset
+$ kohle-cli account add Cash --type asset
 Added account Cash (asset) with id 2
-$ kohle-cli add-account Groceries --type asset --parent Cash
+$ kohle-cli account add Groceries --type asset --parent Cash
 Added account Groceries (asset) with id 3
-$ kohle-cli add-account Rent --type asset --parent Cash
+$ kohle-cli account add Rent --type asset --parent Cash
 Added account Rent (asset) with id 4
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account       type    iban
 ------------  ------  ------
 Cash/         asset   -
 |- Groceries  asset   -
 |- Rent       asset   -
 People        asset   -
-$ kohle-cli list-accounts Cash
+$ kohle-cli account list Cash
 account       type    iban
 ------------  ------  ------
 Cash/         asset   -
@@ -207,11 +207,11 @@ Only the unmarked accounts, the leaves, can be posted to. An entry that names
 `Cash` here is refused, because the money has to sit in one of its envelopes:
 
 ```console
-$ kohle-cli add-account Cash --type asset
+$ kohle-cli account add Cash --type asset
 Added account Cash (asset) with id 2
-$ kohle-cli add-account Groceries --type asset --parent Cash
+$ kohle-cli account add Groceries --type asset --parent Cash
 Added account Groceries (asset) with id 3
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 4
 $ kohle-cli record 2026-03-05 "Top up" 50 --from Checking --to Cash
 Error: Account id 2 has children and cannot be posted to directly
@@ -222,13 +222,13 @@ already has postings cannot become a parent, because those postings would stay
 on it with no way to post to it or move them:
 
 ```console
-$ kohle-cli add-account Cash --type asset
+$ kohle-cli account add Cash --type asset
 Added account Cash (asset) with id 2
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 3
 $ kohle-cli record 2026-03-05 "Top up" 50 --from Checking --to Cash
 Recorded 50 EUR: credited Checking, debited Cash
-$ kohle-cli add-account Groceries --type asset --parent Cash
+$ kohle-cli account add Groceries --type asset --parent Cash
 Error: Account 'Cash' already has postings and cannot become a parent; its postings would be stranded on it
 ```
 
@@ -238,40 +238,40 @@ must send lines to a leaf, and any of `Unclassified Expense`,
 `Unclassified Income` and `Pending Remittances`, where kohle puts lines itself.
 
 Reading is different: a report on a parent rolls up everything beneath it,
-which is why `balance Cash` totals all the envelopes.
+which is why `kohle-cli report balance Cash` totals all the envelopes.
 
 ### Moving an account
 
-`move-account ACCOUNT PARENT` puts an account under another parent, and
+`kohle-cli account move ACCOUNT PARENT` puts an account under another parent, and
 `--top-level` takes it out from under its parent. Its own sub-accounts, entries,
 caps and rules go with it, and the two types need not match:
 
 ```console
-$ kohle-cli add-account Food
+$ kohle-cli account add Food
 Added account Food (expense) with id 2
-$ kohle-cli add-account Household
+$ kohle-cli account add Household
 Added account Household (expense) with id 3
-$ kohle-cli add-account Cleaning --parent Food
+$ kohle-cli account add Cleaning --parent Food
 Added account Cleaning (expense) with id 4
-$ kohle-cli move-account Cleaning Household
+$ kohle-cli account move Cleaning Household
 Moved Cleaning under Household
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account      type     iban
 -----------  -------  ------
 Food         expense  -
 Household/   expense  -
 |- Cleaning  expense  -
 People       asset    -
-$ kohle-cli move-account Cleaning Household
+$ kohle-cli account move Cleaning Household
 Cleaning is already under Household; nothing changed
-$ kohle-cli move-account Household Cleaning
+$ kohle-cli account move Household Cleaning
 Error: Account 'Household' cannot go under 'Cleaning', which is inside it
-$ kohle-cli move-account Cleaning People
+$ kohle-cli account move Cleaning People
 Error: Account 'Cleaning' cannot move into People: People decides net worth for every past date
-$ kohle-cli move-account Cleaning --top-level
+$ kohle-cli account move Cleaning --top-level
 Moved Cleaning to the top level
 $ kohle-cli undo
-Undid group 6: move-account Cleaning: Household → -
+Undid group 6: account move Cleaning: Household → -
 ```
 
 A move is refused, and nothing is written, when:
@@ -295,23 +295,23 @@ old one under it. Here `Groceries` has an entry and should get a `Bakery`
 sub-account:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Groceries
+$ kohle-cli account add Groceries
 Added account Groceries (expense) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
-$ kohle-cli add-account Bakery --parent Groceries
+$ kohle-cli account add Bakery --parent Groceries
 Error: Account 'Groceries' already has postings and cannot become a parent; its postings would be stranded on it
-$ kohle-cli rename-account Groceries "Groceries until April"
+$ kohle-cli account rename Groceries "Groceries until April"
 Renamed account Groceries to Groceries until April
-$ kohle-cli add-account Groceries
+$ kohle-cli account add Groceries
 Added account Groceries (expense) with id 4
-$ kohle-cli move-account "Groceries until April" Groceries
+$ kohle-cli account move "Groceries until April" Groceries
 Moved Groceries until April under Groceries
-$ kohle-cli add-account Bakery --parent Groceries
+$ kohle-cli account add Bakery --parent Groceries
 Added account Bakery (expense) with id 5
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account                   type     iban
 ------------------------  -------  ------
 Checking                  asset    -
@@ -319,7 +319,7 @@ Groceries/                expense  -
 |- Bakery                 expense  -
 |- Groceries until April  expense  -
 People                    asset    -
-$ kohle-cli balance Groceries
+$ kohle-cli report balance Groceries
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         80.00  -        -                      80.00  -                   1.00
@@ -330,8 +330,8 @@ What to expect afterwards:
 
 - Entries, rules, caps and splits stay with the renamed account. A cap on the
   new parent covers everything beneath it, so you may want to move a cap there.
-- `balance Groceries` includes the old entries, but
-  `entries-in-period Groceries` lists only entries on that account itself, so
+- `kohle-cli report balance Groceries` includes the old entries, but
+  `kohle-cli ledger-entries list Groceries` lists only entries on that account itself, so
   the old ones are listed under `Groceries until April`.
 - Scripts and rule files that name `Groceries` now name the parent, which
   cannot be posted to, so they are refused instead of writing to the wrong
@@ -352,15 +352,15 @@ uses it, so a new ledger lists no units at all. Any other unit you hold has to
 be added before it can be used:
 
 ```console
-$ kohle-cli list-units
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit list
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GOLD-G "Gold, grams" --kind commodity
+$ kohle-cli unit add GOLD-G "Gold, grams" --kind commodity
 Added unit GOLD-G (commodity) with id 2
-$ kohle-cli list-units
+$ kohle-cli unit list
 1: ACME (security) Acme Global Equity
 2: GOLD-G (commodity) Gold, grams
-$ kohle-cli add-unit ACME "Acme again"
+$ kohle-cli unit add ACME "Acme again"
 Error: Unit ACME already exists
 ```
 
@@ -375,29 +375,29 @@ the account that received it holds a quantity of `ACME` beside its euros.
 
 ### Renaming a unit
 
-`rename-unit IDENTIFIER NAME` changes the name that `list-units` shows. The
+`kohle-cli unit rename IDENTIFIER NAME` changes the name that `kohle-cli unit list` shows. The
 identifier and the kind stay as they are, so entries, rule files and price
 sources are unaffected:
 
 ```console
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli rename-unit ACME "Acme World Equity"
+$ kohle-cli unit rename ACME "Acme World Equity"
 Renamed unit ACME to Acme World Equity
-$ kohle-cli list-units
+$ kohle-cli unit list
 1: ACME (security) Acme World Equity
-$ kohle-cli rename-unit ACME "Acme World Equity"
+$ kohle-cli unit rename ACME "Acme World Equity"
 Unit ACME is already named Acme World Equity; nothing changed
-$ kohle-cli rename-unit ACME ""
+$ kohle-cli unit rename ACME ""
 Renamed unit ACME to ACME
 $ kohle-cli undo
-Undid group 4: rename-unit ACME: Acme World Equity → ACME
-$ kohle-cli list-units
+Undid group 4: unit rename ACME: Acme World Equity → ACME
+$ kohle-cli unit list
 1: ACME (security) Acme World Equity
 ```
 
 The new name is trimmed, and an empty one falls back to the identifier, as with
-`add-unit`. Names need not be unique. Giving a unit the name it already has
+`kohle-cli unit add`. Names need not be unique. Giving a unit the name it already has
 changes nothing; otherwise a rename is one group, which
 [`undo` and `redo`](undo.md) take back and put back.
 
@@ -409,7 +409,7 @@ so its cost is exact and does not depend on any rate fetched later. No
 currency is built in; add the one you hold, for example an Indian rupee:
 
 ```console
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
 ```
 
@@ -419,9 +419,9 @@ to put it into an account, and
 purchase paid in it takes its cost from those lots. A currency moved between your own accounts keeps each lot's date and cost
 ([Moving a currency between your own accounts](recording-entries.md#moving-a-currency-between-your-own-accounts)),
 and a currency cannot be held by a `People` account: an entry putting one there
-makes `positions`, `realised`, `balance` and `net-worth` fail, naming the
+makes `kohle-cli report open-positions`, `kohle-cli report realised-gains`, `kohle-cli report balance` and `kohle-cli report net-worth` fail, naming the
 entry. Until it has a price source, a currency holding is
-valued at its cost and says so in `balance`, like a security with no close.
+valued at its cost and says so in `kohle-cli report balance`, like a security with no close.
 
-Every option of `add-account`, `add-unit` and the list commands is in the
+Every option of `kohle-cli account add`, `kohle-cli unit add` and the list commands is in the
 [command reference](reference.md).

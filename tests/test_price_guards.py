@@ -100,10 +100,10 @@ def _guarded_sources() -> dict[str, str]:
             "kohle/plugin/importer_plugin.py",
         )
     }
-    callback = cli_module.import_statement.callback
+    callback = cli_module.import_cmd.callback
     assert callback is not None
-    sources["cli.import_statement"] = inspect.getsource(callback)
-    for name in ("set_sampling_rules_cmd", "list_sampling_rules_cmd"):
+    sources["cli.import_cmd"] = inspect.getsource(callback)
+    for name in ("net_worth_sampling_set_cmd", "net_worth_sampling_list_cmd"):
         command_callback = getattr(cli_module, name).callback
         assert command_callback is not None
         sources[f"cli.{name}"] = inspect.getsource(command_callback)
@@ -164,30 +164,30 @@ def _patched_entry_points(
 
 
 _SCRIPT: list[list[str]] = [
-    ["add-account", "Depot", "--type", "asset"],
-    ["add-account", "Cash", "--type", "asset"],
-    ["add-account", "Broker", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-unit", "X1", "Thing", "--kind", "security"],
-    ["add-unit", "DE0005190003", "BMW", "--kind", "security"],
+    ["account", "add", "Depot", "--type", "asset"],
+    ["account", "add", "Cash", "--type", "asset"],
+    ["account", "add", "Broker", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["unit", "add", "X1", "Thing", "--kind", "security"],
+    ["unit", "add", "DE0005190003", "BMW", "--kind", "security"],
     ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     [
-        "import-statement", "kohle-simple-broker", "Cash", "Broker",
+        "import", "kohle-simple-broker", "Cash", "Broker",
         str(ROOT / "tests" / "fixtures" / "simple_broker.csv"),
     ],
-    ["balance", "Depot"],
-    ["balance", "Cash"],
-    ["net-worth"],
-    ["list-operations"],
-    ["list-importer-plugins"],
-    ["list-units"],
+    ["report", "balance", "Depot"],
+    ["report", "balance", "Cash"],
+    ["report", "net-worth"],
+    ["history"],
+    ["plugin", "list"],
+    ["unit", "list"],
 ]
 
 
 def _run_script() -> list[tuple[int, str]]:
     outputs = []
-    # The script runs twice and compares outputs, and list-operations prints the
+    # The script runs twice and compares outputs, and history prints the
     # time: both runs need the same clock.
     with time_machine.travel(datetime(2026, 6, 17, 9, tzinfo=UTC), tick=False):
         for factory in _fresh_factory():
@@ -230,18 +230,18 @@ def test_third_plugin_binds_and_fetches_without_core_changes(
     factory = session_factory
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     ]
     for args in setup:
         result = runner.invoke(cli, args, obj=factory)
         assert result.exit_code == 0, result.output
 
-    bound = runner.invoke(cli, ["set-price-source", "X1", "third", "XYZ"], obj=factory)
-    fetched = runner.invoke(cli, ["fetch-prices"], obj=factory)
+    bound = runner.invoke(cli, ["price", "set-source", "X1", "third", "XYZ"], obj=factory)
+    fetched = runner.invoke(cli, ["price", "fetch"], obj=factory)
 
     assert bound.exit_code == 0, bound.output
     assert fetched.exit_code == 0, fetched.output
@@ -254,11 +254,11 @@ def test_third_plugin_binds_and_fetches_without_core_changes(
 def test_reports_leave_prices_and_operations_untouched(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "People", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     ]
     for args in setup:
@@ -277,7 +277,7 @@ def test_reports_leave_prices_and_operations_untouched(session_factory: sessionm
             )
 
     before = counts()
-    for args in (["balance", "Depot"], ["net-worth"]):
+    for args in (["report", "balance", "Depot"], ["report", "net-worth"]):
         result = runner.invoke(cli, args, obj=session_factory)
         assert result.exit_code == 0, result.output
 
@@ -288,11 +288,11 @@ def test_reports_leave_prices_and_operations_untouched(session_factory: sessionm
 def test_new_reports_leave_prices_operations_and_groups_untouched(session_factory: sessionmaker) -> None:
     runner = CliRunner()
     setup = [
-        ["add-account", "Depot", "--type", "asset"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "People", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "X1", "Thing", "--kind", "security"],
+        ["account", "add", "Depot", "--type", "asset"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "X1", "Thing", "--kind", "security"],
         ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
         ["record", "2026-01-03", "sell", "4", "--from", "Depot", "--to", "Cash", "--from-unit", "X1", "--from-price", "6"],
     ]
@@ -315,7 +315,7 @@ def test_new_reports_leave_prices_operations_and_groups_untouched(session_factor
             )
 
     before = counts()
-    for args in (["realised"], ["positions"], ["net-worth-history", "--from", "2026-01-02"]):
+    for args in (["report", "realised-gains"], ["report", "open-positions"], ["report", "net-worth-history", "--from", "2026-01-02"]):
         result = runner.invoke(cli, args, obj=session_factory)
         assert result.exit_code == 0, result.output
 
@@ -337,7 +337,7 @@ def _report_sources() -> dict[str, str]:
         path: (ROOT / path).read_text(encoding="utf-8")
         for path in ("kohle/use_cases/reporting.py", "kohle/use_cases/lots.py")
     }
-    for name in ("balance_cmd", "net_worth_cmd", "realised_cmd", "positions_cmd", "net_worth_history_cmd"):
+    for name in ("report_balance_cmd", "report_net_worth_cmd", "report_realised_gains_cmd", "report_open_positions_cmd", "report_net_worth_history_cmd"):
         callback = getattr(cli_module, name).callback
         assert callback is not None
         sources[f"cli.{name}"] = inspect.getsource(callback)

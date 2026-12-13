@@ -26,21 +26,21 @@ TODAY = date(2026, 3, 30)
 TOO_SMALL = "Too small for the chart"
 
 COMMANDS = [
-    ["add-account", "Unclassified Expense"],
-    ["add-account", "Food"],
-    ["add-account", "Groceries", "--parent", "Food"],
-    ["add-account", "Rent"],
-    ["add-account", "Cash", "--type", "asset"],
-    ["add-account", "Opening", "--type", "income"],
-    ["set-cap", "Food", "300", "day 1", "--from", "2026-01-01"],
+    ["account", "add", "Unclassified Expense"],
+    ["account", "add", "Food"],
+    ["account", "add", "Groceries", "--parent", "Food"],
+    ["account", "add", "Rent"],
+    ["account", "add", "Cash", "--type", "asset"],
+    ["account", "add", "Opening", "--type", "income"],
+    ["spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01"],
     ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Cash"],
     ["record", "2026-03-05", "market", "200", "--from", "Cash", "--to", "Groceries"],
     ["record", "2026-03-10", "landlord", "150", "--from", "Cash", "--to", "Rent"],
 ]
 MEMORY_ONLY = [
-    ["add-account", "People", "--type", "asset"],
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["move-state", "--from", "start", "BY"],
+    ["account", "add", "People", "--type", "asset"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["workday-calendar", "set", "--from", "start", "BY"],
 ]
 
 
@@ -83,7 +83,7 @@ async def _press(pilot: Pilot, *keys: str) -> None:
 def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(device: Device) -> None:
     app = device.app
     before = _snapshot(app.make_session)
-    operations = cli(["list-operations"], device.obj).output
+    operations = cli(["history"], device.obj).output
 
     async def scenario(pilot: Pilot) -> None:
         for keys in (
@@ -99,7 +99,7 @@ def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(dev
         drive(app, scenario)
 
     assert _snapshot(app.make_session) == before
-    assert cli(["list-operations"], device.obj).output == operations
+    assert cli(["history"], device.obj).output == operations
 
 
 @pytest.mark.parametrize(

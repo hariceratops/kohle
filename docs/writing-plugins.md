@@ -56,7 +56,7 @@ order.
 
 ### What kohle does with the rows
 
-- `import-statement PLUGIN CASH_ACCOUNT [INSTRUMENT_ACCOUNT] FILE` posts one
+- `kohle-cli import PLUGIN CASH_ACCOUNT [INSTRUMENT_ACCOUNT] FILE` posts one
   balanced entry per row.
 - A `reference` is scoped to the cash account, so importing the same file
   again posts nothing. A reference repeated inside one statement rejects the
@@ -150,7 +150,7 @@ column or a malformed date. Each should be an `ImportError` of its own.
 
 A price plugin answers one question: the latest finished daily close for each
 symbol it is asked about. A security unit is bound to one plugin and one symbol
-with `set-price-source`, and `fetch-prices` asks each plugin once for the
+with `kohle-cli price set-source`, and `kohle-cli price fetch` asks each plugin once for the
 symbols bound to it. Reports never call a plugin.
 
 ::: kohle.plugin.price_plugin.PriceFetcherPlugin
@@ -220,4 +220,4 @@ class ExamplePriceFetcher(PriceFetcherPlugin):
 ```
 
 Bind a unit to it, once the package is installed, with
-`kohle-cli set-price-source ACME example-prices ACME`.
+`kohle-cli price set-source ACME example-prices ACME`.

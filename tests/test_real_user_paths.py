@@ -50,7 +50,7 @@ def _record_invocations(write_init_toml, *extra: str | tuple[str, ...]) -> list[
     _recorded = []
     try:
         runner.invoke(cli, ["init"])
-        runner.invoke(cli, ["list-accounts"])
+        runner.invoke(cli, ["account", "list"])
         runner.invoke(cli, ["--help"])
         for command in extra:
             runner.invoke(cli, [command] if isinstance(command, str) else list(command))
@@ -78,7 +78,7 @@ def test_temp_config_toml_is_among_the_recorded_opens(write_init_toml, tmp_path:
 
 
 def test_list_config_never_touches_the_real_kohle_directories(write_init_toml) -> None:
-    recorded = _record_invocations(write_init_toml, "list-config")
+    recorded = _record_invocations(write_init_toml, ("config", "list"))
 
     real = [
         path

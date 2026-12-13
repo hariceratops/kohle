@@ -53,7 +53,7 @@ def test_classification_scenario(session: Session, cash_rows, statement_row) -> 
     groups_after_import = session.scalar(select(func.count()).select_from(OperationGroup))
     assert groups_after_import == groups_before_import + 1
 
-    # Step 4: list-unclassified shows exactly the fallen-through line, with
+    # Step 4: ledger-entries list-unclassified shows exactly the fallen-through line, with
     # enough on it to write a rule from.
     unclassified = ListUnclassified(session).execute().unwrap()
     assert len(unclassified) == 1
@@ -66,12 +66,12 @@ def test_classification_scenario(session: Session, cash_rows, statement_row) -> 
     AddAccount(session).execute("Transport", AccountType.expense)
 
     # Step 5: reclassify it onto a leaf expense account, using the id
-    # list-unclassified just printed.
+    # ledger-entries list-unclassified just printed.
     reclassify_result = Reclassify(session).execute(fallen_through.entry_id, "Transport")
     assert reclassify_result.is_ok
 
     # Step 6: balance reflects the correction on both accounts, and
-    # list-unclassified is now empty — with no change to its query.
+    # ledger-entries list-unclassified is now empty — with no change to its query.
     unclassified_expense_after = QueryAccountBalance(session).execute("Unclassified Expense").unwrap()
     assert unclassified_expense_after == [] or all(b.quantity == 0 for b in unclassified_expense_after)
     transport_balance = QueryAccountBalance(session).execute("Transport").unwrap()

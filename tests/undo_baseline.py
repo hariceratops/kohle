@@ -1,10 +1,13 @@
 """The undo feature's no-regression oracle: ledger and command script (issues 137, 145). Design §15.2.
 
-`run_script` drives every ledger-opening command except `list-operations`,
+`run_script` drives every ledger-opening command except `history`,
 whose output the feature changes. The text it returns was captured from the
 pre-feature code into `fixtures/undo_baseline.txt` before issue 137 changed any
 behaviour. Do not edit the script without recapturing from pre-feature code,
 which no longer exists.
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os
@@ -51,7 +54,7 @@ def _statement(iban: str, *rows: str) -> str:
     return _HEADER.format(iban=iban) + "".join(rows) + "Account balance;06/30/2026;;;1000.00;EUR\n"
 
 
-# The second pair is further apart than the mirror window, so join-transfer has
+# The second pair is further apart than the mirror window, so `kohle-cli transfer join` has
 # a fall-through line to join.
 _CHECKING_LATE = _statement(
     "DE89370400440532013000",
@@ -66,50 +69,50 @@ _NEST_LATE = _statement(
 
 # Entry ids are those of the ledger the script itself builds.
 TRANSFER_SCRIPT: list[list[str]] = [
-    ["set-setting", "colour", "red"],
-    ["add-account", "Nest", "--type", "asset", "--iban", NEST_IBAN],
-    ["add-account", "IndianBank", "--type", "asset"],
-    ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-    ["apply-rules", "@TRANSFER_RULES@", "--yes"],
-    ["edit-rules"],
-    ["show-rules"],
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING_APRIL@"],
-    ["import-statement", "kohle-deutsche-bank", "Nest", "@NEST_APRIL@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING_LATE@"],
-    ["list-unmirrored-transfers"],
-    ["import-statement", "kohle-deutsche-bank", "Nest", "@NEST_LATE@"],
-    ["list-unclassified"],
-    ["list-unmirrored-transfers"],
-    ["join-transfer", "@ARRIVED_LATE@", "@MOVE_TO_NEST@"],
-    ["list-unmirrored-transfers"],
-    ["unjoin-transfer", "@ARRIVED_LATE@"],
-    ["list-unclassified"],
-    ["list-pending-remittances"],
-    ["complete-remittance", "@FERNWEH_PAYMENT@", "9000"],
-    ["uncomplete-remittance", "@FERNWEH_PAYMENT@"],
-    ["complete-remittance", "@FERNWEH_PAYMENT@", "90000"],
-    ["complete-remittance", "@FERNWEH_REFUND@", "90000"],
-    ["list-pending-remittances"],
-    ["classify-rules", "--yes"],
-    ["show-rules"],
-    ["list-units"],
-    ["list-accounts"],
-    ["list-settings"],
-    ["entries-in-period", "Nest", "2026-01-01", "2026-12-31"],
-    ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
-    ["balance", "Checking"],
-    ["balance", "Nest"],
-    ["balance", "IndianBank"],
-    ["balance", "Unclassified Income"],
-    ["positions"],
-    ["realised"],
-    ["who-owes-what"],
-    ["net-worth"],
-    ["net-worth-history", "--from", "2026-01-01"],
-    ["budget", "--from", "2026-01-01"],
+    ["setting", "set", "colour", "red"],
+    ["account", "add", "Nest", "--type", "asset", "--iban", NEST_IBAN],
+    ["account", "add", "IndianBank", "--type", "asset"],
+    ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+    ["classification-rules", "load", "@TRANSFER_RULES@", "--yes"],
+    ["classification-rules", "edit"],
+    ["classification-rules", "show"],
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_APRIL@"],
+    ["import", "kohle-deutsche-bank", "Nest", "@NEST_APRIL@"],
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_LATE@"],
+    ["transfer", "list-unmirrored"],
+    ["import", "kohle-deutsche-bank", "Nest", "@NEST_LATE@"],
+    ["ledger-entries", "list-unclassified"],
+    ["transfer", "list-unmirrored"],
+    ["transfer", "join", "@ARRIVED_LATE@", "@MOVE_TO_NEST@"],
+    ["transfer", "list-unmirrored"],
+    ["transfer", "unjoin", "@ARRIVED_LATE@"],
+    ["ledger-entries", "list-unclassified"],
+    ["remittance", "list-pending"],
+    ["remittance", "complete", "@FERNWEH_PAYMENT@", "9000"],
+    ["remittance", "uncomplete", "@FERNWEH_PAYMENT@"],
+    ["remittance", "complete", "@FERNWEH_PAYMENT@", "90000"],
+    ["remittance", "complete", "@FERNWEH_REFUND@", "90000"],
+    ["remittance", "list-pending"],
+    ["classification-rules", "run", "--yes"],
+    ["classification-rules", "show"],
+    ["unit", "list"],
+    ["account", "list"],
+    ["setting", "list"],
+    ["ledger-entries", "list", "Nest", "--from", "2026-01-01", "--to", "2026-12-31"],
+    ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
+    ["report", "balance", "Checking"],
+    ["report", "balance", "Nest"],
+    ["report", "balance", "IndianBank"],
+    ["report", "balance", "Unclassified Income"],
+    ["report", "open-positions"],
+    ["report", "realised-gains"],
+    ["report", "owed"],
+    ["report", "net-worth"],
+    ["report", "net-worth-history", "--from", "2026-01-01"],
+    ["report", "budget", "--from", "2026-01-01"],
 ]
 
-SCRIPT: list[list[str]] = [args for args in LEDGER_SCRIPT if args != ["list-operations"]] + TRANSFER_SCRIPT
+SCRIPT: list[list[str]] = [args for args in LEDGER_SCRIPT if args != ["history"]] + TRANSFER_SCRIPT
 
 ENTRY_IDS = {
     "@ARRIVED_LATE@": "30",
@@ -118,7 +121,7 @@ ENTRY_IDS = {
     "@FERNWEH_REFUND@": "29",
 }
 
-# Appends a catch-all category rule, so edit-rules has a change to apply.
+# Appends a catch-all category rule, so `kohle-cli classification-rules edit` has a change to apply.
 _EDITOR = (
     "import sys\n"
     "with open(sys.argv[1], 'a') as f:\n"
@@ -168,7 +171,7 @@ def run_script(session_factory: sessionmaker, after: Callable[[list[str], int], 
         runner = CliRunner()
         for args in SCRIPT:
             args = [files.get(a, ENTRY_IDS.get(a, a)) for a in args]
-            # edit-rules is the one command that prompts.
+            # `kohle-cli classification-rules edit` is the one command that prompts.
             result = runner.invoke(cli, args, obj=session_factory, input="y\n")
             shown = " ".join(a if not a.startswith("/") else Path(a).name for a in args)
             blocks.append(f"$ {shown}\n[exit {result.exit_code}]\n{result.output}")

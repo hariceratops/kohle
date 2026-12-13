@@ -66,7 +66,7 @@ def test_two_working_directories_read_the_same_ledger(
         cwd = tmp_path / name
         cwd.mkdir()
         monkeypatch.chdir(cwd)
-        result = runner.invoke(cli, ["list-accounts"])
+        result = runner.invoke(cli, ["account", "list"])
         assert result.exit_code == 0, result.output
         seen.append(result.output)
 

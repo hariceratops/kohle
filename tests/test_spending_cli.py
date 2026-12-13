@@ -1,4 +1,4 @@
-"""Layer 2 — `kohle-cli spending` over a real SQLite ledger. Design `dev/design/tui-graphs.md` §2.4, §9."""
+"""Layer 2 — `kohle-cli report spending` over a real SQLite ledger. Design `dev/design/tui-graphs.md` §2.4, §9."""
 
 from datetime import date
 
@@ -25,15 +25,15 @@ def _pin_today(monkeypatch: pytest.MonkeyPatch, pinned: date) -> None:
 
 def _ledger(session_factory) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Restaurants", "--parent", "Food"],
-        ["add-account", "Rent"],
-        ["add-account", "Gifts"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Anna", "--parent", "People"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Restaurants", "--parent", "Food"],
+        ["account", "add", "Rent"],
+        ["account", "add", "Gifts"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Anna", "--parent", "People"],
     ):
         assert _run(session_factory, *args).exit_code == 0
     for day, amount, account, refund in (
@@ -58,7 +58,7 @@ def test_the_tree_with_shares_and_a_closing_total(session_factory, monkeypatch) 
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 7, 15))
 
-    result = _run(session_factory, "spending", "--from", "2026-06-01", "--to", "2026-06-30")
+    result = _run(session_factory, "report", "spending", "--from", "2026-06-01", "--to", "2026-06-30")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
@@ -78,7 +78,7 @@ def test_the_default_is_thirty_days_ending_today(session_factory, monkeypatch) -
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 7, 1))
 
-    result = _run(session_factory, "spending")
+    result = _run(session_factory, "report", "spending")
 
     assert result.output.splitlines()[-1] == "Net spending 619.56, 2026-06-02 to 2026-07-01"
 
@@ -87,7 +87,7 @@ def test_to_alone_gives_thirty_days_ending_there(session_factory, monkeypatch) -
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 7, 15))
 
-    result = _run(session_factory, "spending", "--to", "2026-06-30")
+    result = _run(session_factory, "report", "spending", "--to", "2026-06-30")
 
     assert result.output.splitlines()[-1] == "Net spending 1214.56, 2026-06-01 to 2026-06-30"
 
@@ -96,7 +96,7 @@ def test_a_one_day_range_is_allowed(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 7, 15))
 
-    result = _run(session_factory, "spending", "--from", "2026-06-01", "--to", "2026-06-01")
+    result = _run(session_factory, "report", "spending", "--from", "2026-06-01", "--to", "2026-06-01")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-2:] == ["Rent        600.00  100.0%", "Net spending 600.00, 2026-06-01 to 2026-06-01"]
@@ -105,8 +105,8 @@ def test_a_one_day_range_is_allowed(session_factory, monkeypatch) -> None:
 def test_a_future_to_and_a_reversed_range_are_refused_with_budgets_text(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 2, 12))
 
-    future = _run(session_factory, "spending", "--to", "2026-02-13")
-    reversed_ = _run(session_factory, "spending", "--from", "2026-02-02", "--to", "2026-02-01")
+    future = _run(session_factory, "report", "spending", "--to", "2026-02-13")
+    reversed_ = _run(session_factory, "report", "spending", "--from", "2026-02-02", "--to", "2026-02-01")
 
     assert future.exit_code == 2 and reversed_.exit_code == 2
     assert "Invalid value for --to: 2026-02-13 is after today" in future.output
@@ -117,7 +117,7 @@ def test_an_empty_range_says_so(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
     _pin_today(monkeypatch, date(2026, 7, 15))
 
-    result = _run(session_factory, "spending", "--from", "2026-01-01", "--to", "2026-01-31")
+    result = _run(session_factory, "report", "spending", "--from", "2026-01-01", "--to", "2026-01-31")
 
     assert result.exit_code == 0
     assert result.output == "No spending in this range\n"
@@ -128,6 +128,6 @@ def test_spending_is_a_pure_read(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 7, 15))
     before = (_count(session_factory, Operation), _count(session_factory, OperationGroup))
 
-    assert _run(session_factory, "spending").exit_code == 0
+    assert _run(session_factory, "report", "spending").exit_code == 0
 
     assert (_count(session_factory, Operation), _count(session_factory, OperationGroup)) == before

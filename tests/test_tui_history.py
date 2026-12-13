@@ -28,7 +28,7 @@ def _groups(factory) -> list:
 
 
 def _add(factory, name: str) -> None:
-    assert cli(["add-account", name, "--type", "asset"], factory).exit_code == 0
+    assert cli(["account", "add", name, "--type", "asset"], factory).exit_code == 0
 
 
 def test_undo_and_redo_act_on_the_newest_group(session_factory) -> None:
@@ -74,7 +74,7 @@ def test_messages_are_the_clis(session_factory) -> None:
 
 def test_refused_undo_names_the_blocking_groups(session_factory) -> None:
     _add(session_factory, "Checking")
-    assert cli(["rename-account", "Checking", "Current"], session_factory).exit_code == 0
+    assert cli(["account", "rename", "Checking", "Current"], session_factory).exit_code == 0
     expected = Undo(session_factory()).execute(1).unwrap_err()
     app = _app(session_factory)
     before = _groups(session_factory)

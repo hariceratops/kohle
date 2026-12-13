@@ -47,7 +47,7 @@ class PendingRemittance:
 
 class ListPendingRemittances(UnitOfWork[list[PendingRemittance], ListPendingRemittancesError]):
     """Remittances waiting for their other half. A separate listing from
-    list-unclassified: a rule has classified them, and what they need is an
+    `kohle-cli ledger-entries list-unclassified`: a rule has classified them, and what they need is an
     amount, through a different command."""
 
     def execute(self) -> Result[list[PendingRemittance], ListPendingRemittancesError]:
@@ -139,7 +139,7 @@ class CompleteRemittance(UnitOfWork[CompletedRemittance, RemittanceError]):
                 return Result.err(completed_res.unwrap_err())
             assert classification.remittance_unit is not None
             ctx.label = (
-                f"complete-remittance {entry_id} ({quantity.normalize():f} {classification.remittance_unit.identifier})"
+                f"remittance complete {entry_id} ({quantity.normalize():f} {classification.remittance_unit.identifier})"
             )
             return Result.ok(
                 CompletedRemittance(
@@ -193,7 +193,7 @@ class UncompleteRemittance(UnitOfWork[JournalEntry, RemittanceError]):
             classification_res = classification_by_entry_service(ctx, entry_id)
             if classification_res.is_err:
                 return Result.err(classification_res.unwrap_err())
-            ctx.label = f"uncomplete-remittance {entry_id}"
+            ctx.label = f"remittance uncomplete {entry_id}"
             return uncomplete_remittance(ctx, classification_res.unwrap())
 
         return self._run(use_case)

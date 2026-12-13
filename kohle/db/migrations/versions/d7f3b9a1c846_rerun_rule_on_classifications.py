@@ -1,6 +1,6 @@
 """rerun rule on classifications
 
-Adds `classifications.rerun_rule_id`, the rule a classify-rules run moved a
+Adds `classifications.rerun_rule_id`, the rule `kohle-cli classification-rules run` moved a
 line with, and a CHECK that at most one of it and `matched_rule_id` is set.
 Existing rows come out with no rerun rule.
 
@@ -40,7 +40,7 @@ def _refuse_if_unrepresentable() -> None:
 
     if moved:
         raise RuntimeError(
-            f"Refusing to downgrade: {moved} classification(s) were moved by classify-rules, and the "
+            f"Refusing to downgrade: {moved} classification(s) were moved by `kohle-cli classification-rules run`, and the "
             "previous schema has nowhere to record the rule.\n"
             "Back up kohle.db and note them down first if you really mean to."
         )

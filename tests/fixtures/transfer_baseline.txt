@@ -1,48 +1,48 @@
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Savings --type asset --iban DE44500105175407324931
+$ account add Savings --type asset --iban DE44500105175407324931
 [exit 0]
 Added account Savings (asset) with id 2
 
-$ add-account Checking2 --type asset
+$ account add Checking2 --type asset
 [exit 0]
 Added account Checking2 (asset) with id 3
 
-$ add-account Savings2 --type asset
+$ account add Savings2 --type asset
 [exit 0]
 Added account Savings2 (asset) with id 4
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 5
 
-$ add-account Transfers --type asset
+$ account add Transfers --type asset
 [exit 0]
 Added account Transfers (asset) with id 6
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 7
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 8
 
-$ import-statement kohle-deutsche-bank Checking transfer_checking.csv
+$ import kohle-deutsche-bank Checking transfer_checking.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ import-statement kohle-deutsche-bank Savings transfer_savings.csv
+$ import kohle-deutsche-bank Savings transfer_savings.csv
 [exit 0]
 Import succeeded, 2 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description                                       counterparty      amount  account
 ----------  ----------  ------------------------------------------------  --------------  --------  --------------------
@@ -52,7 +52,7 @@ $ list-unclassified
          3  2026-04-20  Salary April                                      ACME GmbH        2500.00  Unclassified Income
          5  2026-04-30  Interest April                                    Sparkasse           0.40  Unclassified Income
 
-$ apply-rules rules.toml --yes
+$ classification-rules load rules.toml --yes
 [exit 0]
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Transfers { iban = "DE44500105175407324931" }
@@ -60,7 +60,7 @@ $ apply-rules rules.toml --yes
   rule 3 (new) -> Groceries { description = "aldi" }
 Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 
-$ classify-rules
+$ classification-rules run
 [exit 1]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
@@ -69,7 +69,7 @@ $ classify-rules
          2  2026-04-08  Card 0001 ALDI SUED 08-04-2026T18:45:12 purchase    -31.20  Unclassified Expense  Groceries       3
 Move 3 line(s)? [y/N]:Aborted!
  
-$ classify-rules --yes
+$ classification-rules run --yes
 [exit 0]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
@@ -78,26 +78,26 @@ $ classify-rules --yes
          2  2026-04-08  Card 0001 ALDI SUED 08-04-2026T18:45:12 purchase    -31.20  Unclassified Expense  Groceries       3
 Moved 3 line(s)
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description     counterparty      amount  account
 ----------  ----------  --------------  --------------  --------  -------------------
          3  2026-04-20  Salary April    ACME GmbH        2500.00  Unclassified Income
          5  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
 
-$ import-statement kohle-deutsche-bank Savings2 transfer_savings.csv
+$ import kohle-deutsche-bank Savings2 transfer_savings.csv
 [exit 0]
 Import succeeded, 2 entries imported
 
-$ import-statement kohle-deutsche-bank Checking2 transfer_checking.csv
+$ import kohle-deutsche-bank Checking2 transfer_checking.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ import-statement kohle-deutsche-bank Checking2 transfer_checking.csv
+$ import kohle-deutsche-bank Checking2 transfer_checking.csv
 [exit 0]
 Import succeeded, 0 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description     counterparty      amount  account
 ----------  ----------  --------------  --------------  --------  -------------------
@@ -106,11 +106,11 @@ $ list-unclassified
          5  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
         10  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
 
-$ reclassify 11 Rent
+$ ledger-entries reclassify 11 Rent
 [exit 0]
 Reclassified entry 11 to Rent
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description     counterparty      amount  account
 ----------  ----------  --------------  --------------  --------  -------------------
@@ -119,12 +119,12 @@ $ list-unclassified
          5  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
         10  2026-04-30  Interest April  Sparkasse           0.40  Unclassified Income
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "933bd39e14c5e573"
 
@@ -143,7 +143,7 @@ account = "Groceries"
 [rule.when]
 description = "aldi"
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -158,70 +158,70 @@ Transfers             asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1968.80  -        -                    1968.80  -                   1.00
 Total (base currency)     1968.80  -        -                    1968.80  -                   -
 
-$ balance Savings
+$ report balance Savings
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.40  -        -                     500.40  -                   1.00
 Total (base currency)      500.40  -        -                     500.40  -                   -
 
-$ balance Checking2
+$ report balance Checking2
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1968.80  -        -                    1968.80  -                   1.00
 Total (base currency)     1968.80  -        -                    1968.80  -                   -
 
-$ balance Savings2
+$ report balance Savings2
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.40  -        -                     500.40  -                   1.00
 Total (base currency)      500.40  -        -                     500.40  -                   -
 
-$ balance Transfers
+$ report balance Transfers
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       -500.00  -        -                    -500.00  -                   1.00
 Total (base currency)     -500.00  -        -                    -500.00  -                   -
 
-$ balance Groceries
+$ report balance Groceries
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         62.40  -        -                      62.40  -                   1.00
 Total (base currency)       62.40  -        -                      62.40  -                   -
 
-$ balance Rent
+$ report balance Rent
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                        500.00  -        -                     500.00  -                   1.00
 Total (base currency)      500.00  -        -                     500.00  -                   -
 
-$ balance Unclassified Expense
+$ report balance Unclassified Expense
 [exit 0]
 unit                     quantity  price    price date      market value  status    average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                          0.00  -        -                       0.00  -         -
 Total (base currency)        0.00  -        -                       0.00  -         -
 
-$ balance Unclassified Income
+$ report balance Unclassified Income
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                      -5000.80  -        -                   -5000.80  -                   1.00
 Total (base currency)    -5000.80  -        -                   -5000.80  -                   -
 
-$ entries-in-period Transfers 2026-01-01 2026-12-31
+$ ledger-entries list Transfers --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                  counterparty    side      quantity  unit      value
 ----------  ----------  ---------------------------  --------------  ------  ----------  ------  -------
@@ -231,7 +231,7 @@ $ entries-in-period Transfers 2026-01-01 2026-12-31
          7  2026-04-04  Classify: Move to savings    -               cr          500.00  EUR      500.00
          9  2026-04-04  Move to savings              Erika Beispiel  cr          500.00  EUR      500.00
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section       unit      quantity  price    price date      market value  status      at cost
 ------------  ------  ----------  -------  ------------  --------------  --------  ---------
@@ -241,14 +241,14 @@ Net worth (at cost): 4438.40
 Net worth (at market): 4438.40
 0 of 0 holdings estimated
 
-$ budget --from 2026-01-01
+$ report budget --from 2026-01-01
 [exit 0]
 account               from        to          cap      spent  over/under    note
 --------------------  ----------  ----------  -----  -------  ------------  ------
 Unclassified Expense  2026-01-01  2026-06-15  -         0.00  -             -
 (uncapped)            2026-01-01  2026-06-15  -       562.40  -             -
 
-$ list-operations
+$ history
 [exit 0]
   group  entity_type        entity_id  action
 -------  ---------------  -----------  --------

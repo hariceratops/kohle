@@ -9,13 +9,13 @@ from kohle.app.cli.cli import cli
 from kohle.db.connection import base
 
 _SETUP = (
-    ["add-account", "People", "--type", "asset"],
-    ["add-account", "Girokonto", "--type", "asset"],
-    ["add-account", "IndianBank", "--type", "asset"],
-    ["add-account", "Demat", "--type", "asset"],
-    ["add-account", "Dividends", "--type", "income"],
-    ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-    ["add-unit", "INFY", "Infosys", "--kind", "security"],
+    ["account", "add", "People", "--type", "asset"],
+    ["account", "add", "Girokonto", "--type", "asset"],
+    ["account", "add", "IndianBank", "--type", "asset"],
+    ["account", "add", "Demat", "--type", "asset"],
+    ["account", "add", "Dividends", "--type", "income"],
+    ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+    ["unit", "add", "INFY", "Infosys", "--kind", "security"],
 )
 
 _REMITTANCE_1 = ["record", "2026-03-05", "Remittance", "90000", "--from", "Girokonto", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"]
@@ -24,12 +24,12 @@ _PURCHASE = ["record", "2026-03-10", "Buy INFY", "100", "--from", "IndianBank", 
 _RATED_INFLOW = ["record", "2026-03-12", "Dividend", "2000", "--from", "Dividends", "--to", "IndianBank", "--currency", "INR", "--rate", "0.0104"]
 _RECONVERSION = ["record", "2026-03-20", "Back to euros", "70000", "--from", "IndianBank", "--to", "Girokonto", "--from-unit", "INR", "--total", "800"]
 _COMMANDS = (
-    ["positions"],
-    ["realised"],
-    ["balance", "IndianBank"],
-    ["balance", "Demat"],
-    ["balance", "Girokonto"],
-    ["net-worth"],
+    ["report", "open-positions"],
+    ["report", "realised-gains"],
+    ["report", "balance", "IndianBank"],
+    ["report", "balance", "Demat"],
+    ["report", "balance", "Girokonto"],
+    ["report", "net-worth"],
 )
 
 

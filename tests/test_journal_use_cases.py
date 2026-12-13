@@ -125,7 +125,7 @@ def test_import_statement_creates_balanced_entries(session: Session) -> None:
     assert result.is_ok
     assert result.unwrap() == 2
 
-    lines = QueryJournalByPeriod(session).execute("Checking", "2026-02-01", "2026-04-01")
+    lines = QueryJournalByPeriod(session).execute("Checking", date(2026, 2, 1), date(2026, 4, 1))
     assert lines.is_ok
     checking_lines = lines.unwrap()
     assert len(checking_lines) == 2
@@ -139,10 +139,10 @@ def test_import_statement_routes_by_sign(session: Session) -> None:
     ImportStatement(session).execute("Checking", _statement())
 
     expense_lines = QueryJournalByPeriod(session).execute(
-        UNCLASSIFIED_EXPENSE, "2026-02-01", "2026-04-01"
+        UNCLASSIFIED_EXPENSE, date(2026, 2, 1), date(2026, 4, 1)
     )
     income_lines = QueryJournalByPeriod(session).execute(
-        UNCLASSIFIED_INCOME, "2026-02-01", "2026-04-01"
+        UNCLASSIFIED_INCOME, date(2026, 2, 1), date(2026, 4, 1)
     )
     assert [line.value for line in expense_lines.unwrap()] == [Decimal(80)]
     assert [line.value for line in income_lines.unwrap()] == [Decimal(2500)]
@@ -180,6 +180,6 @@ def test_import_statement_unknown_account(session: Session) -> None:
 
 def test_query_rejects_reversed_period(session: Session) -> None:
     AddAccount(session).execute("Checking", AccountType.asset, "DE1")
-    result = QueryJournalByPeriod(session).execute("Checking", "2026-04-01", "2026-02-01")
+    result = QueryJournalByPeriod(session).execute("Checking", date(2026, 4, 1), date(2026, 2, 1))
     assert result.is_err
     assert isinstance(result.unwrap_err(), EndDatePrecedesStartDateError)

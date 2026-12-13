@@ -70,7 +70,7 @@ class PriceFetcherPlugin(ABC):
     - Expected failures are returned, never raised. A plugin bug is not caught.
     - Only finished closes; a trading day in progress is never returned.
     - No I/O or configuration reads in `__init__` or at import: every
-      plugin-using command imports every entry point, and `set-price-source`
+      plugin-using command imports every entry point, and `kohle-cli price set-source`
       instantiates every price plugin to learn its name.
     - No state between calls.
     - Requests are spent in the order given. A plugin that cannot serve every
@@ -83,7 +83,7 @@ class PriceFetcherPlugin(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """The name typed as `PLUGIN` in `set-price-source`. Unique among price plugins."""
+        """The name typed as `PLUGIN` in `kohle-cli price set-source`. Unique among price plugins."""
 
     @abstractmethod
     def fetch_latest_closes(

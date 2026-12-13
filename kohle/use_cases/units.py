@@ -28,7 +28,7 @@ class AddUnit(UnitOfWork[Unit, UnitError]):
             ident = identifier.strip()
             if not ident:
                 return Result.err(EmptyUnitIdentifier())
-            ctx.label = f"add-unit {ident}"
+            ctx.label = f"unit add {ident}"
             return add_unit_service(ctx, ident, name.strip() or ident, kind)
 
         return self._run(use_case)
@@ -56,7 +56,7 @@ class RenameUnit(UnitOfWork[Edited[str], UnitError]):
             if new == old:
                 return Result.ok(Edited(old, old))
 
-            ctx.label = f"rename-unit {unit.identifier}: {old} → {new}"
+            ctx.label = f"unit rename {unit.identifier}: {old} → {new}"
             return rename_unit_service(ctx, unit_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)

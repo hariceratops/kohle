@@ -50,17 +50,17 @@ echo 'state = "BW"' > "$box/config/kohle/init.toml"
 "${cli[@]}" init >/dev/null
 
 if [ "$empty" = 0 ]; then
-"${cli[@]}" add-account Assets --type asset >/dev/null
-"${cli[@]}" add-account Checking --type asset --iban DE89370400440532013000 --parent Assets >/dev/null
-"${cli[@]}" add-account Savings --type asset --parent Assets >/dev/null
-"${cli[@]}" add-account Broker --type asset --parent Assets >/dev/null
-"${cli[@]}" add-account Salary --type income >/dev/null
-"${cli[@]}" add-account Rent --type expense >/dev/null
-"${cli[@]}" add-account Groceries --type expense >/dev/null
-"${cli[@]}" add-account Restaurants --type expense >/dev/null
-"${cli[@]}" add-account Fees --type expense >/dev/null
-"${cli[@]}" add-unit ACME "Acme Global Equity" --kind security >/dev/null
-"${cli[@]}" add-unit GLOBEX "Globex Industrial" --kind security >/dev/null
+"${cli[@]}" account add Assets --type asset >/dev/null
+"${cli[@]}" account add Checking --type asset --iban DE89370400440532013000 --parent Assets >/dev/null
+"${cli[@]}" account add Savings --type asset --parent Assets >/dev/null
+"${cli[@]}" account add Broker --type asset --parent Assets >/dev/null
+"${cli[@]}" account add Salary --type income >/dev/null
+"${cli[@]}" account add Rent --type expense >/dev/null
+"${cli[@]}" account add Groceries --type expense >/dev/null
+"${cli[@]}" account add Restaurants --type expense >/dev/null
+"${cli[@]}" account add Fees --type expense >/dev/null
+"${cli[@]}" unit add ACME "Acme Global Equity" --kind security >/dev/null
+"${cli[@]}" unit add GLOBEX "Globex Industrial" --kind security >/dev/null
 
 "${cli[@]}" record 2026-01-01 "Opening balance" 4000 --from Salary --to Checking >/dev/null
 for m in 01 02 03 04 05 06 07 08 09 10 11; do
@@ -75,8 +75,8 @@ done
 "${cli[@]}" record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100 >/dev/null
 "${cli[@]}" record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40 >/dev/null
 
-"${cli[@]}" set-cap Groceries 300 "day 1" --from 2026-01-01 >/dev/null
-"${cli[@]}" set-cap Restaurants 150 "workday 25" --from 2026-01-01 >/dev/null
+"${cli[@]}" spending-cap set Groceries 300 "day 1" --from 2026-01-01 >/dev/null
+"${cli[@]}" spending-cap set Restaurants 150 "workday 25" --from 2026-01-01 >/dev/null
 
 cat > "$box/import/prices.csv" <<'P'
 identifier,date,close
@@ -84,9 +84,9 @@ ACME,2026-03-31,98.40
 ACME,2026-11-30,110.50
 GLOBEX,2026-03-31,41.10
 P
-"${cli[@]}" set-price-source ACME file ACME >/dev/null
-"${cli[@]}" set-price-source GLOBEX file GLOBEX >/dev/null
-"${cli[@]}" fetch-prices >/dev/null || true
+"${cli[@]}" price set-source ACME file ACME >/dev/null
+"${cli[@]}" price set-source GLOBEX file GLOBEX >/dev/null
+"${cli[@]}" price fetch >/dev/null || true
 
 cp tests/fixtures/deutsche_bank_statement.csv "$box/import/statement.csv"
 fi

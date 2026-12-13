@@ -102,9 +102,9 @@ and History keep it.
 The right pane shows the account's balance in euros at both ends of the range:
 `Opening` at the top right is the balance the day before the range starts and
 `Closing` at the bottom right the balance on its last day. Holdings are valued
-as `kohle-cli balance` values them (a security with no price falls back to its
+as `kohle-cli report balance` values them (a security with no price falls back to its
 cost), and a parent adds up its subtree. Signs are those of `kohle-cli
-balance`: debits are positive and credits negative on every account, so an
+report balance`: debits are positive and credits negative on every account, so an
 asset you hold is positive and an income or liability account usually shows a
 negative balance. An expense account shows the same pair. For an account held
 only in euros, the opening balance plus the lines is the closing balance.
@@ -145,9 +145,9 @@ Press `e` on the cell to change, or `m` to move the account. The edit is the sam
 
 | Cell | Command it matches | How |
 |---|---|---|
-| account | `rename-account` | An input opens over the cell holding the name. `enter` saves. |
-| IBAN | `set-account-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
-| parent (`m`) | `move-account` | `m` works on the highlighted account, whichever column the cursor is in, and only while the tree has focus. A picker lists every other account by name, with `(top level)` first and the current parent highlighted. Type to filter, `up` and `down` to move, `enter` to choose. |
+| account | `kohle-cli account rename` | An input opens over the cell holding the name. `enter` saves. |
+| IBAN | `kohle-cli account set-iban` | An input opens over the cell holding the IBAN. `enter` saves, and `ctrl+x` clears the IBAN. An emptied input is refused, so clearing is always deliberate. |
+| parent (`m`) | `kohle-cli account move` | `m` works on the highlighted account, whichever column the cursor is in, and only while the tree has focus. A picker lists every other account by name, with `(top level)` first and the current parent highlighted. Type to filter, `up` and `down` to move, `enter` to choose. |
 
 `escape` closes the input or the picker and writes nothing. While one is open
 every key types into it: `1` to `5`, `i`, `r`, `u` and `ctrl+r` do not switch
@@ -171,10 +171,10 @@ opens.
 The right pane lists the lines posted to the highlighted account over a date
 range, one row per line: the entry's date and description, and its quantity
 and unit. The quantity is `+` for a debit and `-` for a credit, on every
-account, which is the sign `kohle-cli balance` gives its net quantity: money
+account, which is the sign `kohle-cli report balance` gives its net quantity: money
 into your checking account is `+`, money out is `-`, and the salary account
 shows its credits as `-`. There is no running balance. It lists the same lines as
-`kohle-cli entries-in-period` for the same account and range, which shows the
+`kohle-cli ledger-entries list` for the same account and range, which shows the
 debit or credit (`dr`, `cr`) instead of a sign, and quantities are shown in
 full instead of rounded to cents.
 
@@ -209,7 +209,7 @@ from the applied range, not from text you have typed but not applied.
 
 A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
 in the status line and nothing is queried. A range whose `to` is not after its
-`from` is refused with the message `kohle-cli entries-in-period` prints, so a
+`from` is refused with the message `kohle-cli ledger-entries list` prints, so a
 one-day range is refused too. A refused range queries nothing and keeps the
 last good range and its lines. The field the refusal is about turns red: the
 field whose text is not a date, else the field you pressed `enter` in. The red
@@ -250,7 +250,7 @@ own refused days (see each range's description).
 `enter` on a day puts it in the field as `YYYY-MM-DD`, closes the calendar,
 returns focus to the field and applies the range at once, exactly as if you
 had typed the date and pressed `enter`: the lines are those `kohle-cli
-entries-in-period` prints for it.
+ledger-entries list` prints for it.
 
 Days the view would refuse are dim. On the Accounts `to` calendar that is the
 `from` day and earlier; on the `from` calendar it is the `to` day and later.
@@ -273,7 +273,7 @@ field, every `from` day is dim, since each would be refused with that message.
 ### Editing a description
 
 Press `e` on a line to change its entry's description. The edit is the same as
-`kohle-cli set-entry-description`: an input opens over the description holding
+`kohle-cli ledger-entries set-description`: an input opens over the description holding
 the current text, `enter` saves, and `escape` closes it and writes nothing. It
 is one undo step, and the status line says `Set the description of entry 12`.
 
@@ -287,7 +287,7 @@ refused with the reader message before an input opens.
 ## Net worth
 
 A snapshot of net worth as of today, valued at the latest stored close, with the
-same figures as `kohle-cli net-worth`. There is no period control.
+same figures as `kohle-cli report net-worth`. There is no period control.
 
 ```text
  Net worth 1500.00 at market · 1450.00 at cost · as of 2026-03-30 · 1 of 2 holdings estimated (1 stale, 0 at cost)
@@ -315,13 +315,13 @@ same figures as `kohle-cli net-worth`. There is no period control.
   holding, and the estimates line in the strip when any holding is estimated.
   Nothing else on the screen is coloured.
 
-The screen reloads when shown and on `r`, so run `kohle-cli fetch-prices` and
+The screen reloads when shown and on `r`, so run `kohle-cli price fetch` and
 press `r` to see new closes.
 
 ### Net worth over time
 
 `v` replaces the snapshot with net worth over time, the rows `kohle-cli
-net-worth-history` prints for the same range. `v` brings the snapshot back
+report net-worth-history` prints for the same range. `v` brings the snapshot back
 unchanged. The view you left on is the one you find when you return, until you
 quit. The palette has `Net worth chart` and `Net worth table` for the same
 switch, and `Net worth sample dates` for `s`.
@@ -378,7 +378,7 @@ chart keeps the last applied range.
 ## Spending
 
 Net spending per expense category over a date range, as bars, with the same
-rows and amounts as `kohle-cli spending` for the same range. Press `3` to open
+rows and amounts as `kohle-cli report spending` for the same range. Press `3` to open
 it.
 
 ```text
@@ -395,7 +395,7 @@ it.
   of the categories above zero. All bars share one money scale, so their
   lengths compare. A name ending in `/` has sub-accounts.
 - The range is two typed dates, `YYYY-MM-DD`, and starts as the 30 days ending
-  today, as `kohle-cli spending` does. An emptied field means its default: an
+  today, as `kohle-cli report spending` does. An emptied field means its default: an
   empty `to` is today, an empty `from` is 29 days before the `to`. The range
   stays as you applied it until you change it.
 - `down` in either field opens the calendar (see [Dates and the
@@ -403,7 +403,7 @@ it.
   the `to`; the `to` calendar dims the days before the `from` and after today.
   With `from` emptied, the `to` calendar dims only the days after today. A
   chosen day applies the range at once, so the bars are those `kohle-cli
-  spending` prints for it.
+  report spending` prints for it.
 - Categories that net below zero, because refunds outweigh spending, are not
   bars. They are listed as text under the chart: `Below zero: Gifts -10.00`.
 - The strip on top shows the net spending of the level you are looking at,
@@ -432,7 +432,7 @@ status line. `escape` goes up one level, back to the category you came from.
 Changing the range keeps the level you are on. When the category has no
 spending in the new range the screen says `No spending under Food in this
 range`, and `escape` still goes up. Categories below zero are not selectable;
-`kohle-cli spending` lists their sub-accounts as well.
+`kohle-cli report spending` lists their sub-accounts as well.
 
 ### Ranges and messages
 
@@ -458,7 +458,7 @@ up.
 ## Budget
 
 Spending against caps over a date range, with the same rows as
-`kohle-cli budget` for the same range.
+`kohle-cli report budget` for the same range.
 
 ```text
  Spent 1400.00 of 1100.00 capped, 2026-01-01 to 2026-02-12
@@ -473,7 +473,7 @@ Spending against caps over a date range, with the same rows as
 ```
 
 - The range is two typed dates, `YYYY-MM-DD`. It starts as 1 January of this
-  year through today, as `kohle-cli budget` does. An emptied field means its
+  year through today, as `kohle-cli report budget` does. An emptied field means its
   default: an empty `to` is today, an empty `from` is 1 January of the `to`
   year. The range stays as you applied it until you change it. There is no
   stepping.
@@ -506,7 +506,7 @@ Spending against caps over a date range, with the same rows as
 A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
 in the status line and nothing is queried. A `to` after today shows `to:
 2027-01-01 is after today`, and a `from` after the `to` shows `from:
-2026-12-10 is after the last date 2026-12-06`: the messages `kohle-cli budget`
+2026-12-10 is after the last date 2026-12-06`: the messages `kohle-cli report budget`
 prints, with the field named. The table and the bars keep the last applied
 range.
 
@@ -548,14 +548,14 @@ has `Budget chart` and `Budget table` for the same switch.
 ## History
 
 Every operation group in the ledger, newest first, as `kohle-cli
-list-operations` lists them (one row per group, without the changes).
+history` lists them (one row per group, without the changes).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ group  time              label                              undo         │
-│ 3      2026-03-12 09:41  add-account Savings                -            │
-│ 2      2026-03-12 09:40  rename-account Checking → Current  undone by 4  │
-│ 1      2026-03-12 09:40  add-account Checking               not undoable │
+│ 3      2026-03-12 09:41  account add Savings                -            │
+│ 2      2026-03-12 09:40  account rename Checking → Current  undone by 4  │
+│ 1      2026-03-12 09:40  account add Checking               not undoable │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -585,9 +585,9 @@ check which ledger you are in, since the header does not carry the path.
 ## Import
 
 Imports a statement file through an installed importer plugin, as
-`kohle-cli import-statement` does: the plugin reads the file, then the same use
+`kohle-cli import` does: the plugin reads the file, then the same use
 case writes the entries as one operation group, which `kohle-cli
-list-operations` shows. There are two dialogs over the current view, and
+history` shows. There are two dialogs over the current view, and
 `escape` closes either:
 
 - `i`, or `Import statement` in the command palette, for a bank statement. Every
@@ -611,7 +611,7 @@ The trades dialog has an `instrument account` field between `cash account` and
 `file`.
 
 - `plugin` lists the installed importer plugins, the ones `kohle-cli
-  list-importer-plugins` prints. With none installed the status line says `No
+  plugin list` prints. With none installed the status line says `No
   plugins found` in the dialog and the button is off.
 - `cash account` and `instrument account` are typed account names, exactly as
   in the CLI, with suggestions from your accounts as you type. `right` at the
@@ -637,7 +637,7 @@ nothing and leaves the dialog open with your fields as they were: a plugin
 error such as a file it cannot parse, a file that cannot be read, an account
 that does not exist, a statement that fails validation, or a failure part-way
 through the entries. These are the messages `kohle-cli
-import-statement` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
+import` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to close.
 
 ## Reader devices

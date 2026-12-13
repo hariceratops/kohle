@@ -31,7 +31,7 @@ def ledger(write_init_toml, run_init) -> None:
 
 
 def _cli_add(name: str, *args: str) -> None:
-    result = CliRunner().invoke(kohle_cli, ["add-account", name, *args])
+    result = CliRunner().invoke(kohle_cli, ["account", "add", name, *args])
     assert result.exit_code == 0, result.output
 
 
@@ -76,7 +76,7 @@ def test_behind_ledger_exits_with_the_cli_message(capsys, monkeypatch: pytest.Mo
     from kohle.db.schema import alembic_config
 
     command.upgrade(alembic_config(), BEHIND)
-    expected = CliRunner().invoke(kohle_cli, ["list-accounts"])
+    expected = CliRunner().invoke(kohle_cli, ["account", "list"])
     monkeypatch.setattr(tui, "KohleApp", lambda *a: pytest.fail("no screen is built on failure"))
 
     with pytest.raises(SystemExit) as exited:
@@ -89,7 +89,7 @@ def test_behind_ledger_exits_with_the_cli_message(capsys, monkeypatch: pytest.Mo
 
 
 def test_missing_ledger_exits_with_the_cli_message() -> None:
-    expected = CliRunner().invoke(kohle_cli, ["list-accounts"]).output.rstrip()
+    expected = CliRunner().invoke(kohle_cli, ["account", "list"]).output.rstrip()
 
     with pytest.raises(SystemExit) as exited:
         tui.main()
@@ -191,7 +191,7 @@ def test_refresh_reloads_the_screen(session_factory) -> None:
 
 def test_browsing_leaves_list_operations_unchanged(session_factory) -> None:
     app = _seed(session_factory)
-    before = cli(["list-operations"], session_factory).output
+    before = cli(["history"], session_factory).output
 
     async def scenario(pilot) -> None:
         for key in ("j", "k", "h", "l", "G", "g", "g", "slash", "a", "escape", "r", "r", "question_mark", "escape", "2", "3", "4", "5", "1", "escape", "escape"):
@@ -199,13 +199,13 @@ def test_browsing_leaves_list_operations_unchanged(session_factory) -> None:
 
     drive(app, scenario)
 
-    assert cli(["list-operations"], session_factory).output == before
+    assert cli(["history"], session_factory).output == before
 
 
 def test_browsing_leaves_list_operations_unchanged_on_a_reader(session_factory) -> None:
     app = _seed(session_factory)
     app.reader = DeviceIsReader(Path("config.toml"))
-    before = cli(["list-operations"], session_factory).output
+    before = cli(["history"], session_factory).output
 
     async def scenario(pilot) -> None:
         for key in ("j", "k", "h", "l", "G", "g", "g", "slash", "a", "escape", "r", "r", "question_mark", "escape", "2", "3", "4", "5", "1", "escape", "escape"):
@@ -213,7 +213,7 @@ def test_browsing_leaves_list_operations_unchanged_on_a_reader(session_factory) 
 
     drive(app, scenario)
 
-    assert cli(["list-operations"], session_factory).output == before
+    assert cli(["history"], session_factory).output == before
 
 
 def test_vim_keys_move_the_cursor(session_factory) -> None:

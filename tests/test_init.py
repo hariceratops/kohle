@@ -27,14 +27,14 @@ def test_init_then_list_accounts_and_list_states(write_init_toml, run_init) -> N
 
     assert result.exit_code == 0, result.output
     assert db.is_file()
-    accounts = CliRunner().invoke(cli, ["list-accounts"])
+    accounts = CliRunner().invoke(cli, ["account", "list"])
     assert accounts.exit_code == 0, accounts.output
     assert "People" in accounts.output
-    states = CliRunner().invoke(cli, ["list-states"])
+    states = CliRunner().invoke(cli, ["workday-calendar", "list"])
     assert states.exit_code == 0, states.output
     assert "start" in states.output
     assert "BW" in states.output
-    settings = CliRunner().invoke(cli, ["list-settings"])
+    settings = CliRunner().invoke(cli, ["setting", "list"])
     assert settings.exit_code == 0, settings.output
     assert f"ledger:   {db.resolve()}" in settings.output
     assert f"revision: {_head()}" in settings.output
@@ -86,7 +86,7 @@ def test_init_file_falls_back_to_home_config(run_init, tmp_path: Path, monkeypat
     rc.write_text('state = "NW"\n')
 
     assert run_init().exit_code == 0
-    assert "NW" in CliRunner().invoke(cli, ["list-states"]).output
+    assert "NW" in CliRunner().invoke(cli, ["workday-calendar", "list"]).output
 
 
 def _assert_rejected(result, db: Path, *fragments: str) -> None:
@@ -152,7 +152,7 @@ def test_the_state_write_is_audited(write_init_toml, run_init) -> None:
     write_init_toml('state = "BW"\n')
     run_init()
 
-    ops = CliRunner().invoke(cli, ["list-operations"])
+    ops = CliRunner().invoke(cli, ["history"])
 
     # group, date, time, label, "not undoable", then the change.
     (row,) = [line.split() for line in ops.output.splitlines()[2:]]
@@ -210,7 +210,7 @@ def test_existing_ledger_with_a_different_start_state_points_to_move_state(write
     result = run_init()
 
     assert result.exit_code == 1
-    assert "move-state --from start BY" in result.output
+    assert "workday-calendar set --from start BY" in result.output
     assert "state BW from the start" in result.output
     assert _snapshot(db) == before
 
@@ -226,7 +226,7 @@ def test_existing_ledger_with_no_start_entry_points_to_move_state(write_init_tom
     result = run_init()
 
     assert result.exit_code == 1
-    assert "move-state --from start BW" in result.output
+    assert "workday-calendar set --from start BW" in result.output
     assert _snapshot(db) == before
 
 

@@ -313,13 +313,13 @@ def _positions_ledger(session_factory, rate: str | None) -> None:
     from kohle.app.cli.cli import cli
 
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-        ["add-unit", "INFY", "Infosys", "--kind", "security"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+        ["unit", "add", "INFY", "Infosys", "--kind", "security"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
         ["record", "2026-01-02", "Remit", "90000", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INR", "--total", "1000"],
         ["record", "2026-01-03", "Opening", "100", "--from", "Opening", "--to", "Demat", "--to-unit", "INFY", "--total", "1500"],
@@ -344,7 +344,7 @@ def test_positions_label_the_quote_currency_and_list_inr_cash(session_factory) -
 
     _positions_ledger(session_factory, "0.0104")
 
-    result = CliRunner().invoke(cli, ["positions"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
@@ -369,7 +369,7 @@ def test_positions_without_a_foreign_close_have_no_quoted_in_column(session_fact
             session.delete(price)
         session.commit()
 
-    result = CliRunner().invoke(cli, ["positions"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "open-positions"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert "quoted" not in result.output
@@ -388,13 +388,13 @@ def test_positions_and_net_worth_print_subtotals_but_balance_does_not(session_fa
         session.commit()
     run = lambda *a: CliRunner().invoke(cli, list(a), obj=session_factory)
 
-    for command in ("positions", "net-worth"):
-        result = run(command)
+    for command in ("open-positions", "net-worth"):
+        result = run("report", command)
         assert result.exit_code == 0, result.output
         table = result.output.split("holdings estimated")[1].split("\n\n")[1].strip().splitlines()
         assert table[0].split() == ["currency", "market", "value", "in", "EUR"]
         rows = {line.split()[0]: line.split() for line in table[2:]}
         assert rows["INR"][1:] == ["240000.00", "2496.00"]
 
-    assert "in EUR" not in run("balance", "Demat").output
-    assert "in EUR" not in run("net-worth-history", "--from", "2026-01-01", "--to", "2026-01-31").output
+    assert "in EUR" not in run("report", "balance", "Demat").output
+    assert "in EUR" not in run("report", "net-worth-history", "--from", "2026-01-01", "--to", "2026-01-31").output

@@ -19,12 +19,12 @@ TODAY = date(2026, 6, 30)
 
 def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Groceries", "--parent", "Food"],
-        ["add-account", "Rent"],
-        ["add-account", "Cash", "--type", "asset"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Groceries", "--parent", "Food"],
+        ["account", "add", "Rent"],
+        ["account", "add", "Cash", "--type", "asset"],
     ):
         assert cli(args, session_factory).exit_code == 0
     for day, amount, account in (("2026-06-03", "450", "Groceries"), ("2026-06-01", "600", "Rent")):
@@ -139,7 +139,7 @@ def test_a_question_mark_types_into_a_date_field_and_the_filter(session_factory)
 
 def test_while_it_is_open_the_shell_keys_and_the_palette_do_nothing(session_factory) -> None:
     app = _seed(session_factory)
-    before = cli(["list-operations"], session_factory).output
+    before = cli(["history"], session_factory).output
 
     async def scenario(pilot) -> None:
         await pilot.press("question_mark")
@@ -154,7 +154,7 @@ def test_while_it_is_open_the_shell_keys_and_the_palette_do_nothing(session_fact
 
     drive(app, scenario)
 
-    assert cli(["list-operations"], session_factory).output == before
+    assert cli(["history"], session_factory).output == before
 
 
 def test_at_80_by_24_it_fits_and_scrolls_with_j(session_factory) -> None:
@@ -181,14 +181,14 @@ def test_opening_the_help_writes_nothing_on_a_writer_or_a_reader(session_factory
     reader = DeviceIsReader(Path("config.toml"))
     for device in (None, reader):
         app = _seed(session_factory, device) if device is None else KohleApp(session_factory, Path("test.db"), device)
-        before = cli(["list-operations"], session_factory).output
+        before = cli(["history"], session_factory).output
 
         async def scenario(pilot) -> None:
             await help_lines(pilot)
             await pilot.press("2", "question_mark", "escape", "escape")
 
         drive(app, scenario)
-        assert cli(["list-operations"], session_factory).output == before
+        assert cli(["history"], session_factory).output == before
 
 
 def test_the_tree_keys_are_listed_with_gg(session_factory) -> None:

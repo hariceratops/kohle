@@ -108,7 +108,7 @@ _RULE_FILE_HEADER = """\
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 """
 
@@ -457,7 +457,7 @@ def _transfer_counterpart_problem(account: Account, people_ids: set[int]) -> str
     if account.name == PENDING_REMITTANCES:
         return f"'{account.name}' is kohle's pending bucket"
     if account.id in people_ids:
-        return f"'{account.name}' is a People account; money to or from a person stays with split-line"
+        return f"'{account.name}' is a People account; money to or from a person stays with `kohle-cli ledger-entries split`"
     if not own_account(account, people_ids):
         assert account.type in (AccountType.expense, AccountType.income)
         return (
@@ -492,7 +492,7 @@ class ApplyRuleFile(UnitOfWork[RulePlan, ApplyRulesError]):
                 return planned
             plan = planned.unwrap()
             ctx.label = (
-                f"apply-rules ({len(plan.added)} added, {len(plan.retired)} retired, {len(plan.updates)} changed)"
+                f"classification-rules load ({len(plan.added)} added, {len(plan.retired)} retired, {len(plan.updates)} changed)"
             )
             for rule in plan.retired:
                 retired = remove_rule_service(ctx, rule.rule_id)

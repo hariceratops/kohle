@@ -1,60 +1,60 @@
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Depot --type asset
+$ account add Depot --type asset
 [exit 0]
 Added account Depot (asset) with id 2
 
-$ add-account Salary --type income
+$ account add Salary --type income
 [exit 0]
 Added account Salary (income) with id 3
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 4
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 5
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 6
 
-$ add-account Alice --type asset --parent People
+$ account add Alice --type asset --parent People
 [exit 0]
 Added account Alice (asset) with id 7
 
-$ add-account Savings --type asset
+$ account add Savings --type asset
 [exit 0]
 Added account Savings (asset) with id 8
 
-$ add-account Holiday --type asset --parent Savings
+$ account add Holiday --type asset --parent Savings
 [exit 0]
 Added account Holiday (asset) with id 9
 
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-unit X1 First thing --kind security
+$ unit add X1 First thing --kind security
 [exit 0]
 Added unit X1 (security) with id 2
 
-$ add-unit X2 Second thing --kind security
+$ unit add X2 Second thing --kind security
 [exit 0]
 Added unit X2 (security) with id 3
 
-$ add-unit X3 Third thing --kind security
+$ unit add X3 Third thing --kind security
 [exit 0]
 Added unit X3 (security) with id 4
 
-$ add-unit DE0005190003 Broker thing --kind security
+$ unit add DE0005190003 Broker thing --kind security
 [exit 0]
 Added unit DE0005190003 (security) with id 5
 
-$ list-units
+$ unit list
 [exit 0]
 5: DE0005190003 (security) Broker thing
 1: EUR (currency) Euro
@@ -62,7 +62,7 @@ $ list-units
 3: X2 (security) Second thing
 4: X3 (security) Third thing
 
-$ list-accounts
+$ account list
 [exit 0]
 account     type     iban
 ----------  -------  ----------------------
@@ -76,33 +76,29 @@ Salary      income   -
 Savings/    asset    -
 |- Holiday  asset    -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ list-child-accounts Savings
-[exit 0]
-9: name=Holiday, type=asset
-
-$ move-state --from start BY
+$ workday-calendar set --from start BY
 [exit 0]
 Set state from start to BY
 
-$ move-state --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 NW
 [exit 0]
 Set state from 2026-03-01 to NW
 
-$ list-states
+$ workday-calendar list
 [exit 0]
 from        state
 ----------  -------
 start       BY
 2026-03-01  NW
 
-$ list-settings
+$ setting list
 [exit 0]
 
 ledger:   (in memory)
@@ -144,23 +140,23 @@ $ record 2026-03-06 dinner 45.50 --from Checking --to Groceries
 [exit 0]
 Recorded 45.50 EUR: credited Checking, debited Groceries
 
-$ add-group Trip
+$ split-group add Trip
 [exit 0]
 Added split group Trip with id 1
 
-$ set-cap --from 2026-01-01 Groceries 100 day 1
+$ spending-cap set --from 2026-01-01 Groceries 100 day 1
 [exit 0]
 Set cap on Groceries from 2026-01-01: 100.00, day 1
 
-$ set-cap --from 2026-01-01 Rent 950 day 1
+$ spending-cap set --from 2026-01-01 Rent 950 day 1
 [exit 0]
 Set cap on Rent from 2026-01-01: 950.00, day 1
 
-$ end-cap --from 2026-05-01 Rent
+$ spending-cap end --from 2026-05-01 Rent
 [exit 0]
 Ended cap on Rent from 2026-05-01
 
-$ list-caps
+$ spending-cap list
 [exit 0]
 account    from           cap  rule
 ---------  ----------  ------  ------
@@ -168,36 +164,36 @@ Groceries  2026-01-01  100.00  day 1
 Rent       2026-01-01  950.00  day 1
 Rent       2026-05-01    -     no cap
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 15; salary: last workday
 
-$ set-sampling-rules mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 10; salary: last workday
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 10; salary: last workday
 
-$ set-sampling-rules mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 4 entries imported
 
-$ import-statement kohle-simple-broker Checking Depot simple_broker.csv
+$ import kohle-simple-broker Checking Depot simple_broker.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description                                       counterparty      amount  account
 ----------  ----------  ------------------------------------------------  --------------  --------  --------------------
@@ -207,27 +203,27 @@ $ list-unclassified
         13  2026-03-27  Account fee                                       -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003                             -                  12.40  Unclassified Income
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "e3b0c44298fc1c14"
 
-$ apply-rules rules.toml --yes
+$ classification-rules load rules.toml --yes
 [exit 0]
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Groceries { description = "aldi" }
 Applied: 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "35832037965f8201"
 
@@ -236,14 +232,14 @@ account = "Groceries"
 [rule.when]
 description = "aldi"
 
-$ classify-rules --yes
+$ classification-rules run --yes
 [exit 0]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
         11  2026-03-17  Card 0001 ALDI SUED 17-03-2026T18:45:12 purchase    -42.30  Unclassified Expense  Groceries       1
 Moved 1 line(s)
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description            counterparty      amount  account
 ----------  ----------  ---------------------  --------------  --------  --------------------
@@ -252,21 +248,21 @@ $ list-unclassified
         13  2026-03-27  Account fee            -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003  -                  12.40  Unclassified Income
 
-$ reclassify 10 Rent
+$ ledger-entries reclassify 10 Rent
 [exit 0]
 Reclassified entry 10 to Rent
 
-$ split-line 11 --mine 30 --share Alice:12.30 --group Trip
+$ ledger-entries split 11 --mine 30 --share Alice:12.30 --group Trip
 [exit 0]
 Split entry 11: 30 own, Alice 12.30
 
-$ who-owes-what
+$ report owed
 [exit 0]
 person    unit      balance
 --------  ------  ---------
 Alice     EUR         12.30
 
-$ who-owes-what --by-group
+$ report owed --by-group
 [exit 0]
 
 Trip
@@ -276,33 +272,33 @@ Alice     EUR             12.30
 
 Note: group figures are historical allocations, not settlement-adjusted balances.
 
-$ settle-up
+$ report settle-up
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ settle-up --group Trip
+$ report settle-up --group Trip
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ unsplit-line 11
+$ ledger-entries unsplit 11
 [exit 0]
 Undid the split of entry 11
 
-$ set-price-source X1 file X1
+$ price set-source X1 file X1
 [exit 0]
 Price source for X1: file X1
 
-$ set-price-source X2 file X2
+$ price set-source X2 file X2
 [exit 0]
 Price source for X2: file X2
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome    date        close    detail
 ------------  --------  ---------  ----------  -------  -------------
@@ -311,7 +307,7 @@ X1            file:X1   priced     2026-06-12  130.5    previous none
 X2            file:X2   priced     2026-05-01  44.25    previous none
 X3            -         unbound    -           -        -
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome         date        close    detail
 ------------  --------  --------------  ----------  -------  --------
@@ -320,14 +316,14 @@ X1            file:X1   already stored  2026-06-12  -        -
 X2            file:X2   already stored  2026-05-01  -        -
 X3            -         unbound         -           -        -
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1743.70  -        -                    1743.70  -                   1.00
 Total (base currency)     1743.70  -        -                    1743.70  -                   -
 
-$ balance Depot
+$ report balance Depot
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -339,7 +335,7 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ balance Depot --max-age-days 1
+$ report balance Depot --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -351,14 +347,14 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ balance Savings
+$ report balance Savings
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         20.00  -        -                      20.00  -                   1.00
 Total (base currency)       20.00  -        -                      20.00  -                   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -379,7 +375,7 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-01-01 2026-12-31
+$ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
@@ -391,7 +387,7 @@ $ entries-in-period Depot 2026-01-01 2026-12-31
         15  2026-03-20  Sell DE0005190003  -               cr            4.00  DE0005190003   405.00
          7  2026-04-01  sell X1            -               cr            6.00  X1             750.00
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -406,7 +402,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ net-worth --max-age-days 1
+$ report net-worth --max-age-days 1
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -421,7 +417,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ positions
+$ report open-positions
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -435,7 +431,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ positions --max-age-days 1
+$ report open-positions --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -449,7 +445,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ realised
+$ report realised-gains
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -458,7 +454,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ realised --year 2026
+$ report realised-gains --year 2026
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -467,7 +463,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ net-worth-history --from 2026-01-01
+$ report net-worth-history --from 2026-01-01
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -483,7 +479,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ net-worth-history --from 2026-01-01 --role salary
+$ report net-worth-history --from 2026-01-01 --role salary
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -494,7 +490,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ budget --from 2026-01-01
+$ report budget --from 2026-01-01
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
@@ -511,7 +507,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ list-operations
+$ history
 [exit 0]
   group  entity_type            entity_id  action
 -------  -------------------  -----------  --------

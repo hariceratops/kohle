@@ -1,4 +1,4 @@
-"""Layer 3 — set/list-sampling-rules, move-state, list-states, net-worth-history --role (issues 065, 068-070). Design §18.7."""
+"""Layer 3 — net-worth-sampling set/list, workday-calendar set/list, net-worth-history --role (issues 065, 068-070). Design §18.7."""
 
 from datetime import date
 
@@ -19,7 +19,7 @@ from tests.test_portfolio_cli import _ledger, _pin_today
 
 
 def _history(runner: CliRunner, session_factory, *args: str):
-    return runner.invoke(cli, ["net-worth-history", *args], obj=session_factory)
+    return runner.invoke(cli, ["report", "net-worth-history", *args], obj=session_factory)
 
 
 def test_the_role_column_lists_roles_and_leaves_the_non_sample_to_row_empty(session_factory, monkeypatch) -> None:
@@ -79,7 +79,7 @@ def test_an_unknown_role_exits_2_naming_the_choices_and_opens_no_session(monkeyp
     def no_session():
         raise AssertionError("session opened")
 
-    result = CliRunner().invoke(cli, ["net-worth-history", "--role", "bogus"], obj=no_session)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", "--role", "bogus"], obj=no_session)
 
     assert result.exit_code == 2
     assert "mid-month" in result.output
@@ -87,7 +87,7 @@ def test_an_unknown_role_exits_2_naming_the_choices_and_opens_no_session(monkeyp
 
 
 def test_period_end_is_gone(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["net-worth-history", "--period-end", "month-end"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth-history", "--period-end", "month-end"], obj=session_factory)
 
     assert result.exit_code == 2
     assert "No such option" in result.output
@@ -118,11 +118,11 @@ def _counts(session_factory) -> tuple[int, int, int]:
 
 
 def _set(runner: CliRunner, session_factory, rules: str):
-    return runner.invoke(cli, ["set-sampling-rules", rules], obj=session_factory)
+    return runner.invoke(cli, ["net-worth-sampling", "set", rules], obj=session_factory)
 
 
 def _list(runner: CliRunner, session_factory) -> str:
-    result = runner.invoke(cli, ["list-sampling-rules"], obj=session_factory)
+    result = runner.invoke(cli, ["net-worth-sampling", "list"], obj=session_factory)
     assert result.exit_code == 0, result.output
     return result.output
 
@@ -254,7 +254,7 @@ def test_list_states_prints_the_history_oldest_first_and_leaves_no_group(session
         session.commit()
     before = _counts(session_factory)
 
-    result = CliRunner().invoke(cli, ["list-states"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["workday-calendar", "list"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     assert [ln.split() for ln in result.output.splitlines()] == [
@@ -264,18 +264,18 @@ def test_list_states_prints_the_history_oldest_first_and_leaves_no_group(session
 
 
 def test_list_states_on_an_empty_history_points_to_move_state(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["list-states"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["workday-calendar", "list"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
-    assert result.output == "No state recorded; run `kohle-cli move-state --from start <code>`\n"
+    assert result.output == "No state recorded; run `kohle-cli workday-calendar set --from start <code>`\n"
 
 
 def _move(runner: CliRunner, session_factory, *args: str):
-    return runner.invoke(cli, ["move-state", *args], obj=session_factory)
+    return runner.invoke(cli, ["workday-calendar", "set", *args], obj=session_factory)
 
 
 def _states(runner: CliRunner, session_factory) -> list[list[str]]:
-    result = runner.invoke(cli, ["list-states"], obj=session_factory)
+    result = runner.invoke(cli, ["workday-calendar", "list"], obj=session_factory)
     assert result.exit_code == 0, result.output
     return [ln.split() for ln in result.output.splitlines()[2:]]
 

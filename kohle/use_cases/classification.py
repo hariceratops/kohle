@@ -72,7 +72,8 @@ from kohle.use_cases.transfers import (
 
 @dataclass(frozen=True, slots=True)
 class UnclassifiedLine:
-    """Everything list-unclassified renders, plus the id reclassify takes.
+    """Everything `kohle-cli ledger-entries list-unclassified` renders, plus the id
+    `kohle-cli ledger-entries reclassify` takes.
 
     ORM instances cannot cross this boundary — the session closes before the
     CLI reads the result (design §6.3) — so this is the shape that does.
@@ -186,7 +187,7 @@ class Reclassify(UnitOfWork[JournalEntry, ReclassifyError]):
                     return Result.err(InvalidTransferTarget(account_name, "it is kohle's pending bucket"))
                 if right_account.id == statement_line(classification).account_id:
                     return Result.err(InvalidTransferTarget(account_name, "it is the line's own account"))
-            ctx.label = f"reclassify {entry_id} → {account_name}"
+            ctx.label = f"ledger-entries reclassify {entry_id} → {account_name}"
 
             # A transfer taken off its counterpart leaves its mirror with
             # nothing to mirror: the mirror goes back to its bucket first.
@@ -233,7 +234,7 @@ class Reclassify(UnitOfWork[JournalEntry, ReclassifyError]):
 
 @dataclass(frozen=True, slots=True)
 class RerunMove:
-    """One line classify-rules would move, with what the preview shows."""
+    """One line `kohle-cli classification-rules run` would move, with what the preview shows."""
 
     entry_id: int
     entry_date: date
@@ -394,7 +395,7 @@ class ApplyClassifyRules(UnitOfWork[list[RerunMove], ClassifyRulesError]):
     def execute(self, expected: list[RerunMove]) -> Result[list[RerunMove], ClassifyRulesError]:
         def use_case(ctx: DbTransactionContext) -> Result[list[RerunMove], ClassifyRulesError]:
             # Re-planned inside the writing transaction: the preview was made in
-            # another one, and any import, reclassify or rule change since then
+            # another one, and any import, `kohle-cli ledger-entries reclassify` or rule change since then
             # shows up as a difference.
             planned = _plan_moves(ctx)
             if planned.is_err:
@@ -402,7 +403,7 @@ class ApplyClassifyRules(UnitOfWork[list[RerunMove], ClassifyRulesError]):
             moves = planned.unwrap()
             if [move.key for move in moves] != [move.key for move in expected]:
                 return Result.err(ClassifyPlanChanged())
-            ctx.label = f"classify-rules ({len(moves)} lines)"
+            ctx.label = f"classification-rules run ({len(moves)} lines)"
 
             pending_id: int | None = None
             for move in moves:

@@ -52,7 +52,7 @@ def test_default_list_figures_equal_the_captured_pre_feature_output(session_fact
         session.commit()
 
     result = runner.invoke(
-        cli, ["net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
+        cli, ["report", "net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
     )
 
     assert result.exit_code == 0, result.output
@@ -98,7 +98,7 @@ def test_a_ledger_migrated_from_state_by_reproduces_the_pre_feature_output(
     session_factory = make_session_factory(make_engine(f"sqlite:///{db}"))
     runner = CliRunner()
     # The migration already created the People root; the fixture ledger adds it itself.
-    for args in (a for a in _SETUP if a[1] != "People"):
+    for args in (a for a in _SETUP if a[2] != "People"):
         assert runner.invoke(cli, args, obj=session_factory).exit_code == 0
     with session_factory() as session:
         unit_id = session.scalars(select(Unit.id).where(Unit.identifier == "X1")).one()
@@ -106,7 +106,7 @@ def test_a_ledger_migrated_from_state_by_reproduces_the_pre_feature_output(
         session.commit()
 
     result = runner.invoke(
-        cli, ["net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
+        cli, ["report", "net-worth-history", "--from", "2024-01-01", "--to", "2029-01-31"], obj=session_factory
     )
 
     assert result.exit_code == 0, result.output
@@ -196,8 +196,8 @@ def test_a_ledger_migrated_from_plain_pattern_rules_classifies_as_it_did_before(
 
     monkeypatch.setattr("kohle.app.cli.cli.load_plugins", lambda: {"fake": _Plugin()})
     runner = CliRunner()
-    assert runner.invoke(cli, ["add-unit", "EUR", "Euro", "--kind", "currency"], obj=session_factory).exit_code == 0
-    result = runner.invoke(cli, ["import-statement", "fake", "Cash", str(statement)], obj=session_factory)
+    assert runner.invoke(cli, ["unit", "add", "EUR", "Euro", "--kind", "currency"], obj=session_factory).exit_code == 0
+    result = runner.invoke(cli, ["import", "fake", "Cash", str(statement)], obj=session_factory)
     assert result.exit_code == 0, result.output
 
     conn = sqlite3.connect(db)

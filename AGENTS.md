@@ -38,13 +38,13 @@ transaction. Cash in the base currency is stored at price 1, so cash lines
 and asset lines have the same shape and reporting never branches on which
 kind it is. Prices fetched later live in their own table and are read only by
 reporting, never by transaction recording — a recorded entry must not depend
-on what a price source said on any particular day. `fetch-prices` is the only
+on what a price source said on any particular day. `kohle-cli price fetch` is the only
 writer of that table. It calls price plugins, a second plugin kind in the same
 entry-point group as the importers, each unit bound to exactly one plugin and
-symbol by `set-price-source`. `balance` and `net-worth` value holdings at the
+symbol by `kohle-cli price set-source`. `kohle-cli report balance` and `kohle-cli report net-worth` value holdings at the
 latest stored close, marking stale and missing prices, through
 `kohle/use_cases/reporting.py`; that module is separate because a test forbids
-`journal.py` from touching prices, and `prices.py` holds the writers. `budget` and `spending` read no prices; they live in
+`journal.py` from touching prices, and `prices.py` holds the writers. `kohle-cli report budget` and `kohle-cli report spending` read no prices; they live in
 `kohle/use_cases/budgeting.py` and `kohle/use_cases/spending.py`, which the price guard covers like `journal.py`.
 
 Accounts form a tree and everything is an account: bank accounts, virtual
@@ -80,7 +80,7 @@ Classification rules store their condition tree as canonical TOML text
 condition and the account are immutable: a change retires the rule and adds a
 new one, and only the priority and note are ever updated. `match_rule` is pure
 and session-free, so the import loop opens no second transaction. A
-`classify-rules` move is recorded in `classifications.rerun_rule_id`, never as
+`kohle-cli classification-rules run` move is recorded in `classifications.rerun_rule_id`, never as
 a correction.
 
 Fields are edited in place by one use case per field, keyed by id
@@ -101,6 +101,11 @@ people working on kohle live in `dev/docs/`, built the same way with
 `-f dev/docs/mkdocs.yml`. The `console` blocks in the pages are run by
 `tests/docs_examples.py` against a scratch ledger, and its module docstring
 defines the syntax.
+
+A new `kohle-cli` command follows the naming convention in
+`dev/docs/command-names.md`: it joins a concept group, and only the nine
+everyday verbs are top-level. Tests enforce the top level and that every
+quoted `kohle-cli <path>` resolves.
 
 A slice that changes user-visible behaviour updates the matching guide page in
 the same PR. A checked example whose output changes fails the suite until the

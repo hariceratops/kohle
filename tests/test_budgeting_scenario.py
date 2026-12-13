@@ -33,19 +33,19 @@ def test_budget_table_with_parent_and_child_caps_a_mid_period_change_and_both_su
     session_factory, today
 ) -> None:
     for args in (
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-account", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Dairy", "--parent", "Food"],
-        ["add-account", "Hobby"],
-        ["add-account", "Anna", "--parent", "People"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["account", "add", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Dairy", "--parent", "Food"],
+        ["account", "add", "Hobby"],
+        ["account", "add", "Anna", "--parent", "People"],
     ):
         _run(session_factory, *args)
-    _run(session_factory, "set-cap", "Food", "300", "day 1", "--from", "2026-01-01")
-    _run(session_factory, "set-cap", "Food", "400", "day 1", "--from", "2026-03-10")
-    _run(session_factory, "set-cap", "Bakery", "50", "day 1", "--from", "2026-01-01")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01")
+    _run(session_factory, "spending-cap", "set", "Food", "400", "day 1", "--from", "2026-03-10")
+    _run(session_factory, "spending-cap", "set", "Bakery", "50", "day 1", "--from", "2026-01-01")
     _record(session_factory, "2026-01-05", "100", "Bakery")
     _record(session_factory, "2026-01-09", "30", "Bakery", refund=True)
     _record(session_factory, "2026-02-10", "250", "Dairy")
@@ -54,7 +54,7 @@ def test_budget_table_with_parent_and_child_caps_a_mid_period_change_and_both_su
     _record(session_factory, "2026-02-12", "61", "Hobby")
     _record(session_factory, "2026-02-13", "500", "Anna")
 
-    result = _run(session_factory, "budget")
+    result = _run(session_factory, "report", "budget")
 
     rows = [line.split() for line in result.output.splitlines()[2:]]
     assert rows == [

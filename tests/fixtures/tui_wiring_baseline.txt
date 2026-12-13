@@ -1,60 +1,60 @@
-$ add-account Checking --type asset --iban DE89370400440532013000
+$ account add Checking --type asset --iban DE89370400440532013000
 [exit 0]
 Added account Checking (asset) with id 1
 
-$ add-account Depot --type asset
+$ account add Depot --type asset
 [exit 0]
 Added account Depot (asset) with id 2
 
-$ add-account Salary --type income
+$ account add Salary --type income
 [exit 0]
 Added account Salary (income) with id 3
 
-$ add-account Groceries --type expense
+$ account add Groceries --type expense
 [exit 0]
 Added account Groceries (expense) with id 4
 
-$ add-account Rent --type expense
+$ account add Rent --type expense
 [exit 0]
 Added account Rent (expense) with id 5
 
-$ add-account People --type asset
+$ account add People --type asset
 [exit 0]
 Added account People (asset) with id 6
 
-$ add-account Alice --type asset --parent People
+$ account add Alice --type asset --parent People
 [exit 0]
 Added account Alice (asset) with id 7
 
-$ add-account Savings --type asset
+$ account add Savings --type asset
 [exit 0]
 Added account Savings (asset) with id 8
 
-$ add-account Holiday --type asset --parent Savings
+$ account add Holiday --type asset --parent Savings
 [exit 0]
 Added account Holiday (asset) with id 9
 
-$ add-unit EUR Euro --kind currency
+$ unit add EUR Euro --kind currency
 [exit 0]
 Added unit EUR (currency) with id 1
 
-$ add-unit X1 First thing --kind security
+$ unit add X1 First thing --kind security
 [exit 0]
 Added unit X1 (security) with id 2
 
-$ add-unit X2 Second thing --kind security
+$ unit add X2 Second thing --kind security
 [exit 0]
 Added unit X2 (security) with id 3
 
-$ add-unit X3 Third thing --kind security
+$ unit add X3 Third thing --kind security
 [exit 0]
 Added unit X3 (security) with id 4
 
-$ add-unit DE0005190003 Broker thing --kind security
+$ unit add DE0005190003 Broker thing --kind security
 [exit 0]
 Added unit DE0005190003 (security) with id 5
 
-$ list-units
+$ unit list
 [exit 0]
 5: DE0005190003 (security) Broker thing
 1: EUR (currency) Euro
@@ -62,7 +62,7 @@ $ list-units
 3: X2 (security) Second thing
 4: X3 (security) Third thing
 
-$ list-accounts
+$ account list
 [exit 0]
 account     type     iban
 ----------  -------  ----------------------
@@ -76,33 +76,29 @@ Salary      income   -
 Savings/    asset    -
 |- Holiday  asset    -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ list-child-accounts Savings
-[exit 0]
-9: name=Holiday, type=asset
-
-$ move-state --from start BY
+$ workday-calendar set --from start BY
 [exit 0]
 Set state from start to BY
 
-$ move-state --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 NW
 [exit 0]
 Set state from 2026-03-01 to NW
 
-$ list-states
+$ workday-calendar list
 [exit 0]
 from        state
 ----------  -------
 start       BY
 2026-03-01  NW
 
-$ list-settings
+$ setting list
 [exit 0]
 
 ledger:   (in memory)
@@ -144,23 +140,23 @@ $ record 2026-03-06 dinner 45.50 --from Checking --to Groceries
 [exit 0]
 Recorded 45.50 EUR: credited Checking, debited Groceries
 
-$ add-group Trip
+$ split-group add Trip
 [exit 0]
 Added split group Trip with id 1
 
-$ set-cap --from 2026-01-01 Groceries 100 day 1
+$ spending-cap set --from 2026-01-01 Groceries 100 day 1
 [exit 0]
 Set cap on Groceries from 2026-01-01: 100.00, day 1
 
-$ set-cap --from 2026-01-01 Rent 950 day 1
+$ spending-cap set --from 2026-01-01 Rent 950 day 1
 [exit 0]
 Set cap on Rent from 2026-01-01: 950.00, day 1
 
-$ end-cap --from 2026-05-01 Rent
+$ spending-cap end --from 2026-05-01 Rent
 [exit 0]
 Ended cap on Rent from 2026-05-01
 
-$ list-caps
+$ spending-cap list
 [exit 0]
 account    from           cap  rule
 ---------  ----------  ------  ------
@@ -168,36 +164,36 @@ Groceries  2026-01-01  100.00  day 1
 Rent       2026-01-01  950.00  day 1
 Rent       2026-05-01    -     no cap
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 15; salary: last workday
 
-$ set-sampling-rules mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 10; salary: last workday
 
-$ list-sampling-rules
+$ net-worth-sampling list
 [exit 0]
 mid-month: day 10; salary: last workday
 
-$ set-sampling-rules mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15; salary: last workday
 [exit 0]
 Set sampling rules to mid-month: day 15; salary: last workday
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 4 entries imported
 
-$ import-statement kohle-simple-broker Checking Depot simple_broker.csv
+$ import kohle-simple-broker Checking Depot simple_broker.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description                                       counterparty      amount  account
 ----------  ----------  ------------------------------------------------  --------------  --------  --------------------
@@ -207,27 +203,27 @@ $ list-unclassified
         13  2026-03-27  Account fee                                       -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003                             -                  12.40  Unclassified Income
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "e3b0c44298fc1c14"
 
-$ apply-rules rules.toml --yes
+$ classification-rules load rules.toml --yes
 [exit 0]
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> Groceries { description = "aldi" }
 Applied: 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
 
-$ show-rules
+$ classification-rules show
 [exit 0]
 # kohle classification rules, in priority order: the first rule that matches
 # a line wins. Keys under [rule.when] must all hold; any = [...] needs one of
 # its tables to hold; not = {...} must not hold.
-# Leave `base` as it is: apply-rules uses it to refuse if the stored rules
+# Leave `base` as it is: `kohle-cli classification-rules load` uses it to refuse if the stored rules
 # changed after this file was rendered.
 base = "35832037965f8201"
 
@@ -236,14 +232,14 @@ account = "Groceries"
 [rule.when]
 description = "aldi"
 
-$ classify-rules --yes
+$ classification-rules run --yes
 [exit 0]
   entry_id  date        description                                         amount  from                  to           rule
 ----------  ----------  ------------------------------------------------  --------  --------------------  ---------  ------
         11  2026-03-17  Card 0001 ALDI SUED 17-03-2026T18:45:12 purchase    -42.30  Unclassified Expense  Groceries       1
 Moved 1 line(s)
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description            counterparty      amount  account
 ----------  ----------  ---------------------  --------------  --------  --------------------
@@ -252,21 +248,21 @@ $ list-unclassified
         13  2026-03-27  Account fee            -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003  -                  12.40  Unclassified Income
 
-$ reclassify 10 Rent
+$ ledger-entries reclassify 10 Rent
 [exit 0]
 Reclassified entry 10 to Rent
 
-$ split-line 11 --mine 30 --share Alice:12.30 --group Trip
+$ ledger-entries split 11 --mine 30 --share Alice:12.30 --group Trip
 [exit 0]
 Split entry 11: 30 own, Alice 12.30
 
-$ who-owes-what
+$ report owed
 [exit 0]
 person    unit      balance
 --------  ------  ---------
 Alice     EUR         12.30
 
-$ who-owes-what --by-group
+$ report owed --by-group
 [exit 0]
 
 Trip
@@ -276,33 +272,33 @@ Alice     EUR             12.30
 
 Note: group figures are historical allocations, not settlement-adjusted balances.
 
-$ settle-up
+$ report settle-up
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ settle-up --group Trip
+$ report settle-up --group Trip
 [exit 0]
 payer    payee    unit      quantity
 -------  -------  ------  ----------
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ unsplit-line 11
+$ ledger-entries unsplit 11
 [exit 0]
 Undid the split of entry 11
 
-$ set-price-source X1 file X1
+$ price set-source X1 file X1
 [exit 0]
 Price source for X1: file X1
 
-$ set-price-source X2 file X2
+$ price set-source X2 file X2
 [exit 0]
 Price source for X2: file X2
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome    date        close    detail
 ------------  --------  ---------  ----------  -------  -------------
@@ -311,7 +307,7 @@ X1            file:X1   priced     2026-06-12  130.5    previous none
 X2            file:X2   priced     2026-05-01  44.25    previous none
 X3            -         unbound    -           -        -
 
-$ fetch-prices
+$ price fetch
 [exit 0]
 unit          source    outcome         date        close    detail
 ------------  --------  --------------  ----------  -------  --------
@@ -320,14 +316,14 @@ X1            file:X1   already stored  2026-06-12  -        -
 X2            file:X2   already stored  2026-05-01  -        -
 X3            -         unbound         -           -        -
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1743.70  -        -                    1743.70  -                   1.00
 Total (base currency)     1743.70  -        -                    1743.70  -                   -
 
-$ balance Depot
+$ report balance Depot
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -339,7 +335,7 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ balance Depot --max-age-days 1
+$ report balance Depot --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -351,14 +347,14 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ balance Savings
+$ report balance Savings
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         20.00  -        -                      20.00  -                   1.00
 Total (base currency)       20.00  -        -                      20.00  -                   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -379,7 +375,7 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-01-01 2026-12-31
+$ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
@@ -391,7 +387,7 @@ $ entries-in-period Depot 2026-01-01 2026-12-31
         15  2026-03-20  Sell DE0005190003  -               cr            4.00  DE0005190003   405.00
          7  2026-04-01  sell X1            -               cr            6.00  X1             750.00
 
-$ net-worth
+$ report net-worth
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -406,7 +402,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ net-worth --max-age-days 1
+$ report net-worth --max-age-days 1
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -421,7 +417,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ positions
+$ report open-positions
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -435,7 +431,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ positions --max-age-days 1
+$ report open-positions --max-age-days 1
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -449,7 +445,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ realised
+$ report realised-gains
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -458,7 +454,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ realised --year 2026
+$ report realised-gains --year 2026
 [exit 0]
 date        account    unit            quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------------  ----------  ----------  -----------  ------
@@ -467,7 +463,7 @@ date        account    unit            quantity    proceeds    FIFO cost    gain
 
 Realised gain: 173.00
 
-$ net-worth-history --from 2026-01-01
+$ report net-worth-history --from 2026-01-01
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -483,7 +479,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ net-worth-history --from 2026-01-01 --role salary
+$ report net-worth-history --from 2026-01-01 --role salary
 [exit 0]
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -494,7 +490,7 @@ date          at cost    at market  estimated    role
 2026-05-29    3640.70      3674.70  4 of 4       salary
 2026-06-15    3640.70      3887.70  3 of 4       mid-month
 
-$ budget --from 2026-01-01
+$ report budget --from 2026-01-01
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
@@ -511,31 +507,31 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
-     35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
+     35  2026-12-06 12:18  classification-rules run (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
-     34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     34  2026-12-06 12:18  classification-rules load (1 added, 0 retired, 0 changed)                         rules 1 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -545,12 +541,12 @@ $ list-operations
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
-     26  2026-12-06 12:18  add-group Trip                                                      split_groups 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
+     26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
      23  2026-12-06 12:18  record 2026-04-01 sell X1 6                                         journal_entries 7 created
@@ -560,24 +556,24 @@ $ list-operations
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -593,14 +589,14 @@ Savings/              asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ list-accounts Savings
+$ account list Savings
 [exit 0]
 account     type    iban
 ----------  ------  ------
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -621,38 +617,47 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-03-01 2026-03-31
+$ ledger-entries list Depot --from 2026-03-01 --to 2026-03-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
         14  2026-03-02  Buy DE0005190003   -               dr           10.00  DE0005190003   955.00
         15  2026-03-20  Sell DE0005190003  -               cr            4.00  DE0005190003   405.00
 
-$ entries-in-period Nobody 2026-01-01 2026-12-31
+$ ledger-entries list Nobody --from 2026-01-01 --to 2026-12-31
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ entries-in-period Checking yesterday 2026-12-31
-[exit 1]
-Error: Unable to parse date from str yesterday
+$ ledger-entries list Checking --from yesterday --to 2026-12-31
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
 
-$ entries-in-period Checking 2026-01-01 tomorrow
-[exit 1]
-Error: Unable to parse date from str tomorrow
+Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ entries-in-period Checking 2026-12-31 2026-01-01
+$ ledger-entries list Checking --from 2026-01-01 --to tomorrow
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
+
+Error: Invalid value for '--to': 'tomorrow' does not match the format '%Y-%m-%d'.
+
+$ ledger-entries list Checking --from 2026-12-31 --to 2026-01-01
 [exit 1]
 Error: End date 2026-01-01 precedes start_date 2026-12-31
 
-$ entries-in-period Checking 2026-03-01 2026-03-01
+$ ledger-entries list Checking --from 2026-03-01 --to 2026-03-01
 [exit 1]
 Error: End date 2026-03-01 precedes start_date 2026-03-01
 
-$ entries-in-period Checking 20260301 20260101
-[exit 1]
-Error: End date 20260101 precedes start_date 20260301
+$ ledger-entries list Checking --from 20260301 --to 20260101
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
 
-$ net-worth
+Error: Invalid value for '--from': '20260301' does not match the format '%Y-%m-%d'.
+
+$ report net-worth
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -667,7 +672,7 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ net-worth --max-age-days 1
+$ report net-worth --max-age-days 1
 [exit 0]
 section               unit            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
@@ -682,14 +687,14 @@ Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
-$ balance Checking
+$ report balance Checking
 [exit 0]
 unit                     quantity  price    price date      market value  status      average cost
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                       1743.70  -        -                    1743.70  -                   1.00
 Total (base currency)     1743.70  -        -                    1743.70  -                   -
 
-$ balance Depot
+$ report balance Depot
 [exit 0]
 unit            quantity    price  price date      market value  status                average cost
 ------------  ----------  -------  ------------  --------------  ------------------  --------------
@@ -701,11 +706,11 @@ DE0005190003        6.00     -     -                     573.00  no price (at co
 Market value: 2124.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ balance Nobody
+$ report balance Nobody
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ positions
+$ report open-positions
 [exit 0]
 unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
@@ -719,7 +724,7 @@ FIFO cost: 1918.00
 Unrealised gain: 206.00
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
-$ budget
+$ report budget
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  --------------------
@@ -736,7 +741,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ budget --from 2026-02-01 --to 2026-04-30
+$ report budget --from 2026-02-01 --to 2026-04-30
 [exit 0]
 account               from        to             cap    spent    over/under  note
 --------------------  ----------  ----------  ------  -------  ------------  ------
@@ -749,96 +754,96 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-02-01  2026-04-30    -        5.90          -     -
 (uncapped)            2026-02-01  2026-04-30    -        0.00          -     -
 
-$ budget --to 2027-01-01
+$ report budget --to 2027-01-01
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for --to: 2027-01-01 is after today
 
-$ budget --from 2026-05-01 --to 2026-02-01
+$ report budget --from 2026-05-01 --to 2026-02-01
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for --from: 2026-05-01 is after the last date 2026-02-01
 
-$ budget --from yesterday
+$ report budget --from yesterday
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ budget --to 2026-13-40
+$ report budget --to 2026-13-40
 [exit 2]
-Usage: cli budget [OPTIONS]
-Try 'cli budget --help' for help.
+Usage: cli report budget [OPTIONS]
+Try 'cli report budget --help' for help.
 
 Error: Invalid value for '--to': '2026-13-40' does not match the format '%Y-%m-%d'.
 
-$ list-importer-plugins
+$ plugin list
 [exit 0]
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 0 entries imported
 
-$ import-statement no-such-plugin Checking deutsche_bank_statement.csv
+$ import no-such-plugin Checking deutsche_bank_statement.csv
 [exit 1]
 Error: Plugin not found
 
-$ import-statement kohle-deutsche-bank Checking garbage.csv
+$ import kohle-deutsche-bank Checking garbage.csv
 [exit 1]
 Error: Field account_number is missing
 
-$ import-statement kohle-deutsche-bank Checking no-such-statement.csv
+$ import kohle-deutsche-bank Checking no-such-statement.csv
 [exit 2]
-Usage: cli import-statement [OPTIONS] PLUGIN_NAME CASH_ACCOUNT
-                            [INSTRUMENT_ACCOUNT] STATEMENT_FILE
-Try 'cli import-statement --help' for help.
+Usage: cli import [OPTIONS] PLUGIN_NAME CASH_ACCOUNT [INSTRUMENT_ACCOUNT]
+                  STATEMENT_FILE
+Try 'cli import --help' for help.
 
 Error: Invalid value for 'STATEMENT_FILE': Path 'no-such-statement.csv' does not exist.
 
-$ import-statement kohle-deutsche-bank Nobody deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Nobody deutsche_bank_statement.csv
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ import-statement kohle-simple-broker Checking simple_broker.csv
+$ import kohle-simple-broker Checking simple_broker.csv
 [exit 1]
 Error: The statement contains trades; name the instrument account they post to
 
-$ import-statement kohle-simple-broker Checking Nobody simple_broker.csv
+$ import kohle-simple-broker Checking Nobody simple_broker.csv
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
-     35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
+     35  2026-12-06 12:18  classification-rules run (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
-     34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     34  2026-12-06 12:18  classification-rules load (1 added, 0 retired, 0 changed)                         rules 1 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -848,12 +853,12 @@ $ list-operations
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
-     26  2026-12-06 12:18  add-group Trip                                                      split_groups 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
+     26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
      23  2026-12-06 12:18  record 2026-04-01 sell X1 6                                         journal_entries 7 created
@@ -863,92 +868,92 @@ $ list-operations
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
-$ rename-account Rent Housing
+$ account rename Rent Housing
 [exit 0]
 Renamed account Rent to Housing
 
-$ rename-account Housing Housing
+$ account rename Housing Housing
 [exit 0]
 Account Housing already has that name; nothing changed
 
-$ rename-account Nobody Whatever
+$ account rename Nobody Whatever
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ rename-account Housing Groceries
+$ account rename Housing Groceries
 [exit 1]
 Error: Account Groceries already exists
 
-$ set-account-iban Depot DE44500105175407324931
+$ account set-iban Depot DE44500105175407324931
 [exit 0]
 Set the IBAN of Depot to DE44500105175407324931
 
-$ set-account-iban Depot DE44500105175407324931
+$ account set-iban Depot DE44500105175407324931
 [exit 0]
 Depot already has that IBAN; nothing changed
 
-$ set-account-iban Depot --clear
+$ account set-iban Depot --clear
 [exit 0]
 Cleared the IBAN of Depot
 
-$ set-account-iban Depot --clear
+$ account set-iban Depot --clear
 [exit 0]
 Depot has no IBAN; nothing changed
 
-$ set-account-iban Depot not-an-iban
+$ account set-iban Depot not-an-iban
 [exit 0]
 Set the IBAN of Depot to not-an-iban
 
-$ move-account Holiday Depot
+$ account move Holiday Depot
 [exit 1]
 Error: Account 'Depot' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ move-account Holiday Depot
+$ account move Holiday Depot
 [exit 1]
 Error: Account 'Depot' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ move-account Holiday --top-level
+$ account move Holiday --top-level
 [exit 0]
 Moved Holiday to the top level
 
-$ move-account Holiday --top-level
+$ account move Holiday --top-level
 [exit 0]
 Holiday is already at the top level; nothing changed
 
-$ move-account Savings Holiday
+$ account move Savings Holiday
 [exit 1]
 Error: Account 'Holiday' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ set-entry-description 1 pay day
+$ ledger-entries set-description 1 pay day
 [exit 0]
 Set the description of entry 1
 
-$ set-entry-description 1 pay day
+$ ledger-entries set-description 1 pay day
 [exit 0]
 Entry 1 already has that description; nothing changed
 
-$ set-entry-description 9999 missing
+$ ledger-entries set-description 9999 missing
 [exit 1]
 Error: Entry 9999 not found
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -964,37 +969,37 @@ Savings               asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  -----------------------------------------------
-     47  2026-12-06 12:18  set-entry-description 1: salary → pay day                           journal_entries 1: description salary → pay day
-     46  2026-12-06 12:18  move-account Holiday: Savings → -                                   accounts 9: parent_id 8 → -
-     45  2026-12-06 12:18  set-account-iban Depot: - → not-an-iban                             accounts 2: iban - → not-an-iban
-     44  2026-12-06 12:18  set-account-iban Depot: DE44500105175407324931 → -                  accounts 2: iban DE44500105175407324931 → -
-     43  2026-12-06 12:18  set-account-iban Depot: - → DE44500105175407324931                  accounts 2: iban - → DE44500105175407324931
-     42  2026-12-06 12:18  rename-account Rent → Housing                                       accounts 5: name Rent → Housing
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                             prices 1 created
+     47  2026-12-06 12:18  ledger-entries set-description 1: salary → pay day                           journal_entries 1: description salary → pay day
+     46  2026-12-06 12:18  account move Holiday: Savings → -                                   accounts 9: parent_id 8 → -
+     45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                             accounts 2: iban - → not-an-iban
+     44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -                  accounts 2: iban DE44500105175407324931 → -
+     43  2026-12-06 12:18  account set-iban Depot: - → DE44500105175407324931                  accounts 2: iban - → DE44500105175407324931
+     42  2026-12-06 12:18  account rename Rent → Housing                                       accounts 5: name Rent → Housing
+     41  2026-12-06 12:18  price fetch (2 closes)                                             prices 1 created
                                                                                                prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                         price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
-     35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
+     35  2026-12-06 12:18  classification-rules run (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
-     34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     34  2026-12-06 12:18  classification-rules load (1 added, 0 retired, 0 changed)                         rules 1 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -1004,12 +1009,12 @@ $ list-operations
                                                                                                classifications 3 created
                                                                                                journal_entries 13 created
                                                                                                classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                        cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                    cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                               cap_entries 1 created
-     26  2026-12-06 12:18  add-group Trip                                                      split_groups 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday          sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday          sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                        cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                    cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                               cap_entries 1 created
+     26  2026-12-06 12:18  split-group add Trip                                                      split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                       journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                journal_entries 8 created
      23  2026-12-06 12:18  record 2026-04-01 sell X1 6                                         journal_entries 7 created
@@ -1019,26 +1024,26 @@ $ list-operations
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                         journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                          journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                       journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                            state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                 state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                               units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                         units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                         units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                         units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                        units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                 accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                 accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                   accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                  accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                    accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                               accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                  accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                   accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                accounts 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                            state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                 state_entries 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                               units 5 created
+     13  2026-12-06 12:18  unit add X3                                                         units 4 created
+     12  2026-12-06 12:18  unit add X2                                                         units 3 created
+     11  2026-12-06 12:18  unit add X1                                                         units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                        units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                 accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                 accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                   accounts 7 created
+      6  2026-12-06 12:18  account add People                                                  accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                    accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                               accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                  accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                   accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                accounts 1 created
 
 $ undo
 [exit 0]
-Undid group 47: set-entry-description 1: salary → pay day
+Undid group 47: ledger-entries set-description 1: salary → pay day
 
 $ undo 9999
 [exit 1]
@@ -1046,7 +1051,7 @@ Error: No group 9999
 
 $ redo
 [exit 0]
-Redid group 47: set-entry-description 1: salary → pay day
+Redid group 47: ledger-entries set-description 1: salary → pay day
 
 $ redo
 [exit 1]
@@ -1054,110 +1059,110 @@ Error: Nothing to redo
 
 $ undo
 [exit 0]
-Undid group 47: set-entry-description 1: salary → pay day
+Undid group 47: ledger-entries set-description 1: salary → pay day
 
 $ undo
 [exit 0]
-Undid group 46: move-account Holiday: Savings → -
+Undid group 46: account move Holiday: Savings → -
 
 $ undo
 [exit 0]
-Undid group 45: set-account-iban Depot: - → not-an-iban
+Undid group 45: account set-iban Depot: - → not-an-iban
 
 $ undo
 [exit 0]
-Undid group 44: set-account-iban Depot: DE44500105175407324931 → -
+Undid group 44: account set-iban Depot: DE44500105175407324931 → -
 
 $ undo
 [exit 0]
-Undid group 43: set-account-iban Depot: - → DE44500105175407324931
+Undid group 43: account set-iban Depot: - → DE44500105175407324931
 
 $ undo
 [exit 0]
-Undid group 42: rename-account Rent → Housing
+Undid group 42: account rename Rent → Housing
 
 $ undo
 [exit 0]
-Undid group 41: fetch-prices (2 closes)
+Undid group 41: price fetch (2 closes)
 
 $ undo
 [exit 0]
-Undid group 40: set-price-source X2 file X2
+Undid group 40: price set-source X2 file X2
 
 $ undo
 [exit 0]
-Undid group 39: set-price-source X1 file X1
+Undid group 39: price set-source X1 file X1
 
 $ undo
 [exit 0]
-Undid group 38: unsplit-line 11
+Undid group 38: ledger-entries unsplit 11
 
 $ undo
 [exit 0]
-Undid group 37: split-line 11 (1 shares)
+Undid group 37: ledger-entries split 11 (1 shares)
 
 $ undo
 [exit 0]
-Undid group 36: reclassify 10 → Rent
+Undid group 36: ledger-entries reclassify 10 → Rent
 
 $ redo
 [exit 0]
-Redid group 36: reclassify 10 → Rent
+Redid group 36: ledger-entries reclassify 10 → Rent
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                        undo          change
 -------  ----------------  -----------------------------------------------------------  ------------  -----------------------------------------------
-     62  2026-12-06 12:18  redo 36: reclassify 10 → Rent                                              journal_entries 18 restored
+     62  2026-12-06 12:18  redo 36: ledger-entries reclassify 10 → Rent                                              journal_entries 18 restored
                                                                                                       classifications 1: final_account_id 10 → 5
                                                                                                       classifications 1: corrected False → True
-     61  2026-12-06 12:18  undo 36: reclassify 10 → Rent                                undone by 62  classifications 1: final_account_id 5 → 10
+     61  2026-12-06 12:18  undo 36: ledger-entries reclassify 10 → Rent                                undone by 62  classifications 1: final_account_id 5 → 10
                                                                                                       classifications 1: corrected True → False
                                                                                                       journal_entries 18 deleted
-     60  2026-12-06 12:18  undo 37: split-line 11 (1 shares)                                          splits 1: group_id 1 → -
+     60  2026-12-06 12:18  undo 37: ledger-entries split 11 (1 shares)                                          splits 1: group_id 1 → -
                                                                                                       splits 1 deleted
                                                                                                       journal_entries 19 deleted
-     59  2026-12-06 12:18  undo 38: unsplit-line 11                                                   splits 1: adjusting_entry_id - → 19
+     59  2026-12-06 12:18  undo 38: ledger-entries unsplit 11                                                   splits 1: adjusting_entry_id - → 19
                                                                                                       journal_entries 20 deleted
-     58  2026-12-06 12:18  undo 39: set-price-source X1 file X1                                       price_bindings 1 deleted
-     57  2026-12-06 12:18  undo 40: set-price-source X2 file X2                                       price_bindings 2 deleted
-     56  2026-12-06 12:18  undo 41: fetch-prices (2 closes)                                           prices 2 deleted
+     58  2026-12-06 12:18  undo 39: price set-source X1 file X1                                       price_bindings 1 deleted
+     57  2026-12-06 12:18  undo 40: price set-source X2 file X2                                       price_bindings 2 deleted
+     56  2026-12-06 12:18  undo 41: price fetch (2 closes)                                           prices 2 deleted
                                                                                                       prices 1 deleted
-     55  2026-12-06 12:18  undo 42: rename-account Rent → Housing                                     accounts 5: name Housing → Rent
-     54  2026-12-06 12:18  undo 43: set-account-iban Depot: - → DE44500105175407324931                accounts 2: iban DE44500105175407324931 → -
-     53  2026-12-06 12:18  undo 44: set-account-iban Depot: DE44500105175407324931 → -                accounts 2: iban - → DE44500105175407324931
-     52  2026-12-06 12:18  undo 45: set-account-iban Depot: - → not-an-iban                           accounts 2: iban not-an-iban → -
-     51  2026-12-06 12:18  undo 46: move-account Holiday: Savings → -                                 accounts 9: parent_id - → 8
-     50  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description pay day → salary
-     49  2026-12-06 12:18  redo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description salary → pay day
-     48  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day           undone by 49  journal_entries 1: description pay day → salary
-     47  2026-12-06 12:18  set-entry-description 1: salary → pay day                    undone by 50  journal_entries 1: description salary → pay day
-     46  2026-12-06 12:18  move-account Holiday: Savings → -                            undone by 51  accounts 9: parent_id 8 → -
-     45  2026-12-06 12:18  set-account-iban Depot: - → not-an-iban                      undone by 52  accounts 2: iban - → not-an-iban
-     44  2026-12-06 12:18  set-account-iban Depot: DE44500105175407324931 → -           undone by 53  accounts 2: iban DE44500105175407324931 → -
-     43  2026-12-06 12:18  set-account-iban Depot: - → DE44500105175407324931           undone by 54  accounts 2: iban - → DE44500105175407324931
-     42  2026-12-06 12:18  rename-account Rent → Housing                                undone by 55  accounts 5: name Rent → Housing
-     41  2026-12-06 12:18  fetch-prices (2 closes)                                      undone by 56  prices 1 created
+     55  2026-12-06 12:18  undo 42: account rename Rent → Housing                                     accounts 5: name Housing → Rent
+     54  2026-12-06 12:18  undo 43: account set-iban Depot: - → DE44500105175407324931                accounts 2: iban DE44500105175407324931 → -
+     53  2026-12-06 12:18  undo 44: account set-iban Depot: DE44500105175407324931 → -                accounts 2: iban - → DE44500105175407324931
+     52  2026-12-06 12:18  undo 45: account set-iban Depot: - → not-an-iban                           accounts 2: iban not-an-iban → -
+     51  2026-12-06 12:18  undo 46: account move Holiday: Savings → -                                 accounts 9: parent_id - → 8
+     50  2026-12-06 12:18  undo 47: ledger-entries set-description 1: salary → pay day                         journal_entries 1: description pay day → salary
+     49  2026-12-06 12:18  redo 47: ledger-entries set-description 1: salary → pay day                         journal_entries 1: description salary → pay day
+     48  2026-12-06 12:18  undo 47: ledger-entries set-description 1: salary → pay day           undone by 49  journal_entries 1: description pay day → salary
+     47  2026-12-06 12:18  ledger-entries set-description 1: salary → pay day                    undone by 50  journal_entries 1: description salary → pay day
+     46  2026-12-06 12:18  account move Holiday: Savings → -                            undone by 51  accounts 9: parent_id 8 → -
+     45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                      undone by 52  accounts 2: iban - → not-an-iban
+     44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -           undone by 53  accounts 2: iban DE44500105175407324931 → -
+     43  2026-12-06 12:18  account set-iban Depot: - → DE44500105175407324931           undone by 54  accounts 2: iban - → DE44500105175407324931
+     42  2026-12-06 12:18  account rename Rent → Housing                                undone by 55  accounts 5: name Rent → Housing
+     41  2026-12-06 12:18  price fetch (2 closes)                                      undone by 56  prices 1 created
                                                                                                       prices 2 created
-     40  2026-12-06 12:18  set-price-source X2 file X2                                  undone by 57  price_bindings 2 created
-     39  2026-12-06 12:18  set-price-source X1 file X1                                  undone by 58  price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                              undone by 59  journal_entries 20 created
+     40  2026-12-06 12:18  price set-source X2 file X2                                  undone by 57  price_bindings 2 created
+     39  2026-12-06 12:18  price set-source X1 file X1                                  undone by 58  price_bindings 1 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                              undone by 59  journal_entries 20 created
                                                                                                       splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                     undone by 60  journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                     undone by 60  journal_entries 19 created
                                                                                                       splits 1 created
                                                                                                       splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                       journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                       journal_entries 18 created
                                                                                                       classifications 1: final_account_id 10 → 5
                                                                                                       classifications 1: corrected False → True
-     35  2026-12-06 12:18  classify-rules (1 lines)                                                   journal_entries 17 created
+     35  2026-12-06 12:18  classification-rules run (1 lines)                                                   journal_entries 17 created
                                                                                                       classifications 2: rerun_rule_id - → 1
                                                                                                       classifications 2: final_account_id 10 → 4
-     34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                                rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                               journal_entries 14 created
+     34  2026-12-06 12:18  classification-rules load (1 added, 0 retired, 0 changed)                                rules 1 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                               journal_entries 14 created
                                                                                                       journal_entries 15 created
                                                                                                       journal_entries 16 created
                                                                                                       classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                                      accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                                      accounts 10 created
                                                                                                       accounts 11 created
                                                                                                       journal_entries 10 created
                                                                                                       classifications 1 created
@@ -1167,12 +1172,12 @@ $ list-operations
                                                                                                       classifications 3 created
                                                                                                       journal_entries 13 created
                                                                                                       classifications 4 created
-     31  2026-12-06 12:18  set-sampling-rules mid-month: day 15; salary: last workday                 sampling_rule_lists 3 created
-     30  2026-12-06 12:18  set-sampling-rules mid-month: day 10; salary: last workday                 sampling_rule_lists 2 created
-     29  2026-12-06 12:18  end-cap Rent from 2026-05-01                                               cap_entries 3 created
-     28  2026-12-06 12:18  set-cap Rent 950 from 2026-01-01                                           cap_entries 2 created
-     27  2026-12-06 12:18  set-cap Groceries 100 from 2026-01-01                                      cap_entries 1 created
-     26  2026-12-06 12:18  add-group Trip                                                             split_groups 1 created
+     31  2026-12-06 12:18  net-worth-sampling set mid-month: day 15; salary: last workday                 sampling_rule_lists 3 created
+     30  2026-12-06 12:18  net-worth-sampling set mid-month: day 10; salary: last workday                 sampling_rule_lists 2 created
+     29  2026-12-06 12:18  spending-cap end Rent from 2026-05-01                                               cap_entries 3 created
+     28  2026-12-06 12:18  spending-cap set Rent 950 from 2026-01-01                                           cap_entries 2 created
+     27  2026-12-06 12:18  spending-cap set Groceries 100 from 2026-01-01                                      cap_entries 1 created
+     26  2026-12-06 12:18  split-group add Trip                                                             split_groups 1 created
      25  2026-12-06 12:18  record 2026-03-06 dinner 45.5                                              journal_entries 9 created
      24  2026-12-06 12:18  record-split 2026-03-05 Groceries and gift (3 lines)                       journal_entries 8 created
      23  2026-12-06 12:18  record 2026-04-01 sell X1 6                                                journal_entries 7 created
@@ -1182,24 +1187,24 @@ $ list-operations
      19  2026-12-06 12:18  record 2026-01-10 buy X1 10                                                journal_entries 3 created
      18  2026-12-06 12:18  record 2026-01-03 rent 900                                                 journal_entries 2 created
      17  2026-12-06 12:18  record 2026-01-02 salary 3000                                              journal_entries 1 created
-     16  2026-12-06 12:18  move-state 2026-03-01 NW                                                   state_entries 2 created
-     15  2026-12-06 12:18  move-state start BY                                                        state_entries 1 created
-     14  2026-12-06 12:18  add-unit DE0005190003                                                      units 5 created
-     13  2026-12-06 12:18  add-unit X3                                                                units 4 created
-     12  2026-12-06 12:18  add-unit X2                                                                units 3 created
-     11  2026-12-06 12:18  add-unit X1                                                                units 2 created
-     10  2026-12-06 12:18  add-unit EUR                                                               units 1 created
-      9  2026-12-06 12:18  add-account Holiday                                                        accounts 9 created
-      8  2026-12-06 12:18  add-account Savings                                                        accounts 8 created
-      7  2026-12-06 12:18  add-account Alice                                                          accounts 7 created
-      6  2026-12-06 12:18  add-account People                                                         accounts 6 created
-      5  2026-12-06 12:18  add-account Rent                                                           accounts 5 created
-      4  2026-12-06 12:18  add-account Groceries                                                      accounts 4 created
-      3  2026-12-06 12:18  add-account Salary                                                         accounts 3 created
-      2  2026-12-06 12:18  add-account Depot                                                          accounts 2 created
-      1  2026-12-06 12:18  add-account Checking                                                       accounts 1 created
+     16  2026-12-06 12:18  workday-calendar set 2026-03-01 NW                                                   state_entries 2 created
+     15  2026-12-06 12:18  workday-calendar set start BY                                                        state_entries 1 created
+     14  2026-12-06 12:18  unit add DE0005190003                                                      units 5 created
+     13  2026-12-06 12:18  unit add X3                                                                units 4 created
+     12  2026-12-06 12:18  unit add X2                                                                units 3 created
+     11  2026-12-06 12:18  unit add X1                                                                units 2 created
+     10  2026-12-06 12:18  unit add EUR                                                               units 1 created
+      9  2026-12-06 12:18  account add Holiday                                                        accounts 9 created
+      8  2026-12-06 12:18  account add Savings                                                        accounts 8 created
+      7  2026-12-06 12:18  account add Alice                                                          accounts 7 created
+      6  2026-12-06 12:18  account add People                                                         accounts 6 created
+      5  2026-12-06 12:18  account add Rent                                                           accounts 5 created
+      4  2026-12-06 12:18  account add Groceries                                                      accounts 4 created
+      3  2026-12-06 12:18  account add Salary                                                         accounts 3 created
+      2  2026-12-06 12:18  account add Depot                                                          accounts 2 created
+      1  2026-12-06 12:18  account add Checking                                                       accounts 1 created
 
-$ list-accounts
+$ account list
 [exit 0]
 account               type     iban
 --------------------  -------  ----------------------
@@ -1215,17 +1220,17 @@ Savings/              asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ set-cap --from yesterday Groceries 50 day 1
+$ spending-cap set --from yesterday Groceries 50 day 1
 [exit 2]
-Usage: cli set-cap [OPTIONS] ACCOUNT AMOUNT RULE
-Try 'cli set-cap --help' for help.
+Usage: cli spending-cap set [OPTIONS] ACCOUNT AMOUNT RULE
+Try 'cli spending-cap set --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ move-state --from yesterday BY
+$ workday-calendar set --from yesterday BY
 [exit 2]
-Usage: cli move-state [OPTIONS] STATE
-Try 'cli move-state --help' for help.
+Usage: cli workday-calendar set [OPTIONS] STATE
+Try 'cli workday-calendar set --help' for help.
 
 Error: Invalid value for '--from': 'yesterday' is not start or a date YYYY-MM-DD
 

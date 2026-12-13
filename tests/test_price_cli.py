@@ -1,6 +1,6 @@
 """Layer 3 — CLI through `CliRunner`.
 
-`set-price-source` and `fetch-prices` (issues 029-033), design §5, §6.7, §15. `kohle.app.cli.cli.load_price_plugins` monkeypatched, as in the importer CLI tests.
+`price set-source` and `price fetch` (issues 029-033), design §5, §6.7, §15. `kohle.app.cli.cli.load_price_plugins` monkeypatched, as in the importer CLI tests.
 """
 
 from collections.abc import Sequence
@@ -54,7 +54,7 @@ def ledger(session_factory: sessionmaker) -> sessionmaker:
 
 def _set_price_source(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch, *args: str):
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", lambda: {"fake": _FakeFetcher()})
-    return CliRunner().invoke(cli, ["set-price-source", *args], obj=ledger)
+    return CliRunner().invoke(cli, ["price", "set-source", *args], obj=ledger)
 
 
 def test_set_price_source_success(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,12 +107,12 @@ def _hold(session_factory: sessionmaker, *identifiers: str) -> None:
 
 def _fetch_prices(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", lambda: {"file": FilePriceFetcher()})
-    return CliRunner().invoke(cli, ["fetch-prices"], obj=ledger)
+    return CliRunner().invoke(cli, ["price", "fetch"], obj=ledger)
 
 
 def _bind(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch, unit: str, symbol: str) -> None:
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", lambda: {"file": FilePriceFetcher()})
-    result = CliRunner().invoke(cli, ["set-price-source", unit, "file", symbol], obj=ledger)
+    result = CliRunner().invoke(cli, ["price", "set-source", unit, "file", symbol], obj=ledger)
     assert result.exit_code == 0, result.output
 
 
@@ -231,7 +231,7 @@ def _alpha_fetch(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch, fake: _A
     plugin = AlphaVantagePriceFetcher(http_get=fake, sleep=lambda _seconds: None)
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", lambda: {"alphavantage": plugin})
     monkeypatch.setenv("KOHLE_ALPHAVANTAGE_KEY", "TESTKEY")
-    return CliRunner().invoke(cli, ["fetch-prices"], obj=ledger)
+    return CliRunner().invoke(cli, ["price", "fetch"], obj=ledger)
 
 
 def _bind_alpha(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -240,7 +240,7 @@ def _bind_alpha(ledger: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
     _hold(ledger, "X1", "X2")
     monkeypatch.setattr("kohle.app.cli.cli.load_price_plugins", lambda: {"alphavantage": AlphaVantagePriceFetcher()})
     for unit, symbol in (("X1", "A"), ("X2", "B")):
-        result = CliRunner().invoke(cli, ["set-price-source", unit, "alphavantage", symbol], obj=ledger)
+        result = CliRunner().invoke(cli, ["price", "set-source", unit, "alphavantage", symbol], obj=ledger)
         assert result.exit_code == 0, result.output
 
 

@@ -172,7 +172,7 @@ def test_a_failing_plugin_writes_nothing(
     )
 
     result = CliRunner().invoke(
-        cli, ["import-statement", "kohle-simple-broker", "Checking", str(statement)], obj=session_factory
+        cli, ["import", "kohle-simple-broker", "Checking", str(statement)], obj=session_factory
     )
 
     assert result.exit_code != 0

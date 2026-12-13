@@ -1,4 +1,4 @@
-"""Layer 2/3 — classify-rules (design §17.7)."""
+"""Layer 2/3 — `kohle-cli classification-rules run` (design §17.7)."""
 
 from datetime import date
 from decimal import Decimal
@@ -51,8 +51,8 @@ class _Ledger:
         self.runner = CliRunner()
         for name, kind in (("Cash", "asset"), ("Groceries", "expense"), ("Rent", "expense"),
                            ("Household", "expense"), ("Savings", "expense"), (BUCKET, "expense")):
-            self.cli("add-account", name, "--type", kind)
-        self.cli("add-unit", "EUR", "Euro", "--kind", "currency")
+            self.cli("account", "add", name, "--type", kind)
+        self.cli("unit", "add", "EUR", "Euro", "--kind", "currency")
         self._batches = 0
 
     def cli(self, *argv: str, **kwargs):
@@ -61,7 +61,7 @@ class _Ledger:
     def apply_rules(self, text: str) -> None:
         path = self.tmp_path / "rules.toml"
         path.write_text(text)
-        result = self.cli("apply-rules", str(path), "--yes")
+        result = self.cli("classification-rules", "load", str(path), "--yes")
         assert result.exit_code == 0, result.output
 
     def import_rows(self, *rows: tuple[str, str, int | str]) -> None:
@@ -88,7 +88,7 @@ class _Ledger:
         statement = self.tmp_path / f"statement-{self._batches}.csv"
         statement.write_text("")
         self._batches += 1
-        result = self.cli("import-statement", "fake", "Cash", str(statement))
+        result = self.cli("import", "fake", "Cash", str(statement))
         assert result.exit_code == 0, result.output
 
     def entry_id(self, description: str) -> int:
@@ -154,9 +154,9 @@ def test_only_lines_that_fell_through_at_import_and_are_untouched_are_moved(ledg
         ("r7", "BUCKETONLY", -60),
     )
     AddAccount(ledger.sf()).execute(PEOPLE_ROOT, AccountType.asset)
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), "Rent").exit_code == 0
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), BUCKET).exit_code == 0
-    # An existing splits row is what makes reclassify refuse a line, and so
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), "Rent").exit_code == 0
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), BUCKET).exit_code == 0
+    # An existing splits row is what makes ledger-entries reclassify refuse a line, and so
     # what the candidate query must also leave alone.
     with ledger.sf() as session:
         session.add(Split(journal_entry_id=ledger.entry_id("SPLIT"), adjusting_entry_id=None))
@@ -166,7 +166,7 @@ def test_only_lines_that_fell_through_at_import_and_are_untouched_are_moved(ledg
         ("Rent", "ALREADY"), ("Groceries", "MOVEME"), (BUCKET, "BUCKETONLY"),
     ))
 
-    result = ledger.cli("classify-rules", "--yes")
+    result = ledger.cli("classification-rules", "run", "--yes")
 
     assert result.exit_code == 0, result.output
     assert ledger.rerun_descriptions() == {"MOVEME", "ALREADY"}
@@ -176,7 +176,7 @@ def test_only_lines_that_fell_through_at_import_and_are_untouched_are_moved(ledg
     assert ledger.classification("HUMAN")["final"] == BUCKET
     assert ledger.classification("SPLIT")["final"] == BUCKET
     assert ledger.classification("BUCKETONLY")["final"] == BUCKET
-    again = ledger.cli("classify-rules", "--yes")
+    again = ledger.cli("classification-rules", "run", "--yes")
     assert again.output == "No unclassified line matches a rule\n"
 
 
@@ -185,7 +185,7 @@ def test_a_move_is_recorded_without_touching_proposed_matched_or_corrected(ledge
     ledger.apply_rules(_rules_file(("Groceries", "MOVEME")))
     before = ledger.classification("MOVEME")
 
-    assert ledger.cli("classify-rules", "--yes").exit_code == 0
+    assert ledger.cli("classification-rules", "run", "--yes").exit_code == 0
 
     after = ledger.classification("MOVEME")
     assert before == {"proposed": BUCKET, "matched": None, "final": BUCKET, "corrected": False, "rerun": None}
@@ -199,8 +199,8 @@ def test_the_correcting_entry_is_dated_at_the_original_and_balances_as_reclassif
     ledger.import_rows(("r1", "MOVEME", -40), ("r2", "HUMAN", -40))
     ledger.apply_rules(_rules_file(("Groceries", "MOVEME")))
 
-    assert ledger.cli("classify-rules", "--yes").exit_code == 0
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), "Groceries").exit_code == 0
+    assert ledger.cli("classification-rules", "run", "--yes").exit_code == 0
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), "Groceries").exit_code == 0
 
     with ledger.sf() as session:
         original = session.query(JournalEntry).filter(JournalEntry.description == "MOVEME").one()
@@ -213,12 +213,12 @@ def test_the_correcting_entry_is_dated_at_the_original_and_balances_as_reclassif
 def test_a_moved_line_can_still_be_reclassified_and_split(ledger: _Ledger) -> None:
     ledger.import_rows(("r1", "MOVEME", -40), ("r2", "ALSO", -40))
     ledger.apply_rules(_rules_file(("Groceries", "MOVEME"), ("Household", "ALSO")))
-    assert ledger.cli("classify-rules", "--yes").exit_code == 0
+    assert ledger.cli("classification-rules", "run", "--yes").exit_code == 0
     assert AddAccount(ledger.sf()).execute(PEOPLE_ROOT, AccountType.asset).is_ok
     assert AddAccount(ledger.sf()).execute("Anna", AccountType.asset, None, PEOPLE_ROOT).is_ok
 
-    reclassified = ledger.cli("reclassify", str(ledger.entry_id("MOVEME")), "Rent")
-    split = ledger.cli("split-line", str(ledger.entry_id("ALSO")), "--mine", "15", "--share", "Anna:25")
+    reclassified = ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("MOVEME")), "Rent")
+    split = ledger.cli("ledger-entries", "split", str(ledger.entry_id("ALSO")), "--mine", "15", "--share", "Anna:25")
 
     assert reclassified.exit_code == 0, reclassified.output
     assert split.exit_code == 0, split.output
@@ -244,7 +244,7 @@ def test_an_amount_and_direction_rule_matches_a_past_outgoing_line_as_at_import(
         'amount = { min = 1500 }\ndirection = "out"\n'
     )
 
-    result = ledger.cli("classify-rules", "--yes")
+    result = ledger.cli("classification-rules", "run", "--yes")
 
     assert result.exit_code == 0, result.output
     assert ledger.classification("Transfer 500")["final"] == "Household"
@@ -262,7 +262,7 @@ def test_one_operation_group_holds_every_write(ledger: _Ledger) -> None:
     _moves_ready(ledger)
     groups = ledger.count(OperationGroup)
 
-    assert ledger.cli("classify-rules", "--yes").exit_code == 0
+    assert ledger.cli("classification-rules", "run", "--yes").exit_code == 0
 
     assert ledger.count(OperationGroup) == groups + 1
     with ledger.sf() as session:
@@ -318,7 +318,7 @@ def test_a_target_that_gained_a_child_fails_at_plan_before_any_preview(ledger: _
     add_child_below_the_use_case(ledger.sf(), "Food", "Groceries")
 
     planned = PlanClassifyRules(ledger.sf()).execute()
-    cli_result = ledger.cli("classify-rules", "--yes")
+    cli_result = ledger.cli("classification-rules", "run", "--yes")
 
     assert isinstance(planned.unwrap_err(), PostingToNonLeafAccount)
     assert cli_result.exit_code == 1
@@ -332,7 +332,7 @@ def test_the_preview_lists_each_move_and_declining_writes_nothing(ledger: _Ledge
     entries = ledger.count(JournalEntry)
     groups = ledger.count(OperationGroup)
 
-    result = ledger.cli("classify-rules", input="n\n")
+    result = ledger.cli("classification-rules", "run", input="n\n")
 
     assert result.exit_code == 1
     assert result.output.splitlines()[0].split() == ["entry_id", "date", "description", "amount", "from", "to", "rule"]
@@ -346,10 +346,10 @@ def test_the_preview_lists_each_move_and_declining_writes_nothing(ledger: _Ledge
 
 
 def test_confirming_applies_and_an_empty_plan_says_so(ledger: _Ledger) -> None:
-    assert ledger.cli("classify-rules").output == "No unclassified line matches a rule\n"
+    assert ledger.cli("classification-rules", "run").output == "No unclassified line matches a rule\n"
     _moves_ready(ledger)
 
-    result = ledger.cli("classify-rules", input="y\n")
+    result = ledger.cli("classification-rules", "run", input="y\n")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-1] == "Moved 2 line(s)"

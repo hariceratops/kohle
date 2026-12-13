@@ -1,4 +1,4 @@
-"""Layer 2 — import-statement end to end for transfers (issues 126-128). Design §18.2-18.3."""
+"""Layer 2 — `kohle-cli import` end to end for transfers (issues 126-128). Design §18.2-18.3."""
 
 from datetime import date, timedelta
 
@@ -201,7 +201,7 @@ def test_a_leaf_asset_or_liability_counterpart_is_accepted(session: Session) -> 
         ("Salary", "rule 1, transfer: 'Salary' is an income account; a transfer's counterpart must be an own asset or liability account"),
         ("Unclassified Expense", "rule 1, transfer: 'Unclassified Expense' is an expense account"),
         ("Unclassified Income", "rule 1, transfer: 'Unclassified Income' is an income account"),
-        ("Alice", "rule 1, transfer: 'Alice' is a People account; money to or from a person stays with split-line"),
+        ("Alice", "rule 1, transfer: 'Alice' is a People account; money to or from a person stays with `kohle-cli ledger-entries split`"),
     ],
 )
 def test_a_counterpart_that_is_not_an_own_account_is_refused_naming_the_rule(
@@ -458,7 +458,7 @@ def test_a_fault_while_absorbing_leaves_nothing_written_and_no_group(
     assert session.query(Classification).count() == classifications
 
 
-# classify-rules (issue 128, design §6, §18.3)
+# `kohle-cli classification-rules run` (issue 128, design §6, §18.3)
 
 
 def _import_unruled(session: Session, cash_rows, statement_row, *, out_rows=None, in_rows=None) -> None:
@@ -511,7 +511,7 @@ def test_the_preview_shows_both_lines_with_a_kind_column(session: Session, cash_
     _apply(session, _transfer_rule("Savings")).unwrap()
     out_id = _by_kind(session, ClassificationKind.category)[0].journal_entry_id
 
-    result = CliRunner().invoke(cli, ["classify-rules"], obj=lambda: session, input="n\n")
+    result = CliRunner().invoke(cli, ["classification-rules", "run"], obj=lambda: session, input="n\n")
 
     lines = result.output.splitlines()
     assert lines[0].split() == ["entry_id", "date", "description", "amount", "from", "to", "rule", "kind"]

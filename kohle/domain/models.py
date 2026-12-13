@@ -295,7 +295,7 @@ class Classification(base, Archivable):
     The labelled record a later ML phase trains on, which is why it is written
     from the first line ever classified: it cannot be reconstructed from the
     ledger afterwards. At import both account columns hold the same value on
-    both paths — they diverge only when a human corrects the line or classify-rules
+    both paths — they diverge only when a human corrects the line or `kohle-cli classification-rules run`
     moves it (rerun_rule_id records which), and that
     divergence is the entire record, so they must not be collapsed into one.
     """
@@ -309,10 +309,10 @@ class Classification(base, Archivable):
     # meaningful value rather than a tombstone, which is why a removed rule is
     # retired rather than deleted.
     matched_rule_id: Mapped[int | None] = mapped_column(ForeignKey("rules.id"), nullable=True)
-    # The rule a classify-rules run moved this line with, set only on a line
+    # The rule a `kohle-cli classification-rules run` moved this line with, set only on a line
     # that fell through at import. Not folded into matched_rule_id:
     # proposed_account_id must stay where the import entry put the line,
-    # because reclassify and split-line find the original line through it.
+    # because `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` find the original line through it.
     rerun_rule_id: Mapped[int | None] = mapped_column(ForeignKey("rules.id"), nullable=True)
     final_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False)
     # Not derivable from proposed != final: correcting a line back onto the
@@ -380,7 +380,7 @@ class SplitGroup(base, Archivable):
 
     Deliberately thin: no date range, no member list, no owner — a trip's
     date range is derivable from its splits' entries and nothing in the
-    spec asks for it. Created explicitly (`add-group`) and looked up
+    spec asks for it. Created explicitly (`kohle-cli split-group add`) and looked up
     strictly, the same rule that stops a typo in `--from` from becoming a
     new account.
     """
@@ -438,7 +438,7 @@ class Split(base, Archivable):
 
 
 class Price(base, SoftDeletable):
-    """Fetched valuation for a unit on a date. Written by `fetch-prices` from
+    """Fetched valuation for a unit on a date. Written by `kohle-cli price fetch` from
     plugin results, read only by reporting — never by transaction recording.
     One row per unit per day, whatever the source."""
 
@@ -503,7 +503,7 @@ class Setting(base, SoftDeletable):
 
 
 class SamplingRuleList(base, SoftDeletable):
-    """The ledger's sampling rules, as the canonical text set-sampling-rules
+    """The ledger's sampling rules, as the canonical text `kohle-cli net-worth-sampling set`
     takes. The live row with the highest id applies to the whole history. Earlier
     rows are kept so the audit trail's creates still point at what was set;
     nothing reads them for sampling."""
@@ -533,7 +533,7 @@ class StateEntry(base, SoftDeletable):
 class CapEntry(base, SoftDeletable):
     """A spending cap on an expense account from `effective_from` onward, until
     the account's next entry. `amount` and `rule` both NULL: no cap from that
-    date (end-cap)."""
+    date (`kohle-cli spending-cap end`)."""
 
     __tablename__ = "cap_entries"
 

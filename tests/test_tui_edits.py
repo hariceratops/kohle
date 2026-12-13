@@ -46,9 +46,9 @@ def ledger(session_factory):
     with session_factory() as session:
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
-    assert cli(["add-account", "Checking", "--type", "asset"], session_factory).exit_code == 0
+    assert cli(["account", "add", "Checking", "--type", "asset"], session_factory).exit_code == 0
     for name in ("Food", "Groceris", "Home"):
-        assert cli(["add-account", name], session_factory).exit_code == 0
+        assert cli(["account", "add", name], session_factory).exit_code == 0
     return session_factory
 
 
@@ -401,7 +401,7 @@ def test_a_read_only_column_cannot_be_edited() -> None:
 
 def test_the_cell_editor_sits_over_the_cursor_cell_after_scrolling(session_factory) -> None:
     for i in range(30):
-        assert cli(["add-account", f"Account number {i:02d}", "--type", "asset"], session_factory).exit_code == 0
+        assert cli(["account", "add", f"Account number {i:02d}", "--type", "asset"], session_factory).exit_code == 0
     app = _app(session_factory)
 
     async def scenario(pilot: Pilot) -> None:
@@ -425,7 +425,7 @@ TODAY = date(2026, 3, 30)
 
 @pytest.fixture
 def statement(ledger):
-    assert cli(["add-account", "Groceries", "--type", "expense"], ledger).exit_code == 0
+    assert cli(["account", "add", "Groceries", "--type", "expense"], ledger).exit_code == 0
     for day, description in (("2026-03-05", "market"), ("2026-03-10", "bakery")):
         result = cli(["record", day, description, "12.50", "--from", "Checking", "--to", "Groceries"], ledger)
         assert result.exit_code == 0, result.output

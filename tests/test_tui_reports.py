@@ -22,17 +22,17 @@ from tests.tui_helpers import cli, drive, status, table, table_rows
 
 def _seed(session_factory, priced: bool = True) -> KohleApp:
     commands = [
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
     ]
     if priced:
         commands += [
-            ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
-            *(["add-unit", name, name, "--kind", "security"] for name in ("FRESH", "STALE", "NEVER", "INFY")),
+            ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
+            *(["unit", "add", name, name, "--kind", "security"] for name in ("FRESH", "STALE", "NEVER", "INFY")),
             ["record", "2026-01-02", "Remit", "90000", "--from", "Girokonto", "--to", "Demat", "--to-unit", "INR", "--total", "1000"],
             ["record", "2026-01-03", "Buy", "10", "--from", "Opening", "--to", "Demat", "--to-unit", "FRESH", "--total", "100"],
             ["record", "2026-01-03", "Buy", "3", "--from", "Opening", "--to", "Demat", "--to-unit", "STALE", "--total", "150"],
@@ -59,7 +59,7 @@ def _seed(session_factory, priced: bool = True) -> KohleApp:
 
 
 def _cli_lines(session_factory) -> list[str]:
-    return cli(["net-worth"], session_factory).output.splitlines()
+    return cli(["report", "net-worth"], session_factory).output.splitlines()
 
 
 def _statuses(lines: list[str]) -> dict[str, str]:
@@ -138,19 +138,19 @@ BUDGET_TODAY = date(2026, 2, 12)
 
 def _seed_budget(session_factory) -> KohleApp:
     commands = [
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Unclassified Expense"],
-        ["add-account", "Food"],
-        ["add-account", "Bakery", "--parent", "Food"],
-        ["add-account", "Groceries"],
-        ["add-account", "Fun"],
-        ["add-account", "Cash", "--type", "asset"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["move-state", "--from", "start", "BY"],
-        ["set-cap", "Food", "300", "day 1", "--from", "2026-01-01"],
-        ["set-cap", "Groceries", "100", "every 2 weeks from 2026-01-02", "--from", "2026-01-01"],
-        ["set-cap", "Fun", "50", "day 1", "--from", "2026-01-01"],
-        ["end-cap", "Fun", "--from", "2026-02-05"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Unclassified Expense"],
+        ["account", "add", "Food"],
+        ["account", "add", "Bakery", "--parent", "Food"],
+        ["account", "add", "Groceries"],
+        ["account", "add", "Fun"],
+        ["account", "add", "Cash", "--type", "asset"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01"],
+        ["spending-cap", "set", "Groceries", "100", "every 2 weeks from 2026-01-02", "--from", "2026-01-01"],
+        ["spending-cap", "set", "Fun", "50", "day 1", "--from", "2026-01-01"],
+        ["spending-cap", "end", "Fun", "--from", "2026-02-05"],
         ["record", "2026-01-05", "x", "100", "--from", "Cash", "--to", "Bakery"],
         ["record", "2026-02-10", "x", "950", "--from", "Cash", "--to", "Bakery"],
         ["record", "2026-01-20", "x", "130", "--from", "Cash", "--to", "Groceries"],
@@ -165,7 +165,7 @@ def _seed_budget(session_factory) -> KohleApp:
 
 def _cli_budget(session_factory, *args: str) -> list[list[str]]:
     with time_machine.travel(BUDGET_TODAY, tick=True):
-        output = cli(["budget", *args], session_factory).output
+        output = cli(["report", "budget", *args], session_factory).output
     return [re.split(r"\s{2,}", line.strip()) for line in output.splitlines()[2:]]
 
 
@@ -241,7 +241,7 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         assert status(app) == "to: 2026-02-13 is after today"
         assert view.bar.end_input.has_class("-refused")
         assert not view.bar.start_input.has_class("-refused")
-        refused = cli(["budget", "--to", "2026-02-13"], session_factory)
+        refused = cli(["report", "budget", "--to", "2026-02-13"], session_factory)
         assert "Invalid value for --to: 2026-02-13 is after today" in refused.output
 
         view.bar.start_input.value = "2026-02-02"
@@ -249,7 +249,7 @@ def test_budget_range_refusals_are_shown(session_factory) -> None:
         await pilot.press("enter")
         await pilot.pause()
         assert status(app) == "from: 2026-02-02 is after the last date 2026-02-01"
-        refused = cli(["budget", "--from", "2026-02-02", "--to", "2026-02-01"], session_factory)
+        refused = cli(["report", "budget", "--from", "2026-02-02", "--to", "2026-02-01"], session_factory)
         assert "Invalid value for --from: 2026-02-02 is after the last date 2026-02-01" in refused.output
 
         view.bar.start_input.value = "2026-13-01"

@@ -11,7 +11,7 @@ from kohle.domain.domain_errors import (
     ParentHasPostings,
 )
 from kohle.domain.models import Account, AccountType
-from kohle.use_cases.accounts import AddAccount, ListAccount, ListChildAccounts
+from kohle.use_cases.accounts import AddAccount, ListAccount
 from kohle.use_cases.journal import RecordSimpleEntry
 from kohle.use_cases.operations import Change, ListOperations
 
@@ -27,7 +27,7 @@ def test_add_account_success(session: Session) -> None:
     operations = ListOperations(session).execute()
     assert operations.is_ok
     (group,) = operations.unwrap()
-    assert (group.group_id, group.label, group.undoable) == (1, "add-account Alice", True)
+    assert (group.group_id, group.label, group.undoable) == (1, "account add Alice", True)
     assert group.changes == [Change("accounts", 1, "create", None, None, None)]
 
 
@@ -61,10 +61,6 @@ def test_add_virtual_account_under_parent(session: Session) -> None:
     AddAccount(session).execute("Checking", AccountType.asset, "DE1")
     result = AddAccount(session).execute("Holiday", AccountType.asset, None, "Checking")
     assert result.is_ok
-
-    children = ListChildAccounts(session).execute("Checking")
-    assert children.is_ok
-    assert [c.name for c in children.unwrap()] == ["Holiday"]
 
 
 def test_add_account_unknown_parent(session: Session) -> None:

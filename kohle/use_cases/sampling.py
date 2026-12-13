@@ -1,4 +1,4 @@
-"""The dates `net-worth-history` samples: roles, the stored rule list, and
+"""The dates `kohle-cli report net-worth-history` samples: roles, the stored rule list, and
 the sample dates it yields (design §7.2)."""
 
 from collections.abc import Callable, Sequence
@@ -103,7 +103,7 @@ class SetSamplingRules(UnitOfWork[str, SamplingRulesError]):
         canonical = render_sampling_rules(parsed.unwrap())
 
         def use_case(ctx: DbTransactionContext) -> Result[str, SamplingRulesError]:
-            ctx.label = f"set-sampling-rules {canonical}"
+            ctx.label = f"net-worth-sampling set {canonical}"
             written = set_rule_list_service(ctx, canonical)
             if written.is_err:
                 return Result.err(written.unwrap_err())

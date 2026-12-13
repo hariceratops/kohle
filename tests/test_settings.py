@@ -77,7 +77,7 @@ def test_invalid_set_writes_nothing(session_factory) -> None:
 
 
 def test_list_settings_command_prints_unset(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["list-settings"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["setting", "list"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "colour = (unset)" in result.output
@@ -96,18 +96,18 @@ def _counts(session_factory) -> tuple[int, int, int]:
 
 def test_set_setting_command_stores_and_lists(session_factory) -> None:
     runner = CliRunner()
-    result = runner.invoke(cli, ["set-setting", "colour", "red"], obj=session_factory)
+    result = runner.invoke(cli, ["setting", "set", "colour", "red"], obj=session_factory)
 
     assert result.exit_code == 0
     assert "Set colour to red" in result.output
-    listed = runner.invoke(cli, ["list-settings"], obj=session_factory)
+    listed = runner.invoke(cli, ["setting", "list"], obj=session_factory)
     assert "colour = red" in listed.output
 
 
 def test_set_setting_audits_create_then_update_in_new_group(session_factory) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["set-setting", "colour", "red"], obj=session_factory)
-    runner.invoke(cli, ["set-setting", "colour", "blue"], obj=session_factory)
+    runner.invoke(cli, ["setting", "set", "colour", "red"], obj=session_factory)
+    runner.invoke(cli, ["setting", "set", "colour", "blue"], obj=session_factory)
 
     with session_factory() as s:
         ops = s.query(Operation).order_by(Operation.id).all()
@@ -116,24 +116,24 @@ def test_set_setting_audits_create_then_update_in_new_group(session_factory) -> 
             ("settings", "update"),
         ]
         assert ops[0].group_id != ops[1].group_id
-    listed = runner.invoke(cli, ["list-operations"], obj=session_factory)
+    listed = runner.invoke(cli, ["history"], obj=session_factory)
     assert listed.exit_code == 0
     assert "settings" in listed.output
 
 
 def test_set_setting_identical_value_adds_no_group(session_factory) -> None:
     runner = CliRunner()
-    runner.invoke(cli, ["set-setting", "colour", "red"], obj=session_factory)
+    runner.invoke(cli, ["setting", "set", "colour", "red"], obj=session_factory)
     before = _counts(session_factory)
 
-    result = runner.invoke(cli, ["set-setting", "colour", "red"], obj=session_factory)
+    result = runner.invoke(cli, ["setting", "set", "colour", "red"], obj=session_factory)
 
     assert result.exit_code == 0
     assert _counts(session_factory) == before
 
 
 def test_set_setting_unknown_key_changes_nothing(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["set-setting", "foo", "x"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["setting", "set", "foo", "x"], obj=session_factory)
 
     assert result.exit_code == 1
     assert "known settings: colour" in result.output
@@ -141,7 +141,7 @@ def test_set_setting_unknown_key_changes_nothing(session_factory) -> None:
 
 
 def test_set_setting_invalid_value_changes_nothing(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["set-setting", "colour", "XX"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["setting", "set", "colour", "XX"], obj=session_factory)
 
     assert result.exit_code == 1
     assert "one of red, blue" in result.output
@@ -149,8 +149,8 @@ def test_set_setting_invalid_value_changes_nothing(session_factory) -> None:
 
 
 def test_set_setting_state_points_to_move_state(session_factory) -> None:
-    result = CliRunner().invoke(cli, ["set-setting", "state", "BY"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["setting", "set", "state", "BY"], obj=session_factory)
 
     assert result.exit_code == 1
-    assert "move-state --from" in result.output
+    assert "workday-calendar set --from" in result.output
     assert _counts(session_factory) == (0, 0, 0)

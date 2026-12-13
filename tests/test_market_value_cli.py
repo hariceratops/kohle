@@ -1,6 +1,6 @@
 """Layer 3 — CLI through `CliRunner` with `session_factory`.
 
-`net-worth` and `balance` market value, estimates and `--max-age-days` (issues 035-038). Design §6, §11.
+`kohle-cli report net-worth` and `kohle-cli report balance` market value, estimates and `--max-age-days` (issues 035-038). Design §6, §11.
 """
 
 from datetime import date, timedelta
@@ -66,7 +66,7 @@ def mixed_ledger(session_factory: sessionmaker) -> None:
 
 
 def test_net_worth_columns_and_lines(session_factory: sessionmaker, mixed_ledger: None) -> None:
-    result = CliRunner().invoke(cli, ["net-worth"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth"], obj=session_factory)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
 
@@ -104,13 +104,13 @@ def test_net_worth_summary_on_a_euro_only_ledger(session_factory: sessionmaker) 
         ).unwrap()
         session.commit()
 
-    result = CliRunner().invoke(cli, ["net-worth"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth"], obj=session_factory)
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-2:] == ["Net worth (at market): 1000.00", "0 of 0 holdings estimated"]
 
 
 def test_net_worth_summary_on_a_mixed_ledger(session_factory: sessionmaker, mixed_ledger: None) -> None:
-    result = CliRunner().invoke(cli, ["net-worth"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth"], obj=session_factory)
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-2:] == [
         "Net worth (at market): 1050.00",
@@ -123,7 +123,7 @@ def test_net_worth_rejects_an_invalid_max_age_days(value: str) -> None:
     def forbidden_factory():
         raise AssertionError("no session may be opened for an invalid --max-age-days")
 
-    result = CliRunner().invoke(cli, ["net-worth", "--max-age-days", value], obj=forbidden_factory)
+    result = CliRunner().invoke(cli, ["report", "net-worth", "--max-age-days", value], obj=forbidden_factory)
     assert result.exit_code == 2
     assert "--max-age-days" in result.output
 
@@ -161,7 +161,7 @@ def test_net_worth_max_age_days_boundary(
         session.add(Price(unit_id=units["PAST"].id, price_date=today - timedelta(days=max_age + 1), price=Decimal(12), source="file"))
         session.commit()
 
-    args = ["net-worth", "--max-age-days", str(max_age)]
+    args = ["report", "net-worth", "--max-age-days", str(max_age)]
     result = CliRunner().invoke(cli, args, obj=session_factory)
     assert result.exit_code == 0, result.output
     edge_row = next(r for r in result.output.splitlines() if " EDGE " in r)
@@ -174,7 +174,7 @@ def test_net_worth_max_age_days_midrange(session_factory: sessionmaker, mixed_le
     # FRESH is 1 day old and STALE 30: N=10 keeps the first fresh, N=0 makes it stale,
     # N=60 makes the second fresh. None sits within a day of N.
     def statuses(max_age: int) -> tuple[bool, bool]:
-        result = CliRunner().invoke(cli, ["net-worth", "--max-age-days", str(max_age)], obj=session_factory)
+        result = CliRunner().invoke(cli, ["report", "net-worth", "--max-age-days", str(max_age)], obj=session_factory)
         assert result.exit_code == 0, result.output
         rows = result.output.splitlines()
         fresh = next(r for r in rows if " FRESH " in r)
@@ -187,7 +187,7 @@ def test_net_worth_max_age_days_midrange(session_factory: sessionmaker, mixed_le
 
 
 def test_balance_columns_and_restatement_row(session_factory: sessionmaker, mixed_ledger: None) -> None:
-    result = CliRunner().invoke(cli, ["balance", "Depot"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "balance", "Depot"], obj=session_factory)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     assert lines[0].split() == [
@@ -197,7 +197,7 @@ def test_balance_columns_and_restatement_row(session_factory: sessionmaker, mixe
     assert "12.00" in fresh_row and "120.00" in fresh_row and "fresh" in fresh_row
     assert fresh_row.split()[-1] == "10.00"
 
-    euro_only = CliRunner().invoke(cli, ["balance", "Alice"], obj=session_factory)
+    euro_only = CliRunner().invoke(cli, ["report", "balance", "Alice"], obj=session_factory)
     assert euro_only.exit_code == 0, euro_only.output
     total_row = next(r for r in euro_only.output.splitlines() if r.startswith("Total (base currency)"))
     assert total_row.split()[3:] == ["16.00", "-", "-", "16.00", "-", "-"]
@@ -244,7 +244,7 @@ def _euro_and_securities(session_factory: sessionmaker, held: str | None, sold: 
 
 def test_balance_market_lines_only_for_non_base_holdings(session_factory: sessionmaker, mixed_ledger: None) -> None:
     def run(account: str) -> list[str]:
-        result = CliRunner().invoke(cli, ["balance", account], obj=session_factory)
+        result = CliRunner().invoke(cli, ["report", "balance", account], obj=session_factory)
         assert result.exit_code == 0, result.output
         return result.output.splitlines()
 
@@ -263,7 +263,7 @@ def test_balance_market_lines_only_for_non_base_holdings(session_factory: sessio
 
 def test_balance_market_line_with_no_estimates(session_factory: sessionmaker) -> None:
     _euro_and_securities(session_factory, held="HELD", sold=None)
-    result = CliRunner().invoke(cli, ["balance", "Box"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "balance", "Box"], obj=session_factory)
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[-2:] == ["Market value: 104.00", "0 of 1 holdings estimated"]
 
@@ -271,7 +271,7 @@ def test_balance_market_line_with_no_estimates(session_factory: sessionmaker) ->
 def test_balance_market_lines_not_printed_when_only_non_base_row_is_sold_out(session_factory: sessionmaker) -> None:
     # REGRESSION: the gate is M (nonzero non-base rows), not "any non-base row".
     _euro_and_securities(session_factory, held=None, sold="GONE")
-    result = CliRunner().invoke(cli, ["balance", "Box"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "balance", "Box"], obj=session_factory)
     assert result.exit_code == 0, result.output
     assert "GONE" in result.output
     assert "Market value" not in result.output and "holdings estimated" not in result.output
@@ -281,7 +281,7 @@ def test_balance_no_holdings_is_unchanged(session_factory: sessionmaker) -> None
     with session_factory() as session:
         add_account_service(DbTransactionContext(session), "Empty", AccountType.asset).unwrap()
         session.commit()
-    result = CliRunner().invoke(cli, ["balance", "Empty"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["report", "balance", "Empty"], obj=session_factory)
     assert result.exit_code == 0, result.output
     assert result.output == "No holdings\n"
 
@@ -291,7 +291,7 @@ def test_balance_rejects_an_invalid_max_age_days(value: str) -> None:
     def forbidden_factory():
         raise AssertionError("no session may be opened for an invalid --max-age-days")
 
-    result = CliRunner().invoke(cli, ["balance", "Depot", "--max-age-days", value], obj=forbidden_factory)
+    result = CliRunner().invoke(cli, ["report", "balance", "Depot", "--max-age-days", value], obj=forbidden_factory)
     assert result.exit_code == 2
     assert "--max-age-days" in result.output
 
@@ -299,7 +299,7 @@ def test_balance_rejects_an_invalid_max_age_days(value: str) -> None:
 def test_balance_max_age_days(session_factory: sessionmaker, mixed_ledger: None) -> None:
     # FRESH is 1 day old and STALE 30; neither sits within a day of N.
     def statuses(max_age: int) -> tuple[bool, bool]:
-        result = CliRunner().invoke(cli, ["balance", "Depot", "--max-age-days", str(max_age)], obj=session_factory)
+        result = CliRunner().invoke(cli, ["report", "balance", "Depot", "--max-age-days", str(max_age)], obj=session_factory)
         assert result.exit_code == 0, result.output
         rows = result.output.splitlines()
         fresh = next(r for r in rows if r.startswith("FRESH"))

@@ -29,8 +29,8 @@ the ledger the same way, whatever the working directory:
 3. else `$XDG_DATA_HOME/kohle/kohle.db`;
 4. else `~/.local/share/kohle/kohle.db`.
 
-There is no `--db` flag. `kohle-cli get-config ledger.path` prints the path
-that will be used, and `kohle-cli list-config` also says which of the rules
+There is no `--db` flag. `kohle-cli config get ledger.path` prints the path
+that will be used, and `kohle-cli config list` also says which of the rules
 above chose it.
 
 ## Device config
@@ -56,23 +56,23 @@ path = "~/books/kohle.db"
 mode = "reader"
 ```
 
-With that file in place, `list-config` prints every device key with its
+With that file in place, `kohle-cli config list` prints every device key with its
 effective value, where the value came from (`default`, `file` or `KOHLE_DB`),
-and the config file it read. Neither `list-config` nor `get-config` opens the
+and the config file it read. Neither `kohle-cli config list` nor `kohle-cli config get` opens the
 ledger, so they work when it is missing or out of date. They are the way to
 debug a wrong `ledger.path`. The ledger this file points to does not exist, so
 a reader refuses to go on:
 
 <!-- docs: first-run uses ~/.config/kohle/config.toml -->
 ```console
-$ kohle-cli list-config
+$ kohle-cli config list
 ledger.path = ~/books/kohle.db  (file)
 ledger.mode = reader  (file)
 
 file: ~/.config/kohle/config.toml
-$ kohle-cli get-config ledger.mode
+$ kohle-cli config get ledger.mode
 reader
-$ kohle-cli list-accounts
+$ kohle-cli account list
 Error: no ledger at ~/books/kohle.db; this device is configured as a reader and never creates one
 ```
 
@@ -80,7 +80,7 @@ For a key the built-in default applies first, then the file, then `KOHLE_DB`
 (for `ledger.path` only; there are no other environment overrides).
 
 There are two scopes of setting. Ledger settings live in the ledger, travel
-with it and are managed with `list-settings` and `set-setting`. Device settings
+with it and are managed with `kohle-cli setting list` and `kohle-cli setting set`. Device settings
 live in the config file and stay on the machine. Keep secrets out of the file;
 plugin variables such as `KOHLE_ALPHAVANTAGE_KEY` stay environment variables.
 
@@ -110,7 +110,7 @@ Before the first `init`, no ledger exists and every other command says so:
 
 <!-- docs: first-run -->
 ```console
-$ kohle-cli list-accounts
+$ kohle-cli account list
 Error: no ledger at ~/.local/share/kohle/kohle.db; run `kohle-cli init`
 ```
 
@@ -120,11 +120,11 @@ Now create it and look at the settings:
 ```console
 $ kohle-cli init
 Initialized ledger at ~/.local/share/kohle/kohle.db, revision e6c1b8d4a357
-$ kohle-cli list-settings
+$ kohle-cli setting list
 
 ledger:   ~/.local/share/kohle/kohle.db  (default)
 revision: e6c1b8d4a357
-$ kohle-cli list-config
+$ kohle-cli config list
 ledger.path = ~/.local/share/kohle/kohle.db  (default)
 ledger.mode = writer  (default)
 
@@ -133,7 +133,7 @@ file: ~/.config/kohle/config.toml (not found)
 
 `init` creates the ledger's directory, runs the packaged migrations and
 records the file's `state` as the ledger's `start` Bundesland. It reads the
-file once, so editing it afterwards changes nothing. `list-settings` shows
+file once, so editing it afterwards changes nothing. `kohle-cli setting list` shows
 every setting (a fresh ledger has none), then the ledger path with how it was
 chosen, and its schema revision. The revision changes whenever kohle gains a
 migration, so yours may differ from the one shown here.
@@ -144,16 +144,17 @@ Run against an existing ledger, `init` never writes:
   entry, it says `already initialized` and exits 0;
 - behind, it exits non-zero and points to `migrate`;
 - with a `start` state that differs or is missing, it exits non-zero and
-  points to `move-state --from start <code>`.
+  points to `kohle-cli workday-calendar set --from start <code>`.
 
 A failed or interrupted first `init` leaves no ledger.
 
-`set-setting <key> <value>` changes a ledger setting after `init`. `state` is
-not a setting, and `set-setting state` points to `move-state`:
+`kohle-cli setting set <key> <value>` changes a ledger setting after `init`.
+`state` is not a setting, and `kohle-cli setting set state` points to
+`kohle-cli workday-calendar set`:
 
 ```console
-$ kohle-cli set-setting state BY
-Error: state is not a setting; record a move with `kohle-cli move-state --from <start|YYYY-MM-DD> <code>`
+$ kohle-cli setting set state BY
+Error: state is not a setting; record a move with `kohle-cli workday-calendar set --from <start|YYYY-MM-DD> <code>`
 ```
 
 An unknown key lists the known keys and an invalid value lists the valid
@@ -173,7 +174,7 @@ file. Three outcomes stop the command with one line and a non-zero exit:
 - revision ahead, meaning a ledger from a newer kohle: the line says to
   upgrade kohle.
 
-Several kohle processes on one machine (a scheduled `fetch-prices` and an
+Several kohle processes on one machine (a scheduled `kohle-cli price fetch` and an
 import, say) are serialised by SQLite. A command that finds the ledger locked
 by another writer waits up to 30 seconds for it. If the lock is still held, the
 command stops with `the ledger stayed locked by another process; nothing was
@@ -205,5 +206,5 @@ The other outcomes cannot be shown from a fresh ledger:
 - revision ahead of this kohle: it says to upgrade kohle and exits 1.
 
 A ledger migrated from before settings existed has no `start` Bundesland, and
-`net-worth-history` refuses without one. Record it with
-`move-state --from start <code>`.
+`kohle-cli report net-worth-history` refuses without one. Record it with
+`kohle-cli workday-calendar set --from start <code>`.

@@ -207,7 +207,7 @@ class UnknownInstruments(UnitError):
 
     def __str__(self) -> str:
         names = ", ".join(repr(i) for i in self.identifiers)
-        hints = "; ".join(f"kohle-cli add-unit {i} <name>" for i in self.identifiers)
+        hints = "; ".join(f"kohle-cli unit add {i} <name>" for i in self.identifiers)
         return f"Unknown instruments: {names}. Add them first, e.g. {hints}"
 
 
@@ -410,7 +410,7 @@ class RulesChanged(RuleError):
 
     def __str__(self) -> str:
         return (
-            "the rules changed after this file was rendered; run show-rules or edit-rules again, "
+            "the rules changed after this file was rendered; run `kohle-cli classification-rules show` or `kohle-cli classification-rules edit` again, "
             "or delete the base line to apply it over the current rules"
         )
 
@@ -421,11 +421,11 @@ class ClassificationError(Exception):
 
 class ClassifyPlanChanged(ClassificationError):
     def __str__(self) -> str:
-        return "the ledger changed since the preview; run classify-rules again"
+        return "the ledger changed since the preview; run `kohle-cli classification-rules run` again"
 
 
 class NoClassificationForEntry(ClassificationError):
-    """Raised by `reclassify` and `split-line` for an unknown entry id or one
+    """Raised by `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` for an unknown entry id or one
     that was never classified — hand-entered `record`/`record-split` entries
     have no classification row to correct or split."""
 
@@ -465,7 +465,7 @@ class TransferHasMirror(ClassificationError):
         self.mirror_id = mirror_id
 
     def __str__(self) -> str:
-        return f"Transfer {self.entry_id} already has a mirror, entry {self.mirror_id}; unjoin-transfer {self.mirror_id} first"
+        return f"Transfer {self.entry_id} already has a mirror, entry {self.mirror_id}; `kohle-cli transfer unjoin {self.mirror_id}` first"
 
 
 class NotTheMirror(ClassificationError):
@@ -497,7 +497,7 @@ class IsAMirror(ClassificationError):
     def __str__(self) -> str:
         return (
             f"Entry {self.entry_id} is the mirror of transfer {self.transfer_id}; "
-            f"unjoin-transfer {self.entry_id} first"
+            f"`kohle-cli transfer unjoin {self.entry_id}` first"
         )
 
 
@@ -529,7 +529,7 @@ class RemittanceCompleted(ClassificationError):
     def __str__(self) -> str:
         return (
             f"Remittance {self.entry_id} is completed by entry {self.completion_entry_id}; "
-            f"uncomplete-remittance {self.entry_id} first"
+            f"`kohle-cli remittance uncomplete {self.entry_id}` first"
         )
 
 
@@ -560,7 +560,7 @@ class NotSplittable(SplitError):
 
 
 class NotAPersonAccount(SplitError):
-    """`split-line`'s target must be a leaf under the People branch, not any
+    """`kohle-cli ledger-entries split`'s target must be a leaf under the People branch, not any
     account that happens to resolve by name."""
 
     def __init__(self, name: str) -> None:
@@ -629,7 +629,7 @@ class NoSplitForEntry(SplitError):
 
 
 class EntryAlreadySplit(SplitError):
-    """`reclassify` reverses the original line's full quantity out of
+    """`kohle-cli ledger-entries reclassify` reverses the original line's full quantity out of
     final_account_id; on a split line that account only holds the own
     share, so reclassifying would silently corrupt the balance (design
     §5.4). Refused rather than made split-aware."""
@@ -641,17 +641,8 @@ class EntryAlreadySplit(SplitError):
     def __str__(self) -> str:
         return (
             f"Journal entry id {self.entry_id} is split; undo the split with "
-            f"`unsplit-line {self.entry_id}`, reclassify, then split again"
+            f"`kohle-cli ledger-entries unsplit {self.entry_id}`, reclassify, then split again"
         )
-
-
-class InvalidDateError(Exception):
-    def __init__(self, date_str: str) -> None:
-        super().__init__()
-        self.date_str = date_str
-
-    def __str__(self) -> str:
-        return f"Unable to parse date from str {self.date_str}"
 
 
 class EndDatePrecedesStartDateError(Exception):
@@ -665,7 +656,6 @@ class EndDatePrecedesStartDateError(Exception):
 
 
 QueryJournalByPeriodError = \
-        InvalidDateError | \
         JournalError | \
         EndDatePrecedesStartDateError | \
         AccountNotFoundError
@@ -810,7 +800,7 @@ RemittanceError = ClassificationError | BalanceError
 # JournalError surfaces PostingToNonLeafAccount from validate_lines inside
 # post_entry, unchanged and not re-implemented for the adjusting entry
 # (design §7.4). SplitError surfaces EntryAlreadySplit, the guard added so
-# reclassify refuses a split line rather than silently corrupting it
+# ledger-entries reclassify refuses a split line rather than silently corrupting it
 # (design §5.4).
 ReclassifyError = AccountError | JournalError | ClassificationError | SplitError
 
@@ -969,7 +959,7 @@ class SettingDiffers(SettingError):
         self.wanted = wanted
 
     def __str__(self) -> str:
-        setter = f"`kohle-cli set-setting {self.key} {self.wanted}`"
+        setter = f"`kohle-cli setting set {self.key} {self.wanted}`"
         if self.stored is None:
             return f"ledger at {self.path} has no {self.key}; set it with {setter}"
         return (
@@ -982,7 +972,7 @@ class StateNotASetting(SettingError):
     def __str__(self) -> str:
         return (
             "state is not a setting; record a move with "
-            "`kohle-cli move-state --from <start|YYYY-MM-DD> <code>`"
+            "`kohle-cli workday-calendar set --from <start|YYYY-MM-DD> <code>`"
         )
 
 
@@ -1096,7 +1086,7 @@ class NoStartState(StateError):
     def __str__(self) -> str:
         return (
             "no state from the start of the ledger; "
-            "record it with `kohle-cli move-state --from start <code>`"
+            "record it with `kohle-cli workday-calendar set --from start <code>`"
         )
 
 
@@ -1108,7 +1098,7 @@ class StartStateDiffers(StateError):
         self.wanted = wanted
 
     def __str__(self) -> str:
-        mover = f"`kohle-cli move-state --from start {self.wanted}`"
+        mover = f"`kohle-cli workday-calendar set --from start {self.wanted}`"
         if self.stored is None:
             return f"ledger at {self.path} has no state from the start; record it with {mover}"
         return (
@@ -1159,7 +1149,7 @@ class UncappableAccount(CapError):
         if not self.cappable:
             return (
                 f"{head}; no account can be capped yet, "
-                "add an expense account with `kohle-cli add-account <name>`"
+                "add an expense account with `kohle-cli account add <name>`"
             )
         return f"{head}; accounts that can be capped: {', '.join(self.cappable)}"
 
@@ -1180,7 +1170,7 @@ class NoCapInForce(CapError):
         self.on = on
 
     def __str__(self) -> str:
-        return f"{self.name} has no cap in force on {self.on}; list-caps shows its history"
+        return f"{self.name} has no cap in force on {self.on}; `kohle-cli spending-cap list` shows its history"
 
 
 CapWriteError = CapError | AccountError | InvalidRecurrence

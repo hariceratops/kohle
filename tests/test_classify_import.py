@@ -256,7 +256,7 @@ def test_a_row_failing_mid_import_leaves_nothing_behind(
 ) -> None:
     # REGRESSION: atomicity asserted rather than assumed. A partial commit
     # would leave entries with no classification — invisible to
-    # list-unclassified, and so permanently lost.
+    # ledger-entries list-unclassified, and so permanently lost.
     AddAccount(session_factory()).execute("Checking", AccountType.asset, "DE1")
     AddAccount(session_factory()).execute("Groceries", AccountType.expense)
     AddAccount(session_factory()).execute("Kiosk", AccountType.expense)

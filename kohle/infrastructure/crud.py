@@ -71,7 +71,7 @@ def _record_write(action: str):
 crud_create = _record_write("create")
 
 # A soft delete is recorded as a delete rather than as an update to deleted_at:
-# list-operations exists to say what happened, and "retired" is what happened.
+# `kohle-cli history` exists to say what happened, and "retired" is what happened.
 crud_delete = _record_write("delete")
 
 crud_update = _record_write("update")

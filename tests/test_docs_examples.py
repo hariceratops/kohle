@@ -78,11 +78,11 @@ def test_a_wrong_block_fails_naming_its_page_and_block(run_in_scratch_home) -> N
         "# Sample\n"
         "\n"
         "```console\n"
-        "$ kohle-cli list-accounts\n"
+        "$ kohle-cli account list\n"
         "account    type    iban\n"
         "---------  ------  ------\n"
         "People     asset   -\n"
-        "$ kohle-cli add-account Checking --type asset\n"
+        "$ kohle-cli account add Checking --type asset\n"
         "Added account Savings (asset) with id 2\n"
         "```\n"
     )
@@ -99,7 +99,7 @@ def test_a_wrong_block_fails_naming_its_page_and_block(run_in_scratch_home) -> N
 
 
 def test_a_right_block_passes(run_in_scratch_home) -> None:
-    page = "```console\n$ kohle-cli list-importer-plugins\nkohle-deutsche-bank\nkohle-simple-broker\n```\n"
+    page = "```console\n$ kohle-cli plugin list\nkohle-deutsche-bank\nkohle-simple-broker\n```\n"
     examples, _ = parse_page("docs/sample.md", page)
     assert run_in_scratch_home(examples[0]) is None
 
@@ -136,7 +136,7 @@ def test_unknown_option_and_unknown_uses_are_problems() -> None:
 
 
 def test_unsupported_commands_are_problems() -> None:
-    for line in ("$ ls", "$ kohle-cli list-accounts | head", "$ kohle-cli init > out"):
+    for line in ("$ ls", "$ kohle-cli account list | head", "$ kohle-cli init > out"):
         _, problems = parse_page("docs/sample.md", f"```console\n{line}\nx\n```\n")
         assert problems, line
 
@@ -146,21 +146,21 @@ def test_file_fence_feeds_uses_and_continuations_join() -> None:
         "<!-- docs: file ~/.config/kohle/init.toml -->\n"
         "```toml\nstate = \"BY\"\n```\n\n"
         "<!-- docs: first-run uses ~/.config/kohle/init.toml -->\n"
-        "```console\n$ kohle-cli add-account A \\\n    --type asset\nout\n```\n"
+        "```console\n$ kohle-cli account add A \\\n    --type asset\nout\n```\n"
     )
     (example,), problems = parse_page("docs/sample.md", page)
     assert problems == []
     assert example.first_run
     assert example.files == {".config/kohle/init.toml": 'state = "BY"\n'}
-    assert example.commands[0].text == "kohle-cli add-account A --type asset"
+    assert example.commands[0].text == "kohle-cli account add A --type asset"
     assert example.commands[0].expected == ["out"]
 
 
 def test_readme_is_scanned_alongside_the_docs_pages(tmp_path: Path) -> None:
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "page.md").write_text("```console\n$ kohle-cli list-importer-plugins\nx\n```\n")
+    (tmp_path / "docs" / "page.md").write_text("```console\n$ kohle-cli plugin list\nx\n```\n")
     (tmp_path / "README.md").write_text(
-        "```console\n$ kohle-cli list-importer-plugins\nx\n```\n\n```bash\n$ kohle-cli init\n```\n"
+        "```console\n$ kohle-cli plugin list\nx\n```\n\n```bash\n$ kohle-cli init\n```\n"
     )
 
     examples, problems = collect(tmp_path)

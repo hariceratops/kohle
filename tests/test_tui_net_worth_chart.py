@@ -34,13 +34,13 @@ def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
     """One price on 2026-02-14: the 2026-02-15 sample is fresh, the later ones
     stale, and the ones before it have no price (at cost)."""
     commands = [
-        ["add-account", "People", "--type", "asset"],
-        ["add-account", "Girokonto", "--type", "asset"],
-        ["add-account", "Demat", "--type", "asset"],
-        ["add-account", "Opening", "--type", "income"],
-        ["add-unit", "EUR", "Euro", "--kind", "currency"],
-        ["add-unit", "ACME", "ACME", "--kind", "security"],
-        ["move-state", "--from", "start", "BY"],
+        ["account", "add", "People", "--type", "asset"],
+        ["account", "add", "Girokonto", "--type", "asset"],
+        ["account", "add", "Demat", "--type", "asset"],
+        ["account", "add", "Opening", "--type", "income"],
+        ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+        ["unit", "add", "ACME", "ACME", "--kind", "security"],
+        ["workday-calendar", "set", "--from", "start", "BY"],
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
         ["record", "2026-01-03", "Buy", "10", "--from", "Opening", "--to", "Demat", "--to-unit", "ACME", "--total", "100"],
     ]
@@ -57,7 +57,7 @@ def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
 
 def _cli_history(session_factory, *args: str) -> list[dict[str, str]]:
     with time_machine.travel(TODAY, tick=True):
-        output = cli(["net-worth-history", *args], session_factory).output
+        output = cli(["report", "net-worth-history", *args], session_factory).output
     lines = output.splitlines()
     return [
         {"date": cells[0], "cost": cells[1], "market": cells[2], "estimated": f"{cells[3]} {cells[4]} {cells[5]}"}

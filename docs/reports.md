@@ -3,10 +3,10 @@
 Balances, net worth, positions and realised gains.
 
 The reports read the ledger and the stored price history, and never write to
-either. They are the commands you run to ask where you stand: `net-worth` for
-the total, `positions` and `realised` for securities, `net-worth-history`
-for the total at past dates, and `spending` for what each expense category
-cost over a range. `balance`, which shows one account, is on
+either. They are the commands you run to ask where you stand: `kohle-cli report net-worth` for
+the total, `kohle-cli report open-positions` and `kohle-cli report realised-gains` for securities, `kohle-cli report net-worth-history`
+for the total at past dates, and `kohle-cli report spending` for what each expense category
+cost over a range. `kohle-cli report balance`, which shows one account, is on
 [Recording entries](recording-entries.md). Every column of every report is
 listed in the [command reference](reference.md), so this page shows the output
 and explains what is worth knowing about it.
@@ -21,40 +21,40 @@ deposit, which does not matter for the reports.
 
 ## Net worth
 
-`net-worth` totals your own accounts and what people owe you, valued in euros.
+`kohle-cli report net-worth` totals your own accounts and what people owe you, valued in euros.
 Each holding is shown twice: at cost, which is what you recorded, and at
 market, which is the quantity times the latest stored close. The close comes
-from the price history that `fetch-prices` fills, and reports never fetch (see
+from the price history that `kohle-cli price fetch` fills, and reports never fetch (see
 [Prices](prices.md)).
 
 Here the ledger also lends 16 euros to Jonas, who lives under the `People`
 branch:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli add-account Jonas --type asset --parent People
+$ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 6
 $ kohle-cli record 2026-05-20 "Lent to Jonas" 16 --from Checking --to Jonas
 Recorded 16 EUR: credited Checking, debited Jonas
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli net-worth
+$ kohle-cli report net-worth
 section               unit      quantity    price  price date      market value  status                at cost
 --------------------  ------  ----------  -------  ------------  --------------  ------------------  ---------
 Own accounts          ACME          3.00   110.50  2026-06-16            331.50  fresh                  304.00
@@ -71,7 +71,7 @@ Income and expense accounts are left out, because every entry balances and
 including them would always report exactly 0. The `People` branch appears as its
 own section, `Receivables (People)`, at face value. A person who is owed money
 by you has a negative balance and lowers the total, and one who owes you raises
-it. Per-person balances are `balance <person>` or `who-owes-what`, which
+it. Per-person balances are `kohle-cli report balance <person>` or `kohle-cli report owed`, which
 [People and splitting](people-and-splitting.md) covers.
 
 The `status` column says where each market value came from. The values, the
@@ -85,7 +85,7 @@ fifteen days old, is the one estimate above.
 ### A wrong close
 
 A close that should not have been stored is removed by undoing the
-`fetch-prices` run that stored it (see [Undo and redo](undo.md)). Reports then
+`kohle-cli price fetch` run that stored it (see [Undo and redo](undo.md)). Reports then
 read as if that run had never happened, for every date, and the right close can
 be fetched. The whole run is undone, with every close it stored. Here the first
 price file has a slip in `ACME`'s close:
@@ -98,21 +98,21 @@ ACME,2026-06-16,1105.00
 
 <!-- docs: uses prices-slip.csv -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ KOHLE_PRICE_FILE=prices-slip.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices-slip.csv kohle-cli price fetch
 unit    source     outcome    date          close  detail
 ------  ---------  ---------  ----------  -------  -------------
 ACME    file:ACME  priced     2026-06-16     1105  previous none
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity    price  price date      market value  status      average cost
 ------  ----------  -------  ------------  --------------  --------  --------------
 ACME         10.00  1105.00  2026-06-16          11050.00  fresh             100.00
@@ -120,12 +120,12 @@ ACME         10.00  1105.00  2026-06-16          11050.00  fresh             100
 Market value: 11050.00
 0 of 1 holdings estimated
 $ kohle-cli undo
-Undid group 7: fetch-prices (1 closes)
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+Undid group 7: price fetch (1 closes)
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source     outcome    date          close  detail
 ------  ---------  ---------  ----------  -------  -------------
 ACME    file:ACME  priced     2026-06-16    110.5  previous none
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity    price  price date      market value  status      average cost
 ------  ----------  -------  ------------  --------------  --------  --------------
 ACME         10.00   110.50  2026-06-16           1105.00  fresh             100.00
@@ -137,7 +137,7 @@ Market value: 1105.00
 ### Holdings quoted in another currency
 
 A stock can be quoted in a currency other than euros, for example a share
-bound with a quote currency of `INR`. `balance`, `net-worth` and `positions`
+bound with a quote currency of `INR`. `kohle-cli report balance`, `kohle-cli report net-worth` and `kohle-cli report open-positions`
 then value it as quantity times its latest close times the latest rate of that
 currency, and rupees you hold as cash are valued as quantity times the rate.
 The close and the rate are each the latest stored on or before the report's
@@ -152,12 +152,12 @@ date, and their dates need not match.
 The rate is an ordinary price of the currency unit, fetched like any other (see
 [Prices](prices.md)).
 
-When any close in a table is quoted in another currency, `balance`, `net-worth`
-and `positions` add a `quoted in` column after `price` that names the currency of
+When any close in a table is quoted in another currency, `kohle-cli report balance`, `kohle-cli report net-worth`
+and `kohle-cli report open-positions` add a `quoted in` column after `price` that names the currency of
 each price. A currency's own price, such as the rate of the rupee, is shown to
 eight places. A table with only euro prices is unchanged.
 
-`positions` shows `price` in that quote currency, while `market value`, `FIFO
+`kohle-cli report open-positions` shows `price` in that quote currency, while `market value`, `FIFO
 cost` and `unrealised gain` are always in euros. Rupees you hold are a row of
 their own: their FIFO cost is the euros you sent, so their unrealised gain is
 the unrealised exchange-rate gain. A share quoted in rupees has the same gain
@@ -165,8 +165,8 @@ folded in with its price gain, since both are measured in euros.
 
 ### Subtotals per currency
 
-When some holding is in a currency other than euros, `net-worth` and
-`positions` print a small table after their closing lines, with one row per
+When some holding is in a currency other than euros, `kohle-cli report net-worth` and
+`kohle-cli report open-positions` print a small table after their closing lines, with one row per
 currency: `market value` in that currency and `in EUR`.
 
 - A holding's currency is the unit itself for a currency unit such as `INR`,
@@ -179,48 +179,48 @@ currency: `market value` in that currency and `in EUR`.
 - Euro cash is its own quantity, so the `EUR` row shows `-` only when a euro
   security has no euro close.
 
-A ledger with only euro holdings prints no subtotal table. `balance` and
-`net-worth-history` print none either.
+A ledger with only euro holdings prints no subtotal table. `kohle-cli report balance` and
+`kohle-cli report net-worth-history` print none either.
 
 ## Positions and profit
 
-`positions` lists each security still held, summed over all your own accounts,
-at its latest stored close beside the cost of the lots still held. `realised`
+`kohle-cli report open-positions` lists each security still held, summed over all your own accounts,
+at its latest stored close beside the cost of the lots still held. `kohle-cli report realised-gains`
 lists every sale with its gain. Both replay the ledger in order and charge each
 sale against the oldest lots first, which is first in, first out (FIFO), per
 depot. Lots are rebuilt on every run and never stored.
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account    unit      quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------  ----------  ----------  -----------  ------
 2026-04-20  Broker     ACME         12.00     1344.00      1208.00  136.00
 
 Realised gain: 136.00
-$ kohle-cli realised --year 2025
+$ kohle-cli report realised-gains --year 2025
 No sales
 
 Realised gain: 0.00
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity    price  price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME          3.00   110.50  2026-06-16            331.50  fresh                       101.33
@@ -228,7 +228,7 @@ GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)   
 
 Market value: 553.00
 1 of 2 holdings estimated (1 stale, 0 at cost)
-$ kohle-cli positions
+$ kohle-cli report open-positions
 unit      quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
 ACME          3.00   110.50  2026-06-16            331.50  fresh                    312.00              19.50
@@ -242,14 +242,14 @@ Unrealised gain: 41.00
 
 The sale of 12 `ACME` used the whole first lot, 10 at 100, and 2 of the second,
 at 104, for a cost of 1208 against proceeds of 1344. That leaves 3 `ACME`, all
-from the second lot, so `positions` reports a FIFO cost of 312.
+from the second lot, so `kohle-cli report open-positions` reports a FIFO cost of 312.
 
-`balance`, by contrast, shows a moving average cost, 101.33 per share for the
-same 3 `ACME`, so the two can disagree about what a lot cost. `positions` and
-`realised` are the ones to compare with a broker's certificate.
+`kohle-cli report balance`, by contrast, shows a moving average cost, 101.33 per share for the
+same 3 `ACME`, so the two can disagree about what a lot cost. `kohle-cli report open-positions` and
+`kohle-cli report realised-gains` are the ones to compare with a broker's certificate.
 
 - Proceeds are the quantity sold times the sale line's recorded unit price. The
-  figures are gross, before fees and tax, so `realised` is a cross-check and not
+  figures are gross, before fees and tax, so `kohle-cli report realised-gains` is a cross-check and not
   a tax computation.
 - `--year` lists only sales dated in that year. Their gains still use lots bought
   in earlier years. Without it every sale from every year is listed under one
@@ -259,7 +259,7 @@ same 3 `ACME`, so the two can disagree about what a lot cost. `positions` and
   `no price (at cost)`.
 - With nothing sold or held, `No sales` or `No positions` takes the place of
   the table.
-- The `People` branch is excluded from both reports. `positions` never fetches
+- The `People` branch is excluded from both reports. `kohle-cli report open-positions` never fetches
   prices.
 
 ### Exchange-rate gain
@@ -267,11 +267,11 @@ same 3 `ACME`, so the two can disagree about what a lot cost. `positions` and
 Rupees are lots like shares. Buying shares or spending rupees realises nothing;
 the gain is realised when rupees are changed back into euros (see
 [Changing a currency back into euros](recording-entries.md#changing-a-currency-back-into-euros)).
-`realised` then lists a row with the unit `INR`: the proceeds are the euros
+`kohle-cli report realised-gains` then lists a row with the unit `INR`: the proceeds are the euros
 received, the FIFO cost is the euros the rupees used up cost, and the gain is
 the difference. It counts under the same `Realised gain` total as share sales,
-and `--year` filters it the same way. A shortfall of rupees fails `realised`
-and `positions` as a whole.
+and `--year` filters it the same way. A shortfall of rupees fails `kohle-cli report realised-gains`
+and `kohle-cli report open-positions` as a whole.
 
 ### Economic gain, not tax basis
 
@@ -293,17 +293,17 @@ Take a remittance of 90,000 rupees for 1,000 euros, a purchase of 50 shares at
 with a recorded rate of 0.0104 euros per rupee:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account IndianBank --type asset
+$ kohle-cli account add IndianBank --type asset
 Added account IndianBank (asset) with id 3
-$ kohle-cli add-account Demat --type asset
+$ kohle-cli account add Demat --type asset
 Added account Demat (asset) with id 4
-$ kohle-cli add-account DematCash --type asset
+$ kohle-cli account add DematCash --type asset
 Added account DematCash (asset) with id 5
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
-$ kohle-cli add-unit INFY "Infosys" --kind security
+$ kohle-cli unit add INFY "Infosys" --kind security
 Added unit INFY (security) with id 2
 $ kohle-cli record 2026-03-05 "Remittance" 90000 --from Checking --to IndianBank --to-unit INR --total 1000
 Recorded 90000 INR for 1000 EUR: credited Checking, debited IndianBank
@@ -311,7 +311,7 @@ $ kohle-cli record 2026-03-20 "Buy INFY" 50 --from IndianBank --to Demat --to-un
 Recorded 50 INFY @ 1200 INR: credited IndianBank, debited Demat
 $ kohle-cli record 2026-05-10 "Sell INFY" 50 --from Demat --to DematCash --from-unit INFY --from-price 1300 --currency INR --rate 0.0104
 Recorded 50 INFY @ 1300 INR at 0.0104 EUR: credited Demat, debited DematCash
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account    unit      quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------  ----------  ----------  -----------  ------
 2026-05-10  Demat      INFY         50.00      676.00       666.67    9.33
@@ -337,23 +337,23 @@ is ignored. Selling from the second depot afterwards therefore charges the
 cost of the lot you bought, not the price of the move:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli add-account Depot2 --type asset
+$ kohle-cli account add Depot2 --type asset
 Added account Depot2 (asset) with id 6
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -362,14 +362,14 @@ $ kohle-cli record-split 2026-05-01 "Move to Depot2" --line Broker:3:ACME:110:cr
 Recorded entry with 2 lines
 $ kohle-cli record 2026-06-10 "Sell ACME" 1 --from Depot2 --to Checking --from-unit ACME --from-price 120
 Recorded 1 ACME @ 120: credited Depot2, debited Checking
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 date        account    unit      quantity    proceeds    FIFO cost    gain
 ----------  ---------  ------  ----------  ----------  -----------  ------
 2026-04-20  Broker     ACME         12.00     1344.00      1208.00  136.00
 2026-06-10  Depot2     ACME          1.00      120.00       104.00   16.00
 
 Realised gain: 152.00
-$ kohle-cli positions
+$ kohle-cli report open-positions
 unit      quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
 ACME          2.00   110.50  2026-06-16            221.00  fresh                    208.00              13.00
@@ -379,7 +379,7 @@ Market value: 442.50
 FIFO cost: 408.00
 Unrealised gain: 34.50
 1 of 2 holdings estimated (1 stale, 0 at cost)
-$ kohle-cli balance Depot2
+$ kohle-cli report balance Depot2
 unit      quantity    price  price date      market value  status      average cost
 ------  ----------  -------  ------------  --------------  --------  --------------
 ACME          2.00   110.50  2026-06-16            221.00  fresh             110.00
@@ -388,18 +388,18 @@ Market value: 221.00
 0 of 1 holdings estimated
 $ kohle-cli record-split 2026-06-11 "Odd move" --line Depot2:2:ACME:165:credit --line Broker:3:ACME:110:debit
 Recorded entry with 2 lines
-$ kohle-cli realised
+$ kohle-cli report realised-gains
 Error: Entry 8 on 2026-06-11 moves 2 ACME out of own accounts but 3 in; record the move and any sale or purchase as separate entries
 ```
 
 After the move, the 3 `ACME` left from the second lot sit in `Depot2`, and the
-sale of one of them at 120 realises 16 against the original cost of 104. `balance Depot2`
-shows 110, the price of the move, as its average cost, because `balance` only
-sees the lines in that account. `positions` still holds the lots at 104.
+sale of one of them at 120 realises 16 against the original cost of 104. `kohle-cli report balance Depot2`
+shows 110, the price of the move, as its average cost, because `kohle-cli report balance` only
+sees the lines in that account. `kohle-cli report open-positions` still holds the lots at 104.
 
 A move must move the same quantity out as in. An entry that balances in euros
 but moves 2 shares out and 3 in is not a move and not a trade either, so
-`realised` and `positions` refuse to run until it is fixed, and name the entry.
+`kohle-cli report realised-gains` and `kohle-cli report open-positions` refuse to run until it is fixed, and name the entry.
 Record a sale or a purchase as its own entry instead of folding it into a move.
 The same two reports also fail, printing nothing else, when a sale exceeds the
 lots its depot holds (the error names the unit, depot, date and shortfall), or
@@ -408,33 +408,33 @@ is not supported yet.
 
 ## Net worth over time
 
-`net-worth-history` shows net worth at past sample dates, chosen by the ledger's
+`kohle-cli report net-worth-history` shows net worth at past sample dates, chosen by the ledger's
 sampling rules, plus a final row dated `--to` when that is not itself a sample
 date. A fresh ledger samples the 15th, role `mid-month`, and the last working
 day, role `salary`, of each month. Pass `--from` and `--to` to get the same rows
 whenever you run it:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli net-worth-history --from 2026-03-01 --to 2026-06-17
+$ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
 2026-03-15       0.00         0.00  2 of 2       mid-month
@@ -445,40 +445,40 @@ date          at cost    at market  estimated    role
 2026-05-29     131.50       131.50  2 of 2       salary
 2026-06-15     131.50       153.00  2 of 2       mid-month
 2026-06-17     131.50       180.50  1 of 2       -
-$ kohle-cli net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
+$ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ------
 2026-03-31       0.00         0.00  2 of 2       salary
 2026-04-30     128.00       128.00  2 of 2       salary
 2026-05-29     131.50       131.50  2 of 2       salary
 2026-06-17     131.50       180.50  1 of 2       -
-$ kohle-cli net-worth-history --from 2026-06-10 --to 2026-06-01
-Usage: kohle-cli net-worth-history [OPTIONS]
-Try 'kohle-cli net-worth-history --help' for help.
+$ kohle-cli report net-worth-history --from 2026-06-10 --to 2026-06-01
+Usage: kohle-cli report net-worth-history [OPTIONS]
+Try 'kohle-cli report net-worth-history --help' for help.
 
 Error: Invalid value for --from: 2026-06-10 is after the last date 2026-06-01
-$ kohle-cli net-worth-history --to 2026-06-18
-Usage: kohle-cli net-worth-history [OPTIONS]
-Try 'kohle-cli net-worth-history --help' for help.
+$ kohle-cli report net-worth-history --to 2026-06-18
+Usage: kohle-cli report net-worth-history [OPTIONS]
+Try 'kohle-cli report net-worth-history --help' for help.
 
 Error: Invalid value for --to: 2026-06-18 is after today
 ```
 
-Each row values the ledger as `net-worth` does, using only the lines dated on or
+Each row values the ledger as `kohle-cli report net-worth` does, using only the lines dated on or
 before that date. A non-euro holding is valued at its last stored close on or
 before that date, never a later one, and a date before any stored close values
 the holding at cost. Both count in the `estimated` column, which reads `K of M`
-like the last line of `net-worth`.
+like the last line of `kohle-cli report net-worth`.
 
 A holding quoted in another currency is valued the same way at each date: its
 latest close on or before the date times the latest rate of that currency on or
 before the same date, and rupees held as cash at the rate alone. A date with no
 close or no rate for a holding values it at cost and counts it in `estimated`,
-as `net-worth` does. Closes and rates need not share a date.
+as `kohle-cli report net-worth` does. Closes and rates need not share a date.
 
 That is why the history is flat at cost while the market column moves: buying
 shares swaps cash for shares at the same value, and the market column only moves
-once there is a close to value them at. `fetch-prices` stores only the latest
+once there is a close to value them at. `kohle-cli price fetch` stores only the latest
 close and does not backfill, so the history shows market movement only from the
 closes you have fetched: from 2 June for `GLOBEX` and from 16 June for `ACME`,
 and every earlier row is valued at cost. The
@@ -491,43 +491,43 @@ and the `--to` row is always shown.
 
 `--from` defaults to the earliest ledger entry and `--to` to today. A `--to`
 after today, or a `--from` later than `--to`, is a usage error. With `--to`
-omitted the last row equals what `net-worth` prints, unless an entry is dated in
-the future, which `net-worth` counts and the history does not.
+omitted the last row equals what `kohle-cli report net-worth` prints, unless an entry is dated in
+the future, which `kohle-cli report net-worth` counts and the history does not.
 
 ### Sampling rules
 
 The rule list is stored in the ledger and applies to its whole history.
-`set-sampling-rules` replaces it as a whole, so changing it re-samples every
-past month. `list-sampling-rules` prints it. The default is
+`kohle-cli net-worth-sampling set` replaces it as a whole, so changing it re-samples every
+past month. `kohle-cli net-worth-sampling list` prints it. The default is
 `mid-month: day 15; salary: last workday`:
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli list-sampling-rules
+$ kohle-cli net-worth-sampling list
 mid-month: day 15; salary: last workday
-$ kohle-cli set-sampling-rules "mid-month: day 15; salary: 3rd fri"
+$ kohle-cli net-worth-sampling set "mid-month: day 15; salary: 3rd fri"
 Set sampling rules to mid-month: day 15; salary: 3rd fri
-$ kohle-cli list-sampling-rules
+$ kohle-cli net-worth-sampling list
 mid-month: day 15; salary: 3rd fri
-$ kohle-cli net-worth-history --from 2026-03-01 --to 2026-06-17
+$ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  -----------------
 2026-03-15       0.00         0.00  2 of 2       mid-month
@@ -537,9 +537,9 @@ date          at cost    at market  estimated    role
 2026-05-15     131.50       131.50  2 of 2       mid-month, salary
 2026-06-15     131.50       153.00  2 of 2       mid-month
 2026-06-17     131.50       180.50  1 of 2       -
-$ kohle-cli set-sampling-rules "mid-month: day 15; salary: every 3 years from 2026-01-15"
+$ kohle-cli net-worth-sampling set "mid-month: day 15; salary: every 3 years from 2026-01-15"
 Error: invalid rule 'every 3 years from 2026-01-15'; expected a unit days, weeks or months; for years write months, e.g. every 24 months
-$ kohle-cli set-sampling-rules "bogus: day 3"
+$ kohle-cli net-worth-sampling set "bogus: day 3"
 Error: unknown role 'bogus' in 'bogus: day 3'; roles: mid-month, salary
 ```
 
@@ -576,13 +576,13 @@ the ledger is in `BW`, and stays put after a move to `NI`. The 4th of April is a
 Good Friday, so that sample lands on Thursday 2 April in both. The ledger here is empty, so the values are zero:
 
 ```console
-$ kohle-cli set-sampling-rules "salary: workday 4"
+$ kohle-cli net-worth-sampling set "salary: workday 4"
 Set sampling rules to salary: workday 4
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from    state
 ------  -------
 start   BW
-$ kohle-cli net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
+$ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ------
 2026-03-04       0.00         0.00  0 of 0       salary
@@ -590,14 +590,14 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-03       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli move-state --from 2026-06-01 NI
+$ kohle-cli workday-calendar set --from 2026-06-01 NI
 Set state from 2026-06-01 to NI
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from        state
 ----------  -------
 start       BW
 2026-06-01  NI
-$ kohle-cli net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
+$ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ------
 2026-03-04       0.00         0.00  0 of 0       salary
@@ -605,41 +605,41 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-04       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli move-state --from 2026-06-01 XX
+$ kohle-cli workday-calendar set --from 2026-06-01 XX
 Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
-$ kohle-cli move-state --from 2026-06-01 HB
+$ kohle-cli workday-calendar set --from 2026-06-01 HB
 Set state from 2026-06-01 to HB
-$ kohle-cli list-operations
-  group  time              label                                 undo          change
--------  ----------------  ------------------------------------  ------------  ------------------------------
-      4  2026-06-17 09:00  move-state 2026-06-01 HB                            state_entries 2: state NI → HB
-      3  2026-06-17 09:00  move-state 2026-06-01 NI                            state_entries 2 created
-      2  2026-06-17 09:00  set-sampling-rules salary: workday 4                sampling_rule_lists 2 created
-      1  2026-06-17 09:00  init                                  not undoable  state_entries 1 created
+$ kohle-cli history
+  group  time              label                                     undo          change
+-------  ----------------  ----------------------------------------  ------------  ------------------------------
+      4  2026-06-17 09:00  workday-calendar set 2026-06-01 HB                      state_entries 2: state NI → HB
+      3  2026-06-17 09:00  workday-calendar set 2026-06-01 NI                      state_entries 2 created
+      2  2026-06-17 09:00  net-worth-sampling set salary: workday 4                sampling_rule_lists 2 created
+      1  2026-06-17 09:00  init                                      not undoable  state_entries 1 created
 ```
 
 `--from` is required and takes a date or `start`, the entry that applies from
 the start of the ledger. The date may be in the future. Repeating a date
 replaces that entry, which is how you correct a wrong state, and a later entry
-wins from its own date onward. `list-states` shows the history oldest first, with
+wins from its own date onward. `kohle-cli workday-calendar list` shows the history oldest first, with
 `start` for the first entry. An invalid code writes nothing and lists the valid
-ones. Each successful change is one group in `list-operations`, labelled with
+ones. Each successful change is one group in `kohle-cli history`, labelled with
 the command; replacing an entry shows the state before and after, and `init`'s
 group is marked `not undoable`. A ledger
-with no `start` entry makes `net-worth-history` exit with an error that points
-to `move-state --from start <code>`.
+with no `start` entry makes `kohle-cli report net-worth-history` exit with an error that points
+to `kohle-cli workday-calendar set --from start <code>`.
 
 A move entered with the wrong date is removed with `undo` (see
 [Undo and redo](undo.md)) and entered again. Here the move was in June, not May:
 
 ```console
-$ kohle-cli move-state --from 2026-05-01 NI
+$ kohle-cli workday-calendar set --from 2026-05-01 NI
 Set state from 2026-05-01 to NI
 $ kohle-cli undo
-Undid group 2: move-state 2026-05-01 NI
-$ kohle-cli move-state --from 2026-06-01 NI
+Undid group 2: workday-calendar set 2026-05-01 NI
+$ kohle-cli workday-calendar set --from 2026-06-01 NI
 Set state from 2026-06-01 to NI
-$ kohle-cli list-states
+$ kohle-cli workday-calendar list
 from        state
 ----------  -------
 start       BW
@@ -651,11 +651,11 @@ can move a date.
 
 ## Spending
 
-`spending` shows net spending per expense category over a range, without
+`kohle-cli report spending` shows net spending per expense category over a range, without
 needing a cap. A row's figure is debits minus credits on the account and
 everything under it, so a refund lowers its category, and an account with no
 entry in the range has no row. A category is printed with its sub-accounts
-beneath it, as `list-accounts` prints a tree, and the figure of a category is
+beneath it, as `kohle-cli account list` prints a tree, and the figure of a category is
 the sum of its sub-accounts. The top level is every expense account that has no
 expense account above it. `Unclassified Expense` is its own top-level row, and
 accounts under `People` are left out.
@@ -667,22 +667,22 @@ the top-level rows and the range that was used. `--to` defaults to today and may
 not be after it, and `--from` defaults to 29 days before `--to`, which makes a
 range of 30 days. A `--from` after `--to` is refused, and a single day is a
 valid range. Holdings bought in another currency count at the cost of the lots
-they came from, as in `budget`, and no price is read. For a capped account,
-`spending` over one of its periods gives that period's `spent` in
-[`budget`](budgeting.md#the-budget-report).
+they came from, as in `kohle-cli report budget`, and no price is read. For a capped account,
+`kohle-cli report spending` over one of its periods gives that period's `spent` in
+[`kohle-cli report budget`](budgeting.md#the-budget-report).
 
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Food --type expense
+$ kohle-cli account add Food --type expense
 Added account Food (expense) with id 3
-$ kohle-cli add-account Groceries --type expense --parent Food
+$ kohle-cli account add Groceries --type expense --parent Food
 Added account Groceries (expense) with id 4
-$ kohle-cli add-account Restaurants --type expense --parent Food
+$ kohle-cli account add Restaurants --type expense --parent Food
 Added account Restaurants (expense) with id 5
-$ kohle-cli add-account Rent --type expense
+$ kohle-cli account add Rent --type expense
 Added account Rent (expense) with id 6
-$ kohle-cli add-account Gifts --type expense
+$ kohle-cli account add Gifts --type expense
 Added account Gifts (expense) with id 7
 $ kohle-cli record 2026-06-01 "June rent" 600 --from Checking --to Rent
 Recorded 600 EUR: credited Checking, debited Rent
@@ -692,7 +692,7 @@ $ kohle-cli record 2026-06-05 "Dinner" 150 --from Checking --to Restaurants
 Recorded 150 EUR: credited Checking, debited Restaurants
 $ kohle-cli record 2026-06-10 "Returned gift" 10 --from Gifts --to Checking
 Recorded 10 EUR: credited Gifts, debited Checking
-$ kohle-cli spending --from 2026-06-01 --to 2026-06-17
+$ kohle-cli report spending --from 2026-06-01 --to 2026-06-17
 account           spent  share
 --------------  -------  -------
 Food/            600.00  50.0%

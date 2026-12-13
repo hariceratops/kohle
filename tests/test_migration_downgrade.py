@@ -736,5 +736,5 @@ def test_downgrade_refuses_rather_than_dropping_a_rerun_rule(migrated_db) -> Non
     with pytest.raises(RuntimeError) as exc_info:
         command.downgrade(config, BEFORE_RERUN_RULE)
 
-    assert "moved by classify-rules" in str(exc_info.value)
+    assert "moved by `kohle-cli classification-rules run`" in str(exc_info.value)
     assert "rerun_rule_id" in {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(classifications)")}

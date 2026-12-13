@@ -5,8 +5,11 @@
 returns was captured from the pre-feature code into
 `fixtures/transfer_baseline.txt` before issue 126 changed any behaviour. Do not
 edit the script without recapturing from pre-feature code, which no longer
-exists. It deliberately omits `reclassify` onto an own account, which the spec
+exists. It deliberately omits `ledger-entries reclassify` onto an own account, which the spec
 changes (design §17.9).
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os
@@ -29,45 +32,45 @@ RULES = (
 )
 
 SCRIPT: list[list[str]] = [
-    ["add-unit", "EUR", "Euro", "--kind", "currency"],
-    ["add-account", "Checking", "--type", "asset", "--iban", "DE89370400440532013000"],
-    ["add-account", "Savings", "--type", "asset", "--iban", "DE44500105175407324931"],
-    ["add-account", "Checking2", "--type", "asset"],
-    ["add-account", "Savings2", "--type", "asset"],
-    ["add-account", "People", "--type", "asset"],
-    ["add-account", "Transfers", "--type", "asset"],
-    ["add-account", "Groceries", "--type", "expense"],
-    ["add-account", "Rent", "--type", "expense"],
-    # Checking first, no rules yet: both rows fall through, classify-rules moves them.
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
-    ["import-statement", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
-    ["list-unclassified"],
-    ["apply-rules", "@RULES@", "--yes"],
-    ["classify-rules"],
-    ["classify-rules", "--yes"],
-    ["list-unclassified"],
+    ["unit", "add", "EUR", "Euro", "--kind", "currency"],
+    ["account", "add", "Checking", "--type", "asset", "--iban", "DE89370400440532013000"],
+    ["account", "add", "Savings", "--type", "asset", "--iban", "DE44500105175407324931"],
+    ["account", "add", "Checking2", "--type", "asset"],
+    ["account", "add", "Savings2", "--type", "asset"],
+    ["account", "add", "People", "--type", "asset"],
+    ["account", "add", "Transfers", "--type", "asset"],
+    ["account", "add", "Groceries", "--type", "expense"],
+    ["account", "add", "Rent", "--type", "expense"],
+    # Checking first, no rules yet: both rows fall through, `kohle-cli classification-rules run` moves them.
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
+    ["import", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
+    ["ledger-entries", "list-unclassified"],
+    ["classification-rules", "load", "@RULES@", "--yes"],
+    ["classification-rules", "run"],
+    ["classification-rules", "run", "--yes"],
+    ["ledger-entries", "list-unclassified"],
     # Savings first, rules in place: both rows are classified at import.
-    ["import-statement", "kohle-deutsche-bank", "Savings2", "@SAVINGS@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
-    ["list-unclassified"],
-    ["reclassify", "11", "Rent"],
-    ["list-unclassified"],
-    ["show-rules"],
-    ["list-accounts"],
-    ["balance", "Checking"],
-    ["balance", "Savings"],
-    ["balance", "Checking2"],
-    ["balance", "Savings2"],
-    ["balance", "Transfers"],
-    ["balance", "Groceries"],
-    ["balance", "Rent"],
-    ["balance", "Unclassified Expense"],
-    ["balance", "Unclassified Income"],
-    ["entries-in-period", "Transfers", "2026-01-01", "2026-12-31"],
-    ["net-worth"],
-    ["budget", "--from", "2026-01-01"],
-    ["list-operations"],
+    ["import", "kohle-deutsche-bank", "Savings2", "@SAVINGS@"],
+    ["import", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
+    ["import", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
+    ["ledger-entries", "list-unclassified"],
+    ["ledger-entries", "reclassify", "11", "Rent"],
+    ["ledger-entries", "list-unclassified"],
+    ["classification-rules", "show"],
+    ["account", "list"],
+    ["report", "balance", "Checking"],
+    ["report", "balance", "Savings"],
+    ["report", "balance", "Checking2"],
+    ["report", "balance", "Savings2"],
+    ["report", "balance", "Transfers"],
+    ["report", "balance", "Groceries"],
+    ["report", "balance", "Rent"],
+    ["report", "balance", "Unclassified Expense"],
+    ["report", "balance", "Unclassified Income"],
+    ["ledger-entries", "list", "Transfers", "--from", "2026-01-01", "--to", "2026-12-31"],
+    ["report", "net-worth"],
+    ["report", "budget", "--from", "2026-01-01"],
+    ["history"],
 ]
 
 

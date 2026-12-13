@@ -70,7 +70,7 @@ rm -f ~/shared/kohle/.kohle.db.new
 kohle-cli snapshot ~/shared/kohle/.kohle.db.new && mv ~/shared/kohle/.kohle.db.new ~/shared/kohle/kohle.db
 ```
 
-The job can run `kohle-cli fetch-prices` first, so each copy carries the
+The job can run `kohle-cli price fetch` first, so each copy carries the
 latest prices. It uses shell operators, so the checker does not run it.
 
 ## Setting up a reader
@@ -86,10 +86,10 @@ path = "~/shared/kohle/kohle.db"
 mode = "reader"
 ```
 
-A reader opens the ledger file read-only. Reads work normally: `balance`,
-`list-accounts` and the reports. Anything that writes is refused up front,
+A reader opens the ledger file read-only. Reads work normally: `kohle-cli report balance`,
+`kohle-cli account list` and the reports. Anything that writes is refused up front,
 before it does anything, and the refusal names the config file. That covers
-`init`, `migrate`, `record`, the imports, `set-setting`, `fetch-prices` and the
+`init`, `migrate`, `record`, the imports, `kohle-cli setting set`, `kohle-cli price fetch` and the
 rest. `snapshot` only reads, so it still works on a reader.
 
 The examples below use a config file with only the mode, since the example
@@ -103,11 +103,11 @@ mode = "reader"
 
 <!-- docs: uses ~/.config/kohle/config.toml -->
 ```console
-$ kohle-cli list-accounts
+$ kohle-cli account list
 account    type    iban
 ---------  ------  ------
 People     asset   -
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Error: this device is configured as a reader; `ledger.mode` is set in ~/.config/kohle/config.toml
 $ kohle-cli migrate
 Error: this device is configured as a reader; `ledger.mode` is set in ~/.config/kohle/config.toml

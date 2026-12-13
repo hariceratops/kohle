@@ -68,7 +68,7 @@ class PersonShare:
 
 class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
     """Creates a trip/label splits can be tagged under (design §2.2, §6).
-    Groups are created explicitly and looked up strictly — `split-line
+    Groups are created explicitly and looked up strictly — `kohle-cli ledger-entries split
     --group` never auto-vivifies a group from a typo, the same rule that
     makes a typo in `--from` an error rather than a new account."""
 
@@ -77,7 +77,7 @@ class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
             text = name.strip()
             if not text:
                 return Result.err(EmptySplitGroupName())
-            ctx.label = f"add-group {text}"
+            ctx.label = f"split-group add {text}"
             return add_split_group_service(ctx, text)
 
         return self._run(use_case)
@@ -104,7 +104,7 @@ class RenameSplitGroup(UnitOfWork[Edited[str], SplitError]):
             if not new:
                 return Result.err(EmptySplitGroupName())
 
-            ctx.label = f"rename-group {old} → {new}"
+            ctx.label = f"split-group rename {old} → {new}"
             return rename_split_group_service(ctx, group_id, new).map(lambda _: Edited(old, new))
 
         return self._run(use_case)
@@ -180,7 +180,7 @@ class SplitImportedEntry(UnitOfWork[JournalEntry, SplitImportedEntryError]):
 
             if own_share + total_shares != original_line.quantity:
                 return Result.err(SplitDoesNotSumToLine(original_line.quantity, own_share + total_shares))
-            ctx.label = f"split-line {entry_id} ({len(share_lines)} shares)"
+            ctx.label = f"ledger-entries split {entry_id} ({len(share_lines)} shares)"
 
             lines = [
                 LineSpec(
@@ -269,7 +269,7 @@ class UnsplitEntry(UnitOfWork[JournalEntry, UnsplitEntryError]):
     they were before the split (design §5.1). The `splits` row survives with
     `adjusting_entry_id` set to NULL rather than being deleted or
     soft-deleted, keeping "the split of this line" a single referent for any
-    later `split-line` on the same entry (design §4.4).
+    later `kohle-cli ledger-entries split` on the same entry (design §4.4).
     """
 
     def execute(self, entry_id: int) -> Result[JournalEntry, UnsplitEntryError]:
@@ -284,7 +284,7 @@ class UnsplitEntry(UnitOfWork[JournalEntry, UnsplitEntryError]):
             # reference gets (design §5.1).
             if split.adjusting_entry_id is None:
                 return Result.err(NoSplitForEntry(entry_id))
-            ctx.label = f"unsplit-line {entry_id}"
+            ctx.label = f"ledger-entries unsplit {entry_id}"
 
             mirror_res = _post_unsplit_entry(ctx, split.entry, split.adjusting_entry)
             if mirror_res.is_err:
@@ -338,7 +338,7 @@ def _person_balances(ctx: DbTransactionContext) -> Result[list[PersonBalance], W
 
 
 class WhoOwesWhat(UnitOfWork[list[PersonBalance], WhoOwesWhatError]):
-    """The net balance of every person account — the same figure `balance
+    """The net balance of every person account — the same figure `kohle-cli report balance
     Alice` gives, listed for the whole People branch at once (design §7.1).
     See `_person_balances` for what "every person account" and "balance"
     mean here.
@@ -349,7 +349,7 @@ class WhoOwesWhat(UnitOfWork[list[PersonBalance], WhoOwesWhatError]):
 
 
 class WhoOwesWhatByGroup(UnitOfWork[list[GroupAllocation], WhoOwesWhatError]):
-    """The per-group breakdown behind `who-owes-what --by-group` (design
+    """The per-group breakdown behind `kohle-cli report owed --by-group` (design
     §7.2): one block per group, including a group with no splits, so the
     report doubles as the group listing (design §2.2). Splits with no group
     appear in neither block and are unaffected in the global view.
@@ -424,7 +424,7 @@ def settle(positions: Mapping[str | None, Decimal]) -> list[tuple[str | None, st
     DB-free, the same treatment `match_rule` and `aggregate_by_unit` already
     get, for the same reason.
 
-    `positions` maps participant (`None` is you) to the net amount they must
+    Its argument maps participant (`None` is you) to the net amount they must
     pay out — positive owes, negative is owed — and sums to exactly zero by
     construction (§2.3), which is what guarantees this terminates with every
     participant at zero rather than at a residue.

@@ -82,7 +82,7 @@ def _apply_rules(session_factory: sessionmaker, tmp_path: Path, account: str | N
     """Replace the rules with one sending to `account`, or with none."""
     path = tmp_path / "rules.toml"
     path.write_text(f'[[rule]]\naccount = "{account}"\n[rule.when]\nany_field = "REWE"\n' if account else "")
-    _ok(session_factory, "apply-rules", str(path), "--yes")
+    _ok(session_factory, "classification-rules", "load", str(path), "--yes")
 
 
 @pytest.fixture
@@ -92,8 +92,8 @@ def ledger(session_factory: sessionmaker) -> sessionmaker:
     with session_factory() as session:
         session.add(Account(name=PEOPLE_ROOT, type=AccountType.asset))
         session.commit()
-    _ok(session_factory, "add-account", "Checking", "--type", "asset")
-    _ok(session_factory, "add-account", "Groceries")
+    _ok(session_factory, "account", "add", "Checking", "--type", "asset")
+    _ok(session_factory, "account", "add", "Groceries")
     return session_factory
 
 
@@ -164,32 +164,32 @@ def test_an_exact_duplicate_iban_keeps_its_message() -> None:
 def test_redoing_a_record_is_refused_once_its_account_has_a_child(ledger: sessionmaker) -> None:
     _record(ledger, "Groceries")
     _ok(ledger, "undo")
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
 
     assert _refused(ledger, "redo") == (
         "Error: Cannot redo group 3 (record 2026-03-05 Corner shop 80): "
         "Account 'Groceries' has sub-accounts and cannot hold postings, "
-        "because of group 5 (add-account Bakery). Undo 5 first.\n"
+        "because of group 5 (account add Bakery). Undo 5 first.\n"
     )
     error = Redo(ledger()).execute().unwrap_err()
     assert isinstance(error, UndoBlocked)
-    assert (error.reason, error.blockers) == (BlockReason.tree, (Blocker(5, "add-account Bakery"),))
+    assert (error.reason, error.blockers) == (BlockReason.tree, (Blocker(5, "account add Bakery"),))
 
     # Once the child is gone the redo goes through. It is named by its undo
     # group: a bare redo would bring the child back.
     _ok(ledger, "undo", "5")
     _ok(ledger, "undo", "4")
-    assert "Corner shop" in _ok(ledger, "entries-in-period", "Groceries", "2026-03-01", "2026-03-31")
+    assert "Corner shop" in _ok(ledger, "ledger-entries", "list", "Groceries", "--from", "2026-03-01", "--to", "2026-03-31")
 
 
 def test_every_child_in_the_way_is_named(ledger: sessionmaker) -> None:
     _record(ledger, "Groceries")
     _ok(ledger, "undo")
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
-    _ok(ledger, "add-account", "Market", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Market", "--parent", "Groceries")
 
     assert _refused(ledger, "redo").endswith(
-        "because of groups 6 (add-account Market), 5 (add-account Bakery). Undo 6, then 5 first.\n"
+        "because of groups 6 (account add Market), 5 (account add Bakery). Undo 6, then 5 first.\n"
     )
 
 
@@ -212,13 +212,13 @@ def test_undoing_a_retirement_is_refused_once_the_rules_account_has_a_child(
     _apply_rules(ledger, tmp_path, "Groceries")
     _apply_rules(ledger, tmp_path, None)
     retirement = _newest_group(ledger)
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
     child = _newest_group(ledger)
 
     output = _refused(ledger, "undo", str(retirement))
 
     assert "Account 'Groceries' has sub-accounts, so no rule can send lines to it" in output
-    assert f"because of group {child} (add-account Bakery). Undo {child} first." in output
+    assert f"because of group {child} (account add Bakery). Undo {child} first." in output
 
 
 def test_redoing_an_added_rule_is_refused_once_its_account_has_a_child(
@@ -226,7 +226,7 @@ def test_redoing_an_added_rule_is_refused_once_its_account_has_a_child(
 ) -> None:
     _apply_rules(ledger, tmp_path, "Groceries")
     _ok(ledger, "undo")
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
 
     assert "no rule can send lines to it" in _refused(ledger, "redo")
 
@@ -235,7 +235,7 @@ def test_redoing_an_added_rule_is_refused_once_its_account_has_a_child(
 
 
 def test_redoing_a_child_is_refused_once_its_parent_has_postings(ledger: sessionmaker) -> None:
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
     _ok(ledger, "undo")
     _record(ledger, "Groceries")
     posting = _newest_group(ledger)
@@ -249,7 +249,7 @@ def test_redoing_a_child_is_refused_once_its_parent_has_postings(ledger: session
 def test_redoing_a_child_is_refused_once_a_rule_sends_to_its_parent(
     ledger: sessionmaker, tmp_path: Path
 ) -> None:
-    _ok(ledger, "add-account", "Bakery", "--parent", "Groceries")
+    _ok(ledger, "account", "add", "Bakery", "--parent", "Groceries")
     _ok(ledger, "undo")
     _apply_rules(ledger, tmp_path, "Groceries")
     applied = _newest_group(ledger)
@@ -257,43 +257,43 @@ def test_redoing_a_child_is_refused_once_a_rule_sends_to_its_parent(
     output = _refused(ledger, "redo")
 
     assert "Account 'Groceries' is where a rule sends lines and cannot become a parent" in output
-    assert f"because of group {applied} (apply-rules" in output
+    assert f"because of group {applied} (classification-rules load" in output
 
 
 def test_redoing_a_child_of_a_bucket_is_refused(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", UNCLASSIFIED_EXPENSE)
+    _ok(session_factory, "account", "add", UNCLASSIFIED_EXPENSE)
     bucket = _account_id(session_factory, UNCLASSIFIED_EXPENSE)
 
-    # Below the use case, as a group recorded before add-account refused this.
+    # Below the use case, as a group recorded before account add refused this.
     def add_under_the_bucket(ctx: DbTransactionContext):
-        ctx.label = "add-account Odds"
+        ctx.label = "account add Odds"
         return add_account_service(ctx, "Odds", AccountType.expense, None, bucket)
 
     DbTransaction(session_factory()).execute(add_under_the_bucket).unwrap()
     _ok(session_factory, "undo")
 
     assert _refused(session_factory, "redo") == (
-        "Error: Cannot redo group 2 (add-account Odds): "
+        "Error: Cannot redo group 2 (account add Odds): "
         "Account 'Unclassified Expense' is one of kohle's buckets and cannot have sub-accounts.\n"
     )
 
 
 def test_redoing_an_account_whose_iban_was_respelled_elsewhere_is_refused(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Savings", "--type", "asset", "--iban", _SPACED)
+    _ok(session_factory, "account", "add", "Savings", "--type", "asset", "--iban", _SPACED)
     _ok(session_factory, "undo")
-    _ok(session_factory, "add-account", "Spare", "--type", "asset", "--iban", _PACKED)
+    _ok(session_factory, "account", "add", "Spare", "--type", "asset", "--iban", _PACKED)
 
     assert _refused(session_factory, "redo") == (
-        "Error: Cannot redo group 1 (add-account Savings): "
+        "Error: Cannot redo group 1 (account add Savings): "
         f"IBAN {_SPACED} already exists as {_PACKED} on Spare, "
-        "because of group 3 (add-account Spare). Undo 3 first.\n"
+        "because of group 3 (account add Spare). Undo 3 first.\n"
     )
 
 
 def test_naming_the_undo_group_is_refused_as_a_redo_is(session_factory: sessionmaker) -> None:
-    _ok(session_factory, "add-account", "Savings", "--type", "asset", "--iban", _SPACED)
+    _ok(session_factory, "account", "add", "Savings", "--type", "asset", "--iban", _SPACED)
     _ok(session_factory, "undo")
-    _ok(session_factory, "add-account", "Spare", "--type", "asset", "--iban", _PACKED)
+    _ok(session_factory, "account", "add", "Spare", "--type", "asset", "--iban", _PACKED)
 
     error = Undo(session_factory()).execute(2).unwrap_err()
 
@@ -308,7 +308,7 @@ def test_naming_the_undo_group_is_refused_as_a_redo_is(session_factory: sessionm
 def broken_ledger(ledger: sessionmaker, tmp_path: Path) -> sessionmaker:
     """Groceries holds a posting and a rule, and has a sub-account all the same,
     written as history from before these checks."""
-    _ok(ledger, "add-account", "Rent")
+    _ok(ledger, "account", "add", "Rent")
     _record(ledger, "Groceries")
     _apply_rules(ledger, tmp_path, "Groceries")
     groceries = _account_id(ledger, "Groceries")
@@ -319,20 +319,20 @@ def broken_ledger(ledger: sessionmaker, tmp_path: Path) -> sessionmaker:
 
 
 def test_an_unrelated_cap_is_still_undone_and_redone(broken_ledger: sessionmaker) -> None:
-    _ok(broken_ledger, "set-cap", "Rent", "900", "day 1", "--from", "2026-01-01")
+    _ok(broken_ledger, "spending-cap", "set", "Rent", "900", "day 1", "--from", "2026-01-01")
 
     _ok(broken_ledger, "undo")
     _ok(broken_ledger, "redo")
 
-    assert "900.00" in _ok(broken_ledger, "list-caps")
+    assert "900.00" in _ok(broken_ledger, "spending-cap", "list")
 
 
 def test_an_unrelated_entry_and_account_are_still_undone_and_redone(broken_ledger: sessionmaker) -> None:
     _record(broken_ledger, "Rent", "March rent")
     _ok(broken_ledger, "undo")
     _ok(broken_ledger, "redo")
-    _ok(broken_ledger, "add-account", "Heating", "--iban", _PACKED)
+    _ok(broken_ledger, "account", "add", "Heating", "--iban", _PACKED)
     _ok(broken_ledger, "undo")
     _ok(broken_ledger, "redo")
 
-    assert "March rent" in _ok(broken_ledger, "entries-in-period", "Rent", "2026-03-01", "2026-03-31")
+    assert "March rent" in _ok(broken_ledger, "ledger-entries", "list", "Rent", "--from", "2026-03-01", "--to", "2026-03-31")

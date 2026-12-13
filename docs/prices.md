@@ -13,7 +13,7 @@ entry never depends on a price.
 
 ## Choosing a price source
 
-`set-price-source UNIT PLUGIN SYMBOL [--currency CODE]` binds a unit to exactly
+`kohle-cli price set-source UNIT PLUGIN SYMBOL [--currency CODE]` binds a unit to exactly
 one plugin and the symbol that plugin knows it by. Only `security` units and
 currency units other than EUR can be bound; commodities and EUR itself cannot. Running it again replaces the binding, and the symbol is taken as you
 give it, never guessed.
@@ -34,25 +34,25 @@ rebinding a unit to a different quote currency is allowed: older closes stay
 in the currency they were fetched in.
 
 ```console
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GOLD-G "Gold, grams" --kind commodity
+$ kohle-cli unit add GOLD-G "Gold, grams" --kind commodity
 Added unit GOLD-G (commodity) with id 2
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source ACME file ACME-EUR
+$ kohle-cli price set-source ACME file ACME-EUR
 Price source for ACME: file ACME-EUR
-$ kohle-cli set-price-source GOLD-G file GOLD
+$ kohle-cli price set-source GOLD-G file GOLD
 Error: Unit 'GOLD-G' is a commodity, not a security
-$ kohle-cli set-price-source ACME file ACME-INR --currency INR
+$ kohle-cli price set-source ACME file ACME-INR --currency INR
 Error: 'INR' is not EUR or a currency unit, so it cannot be a quote currency
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 3
-$ kohle-cli set-price-source ACME file ACME-INR --currency INR
+$ kohle-cli price set-source ACME file ACME-INR --currency INR
 Price source for ACME: file ACME-INR
-$ kohle-cli set-price-source ACME file ACME-EUR
+$ kohle-cli price set-source ACME file ACME-EUR
 Price source for ACME: file ACME-EUR
-$ kohle-cli set-price-source ACME nosuchplugin ACME
+$ kohle-cli price set-source ACME nosuchplugin ACME
 Error: Unknown price plugin 'nosuchplugin'. Available: alphavantage, ecb, file, nse
 ```
 
@@ -64,11 +64,11 @@ of one unit of the currency in euros, so a currency must be quoted in EUR:
 `--currency` on a currency unit other than EUR is refused with the reason.
 
 ```console
-$ kohle-cli add-unit INR "Indian rupee" --kind currency
+$ kohle-cli unit add INR "Indian rupee" --kind currency
 Added unit INR (currency) with id 1
-$ kohle-cli set-price-source INR file INR --currency INR
+$ kohle-cli price set-source INR file INR --currency INR
 Error: The rate of 'INR' is a price in EUR, so it cannot be quoted in 'INR'
-$ kohle-cli set-price-source INR file INR
+$ kohle-cli price set-source INR file INR
 Price source for INR: file INR
 ```
 
@@ -77,7 +77,7 @@ at cost.
 
 ## Fetching prices
 
-`fetch-prices` asks each plugin once for the latest daily close of the
+`kohle-cli price fetch` asks each plugin once for the latest daily close of the
 securities and non-euro currency units you hold that are bound to it, and
 appends it to the price history. It prints one row per held unit. It also
 fetches the rate of every currency a held, bound security is quoted in, even
@@ -99,40 +99,40 @@ GLOBEX,2026-06-02,44.30
 ```
 
 Two securities, bought and bound to that file. Before any source is bound,
-`fetch-prices` reports the holdings as `unbound` and changes nothing, which is
+`kohle-cli price fetch` reports the holdings as `unbound` and changes nothing, which is
 not an error. With a source bound but the variable missing, the plugin cannot
 run and the holdings are `unpriced`, with the reason:
 
 <!-- docs: uses prices.csv -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
 $ kohle-cli record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40
 Recorded 5 GLOBEX @ 40: credited Checking, debited Broker
-$ kohle-cli fetch-prices
+$ kohle-cli price fetch
 unit    source    outcome    date    close    detail
 ------  --------  ---------  ------  -------  --------
 ACME    -         unbound    -       -        -
 GLOBEX  -         unbound    -       -        -
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ kohle-cli fetch-prices
+$ kohle-cli price fetch
 unit    source       outcome    date    close    detail
 ------  -----------  ---------  ------  -------  ---------------------------
 ACME    file:ACME    unpriced   -       -        KOHLE_PRICE_FILE is not set
 GLOBEX  file:GLOBEX  unpriced   -       -        KOHLE_PRICE_FILE is not set
 Error: 2 held securities unpriced
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
@@ -146,7 +146,7 @@ The outcomes are:
 - `unpriced`: the unit is bound but got no price, and the detail says why.
 - `unbound`: the unit has no price source.
 
-`fetch-prices` exits non-zero if any bound unit ends unpriced, which is what
+`kohle-cli price fetch` exits non-zero if any bound unit ends unpriced, which is what
 makes it usable from a scheduled job. An unbound unit alone is not an error.
 There is no fallback to another plugin: to change where a unit's prices come
 from, rebind it.
@@ -154,7 +154,7 @@ from, rebind it.
 ## Appending prices
 
 The price history is append-only and a date is stored once. Running
-`fetch-prices` again with nothing new is a no-op, and a later close adds a row
+`kohle-cli price fetch` again with nothing new is a no-op, and a later close adds a row
 beside the earlier one:
 
 <!-- docs: file prices-later.csv -->
@@ -166,40 +166,40 @@ GLOBEX,2026-06-02,44.30
 
 <!-- docs: uses prices.csv prices-later.csv -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
 $ kohle-cli record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40
 Recorded 5 GLOBEX @ 40: credited Checking, debited Broker
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome         date        close    detail
 ------  -----------  --------------  ----------  -------  --------
 ACME    file:ACME    already stored  2026-06-16  -        -
 GLOBEX  file:GLOBEX  already stored  2026-06-02  -        -
-$ KOHLE_PRICE_FILE=prices-later.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices-later.csv kohle-cli price fetch
 unit    source       outcome         date        close    detail
 ------  -----------  --------------  ----------  -------  ----------------------------
 ACME    file:ACME    priced          2026-06-17  112.00   previous 110.5 on 2026-06-16
 GLOBEX  file:GLOBEX  already stored  2026-06-02  -        -
 ```
 
-`fetch-prices` only ever stores the latest close; it does not backfill earlier
+`kohle-cli price fetch` only ever stores the latest close; it does not backfill earlier
 dates. A stored close is not overwritten: to replace a wrong one, undo the run
 that stored it and fetch again, as shown under
 [A wrong close](reports.md#a-wrong-close).
@@ -212,7 +212,7 @@ the close, for example `1181.40 INR`.
 
 ## How reports use prices
 
-`balance`, `net-worth` and `positions` value each holding at the latest stored
+`kohle-cli report balance`, `kohle-cli report net-worth` and `kohle-cli report open-positions` value each holding at the latest stored
 close on or before today, and say in the `status` column how much to trust it:
 
 - `fresh`: the latest close is at most 7 days old.
@@ -224,25 +224,25 @@ close on or before today, and say in the `status` column how much to trust it:
 
 `--max-age-days N` changes the 7, and `0` means only today's close is fresh.
 This guide's sessions run on 2026-06-17. With the closes above, `ACME` was
-priced yesterday and `GLOBEX` fifteen days ago. The first `balance` runs before
+priced yesterday and `GLOBEX` fifteen days ago. The first `kohle-cli report balance` runs before
 anything is fetched and values both at cost; the second reads the stored closes;
 the third accepts closes up to 30 days old, so both are fresh:
 
 <!-- docs: uses prices.csv -->
 ```console
-$ kohle-cli add-account Checking --type asset
+$ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli add-account Broker --type asset
+$ kohle-cli account add Broker --type asset
 Added account Broker (asset) with id 3
-$ kohle-cli add-unit ACME "Acme Global Equity" --kind security
+$ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
-$ kohle-cli add-unit GLOBEX "Globex Industrial" --kind security
+$ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
 $ kohle-cli record 2026-03-06 "Buy ACME" 10 --from Checking --to Broker --to-unit ACME --to-price 100
 Recorded 10 ACME @ 100: credited Checking, debited Broker
 $ kohle-cli record 2026-03-07 "Buy GLOBEX" 5 --from Checking --to Broker --to-unit GLOBEX --to-price 40
 Recorded 5 GLOBEX @ 40: credited Checking, debited Broker
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity  price    price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME         10.00  -        -                    1000.00  no price (at cost)          100.00
@@ -250,16 +250,16 @@ GLOBEX        5.00  -        -                     200.00  no price (at cost)   
 
 Market value: 1200.00
 2 of 2 holdings estimated (0 stale, 2 at cost)
-$ kohle-cli set-price-source ACME file ACME
+$ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
-$ kohle-cli set-price-source GLOBEX file GLOBEX
+$ kohle-cli price set-source GLOBEX file GLOBEX
 Price source for GLOBEX: file GLOBEX
-$ KOHLE_PRICE_FILE=prices.csv kohle-cli fetch-prices
+$ KOHLE_PRICE_FILE=prices.csv kohle-cli price fetch
 unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
-$ kohle-cli balance Broker
+$ kohle-cli report balance Broker
 unit      quantity    price  price date      market value  status                average cost
 ------  ----------  -------  ------------  --------------  ------------------  --------------
 ACME         10.00   110.50  2026-06-16           1105.00  fresh                       100.00
@@ -267,7 +267,7 @@ GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)   
 
 Market value: 1326.50
 1 of 2 holdings estimated (1 stale, 0 at cost)
-$ kohle-cli balance Broker --max-age-days 30
+$ kohle-cli report balance Broker --max-age-days 30
 unit      quantity    price  price date      market value  status      average cost
 ------  ----------  -------  ------------  --------------  --------  --------------
 ACME         10.00   110.50  2026-06-16           1105.00  fresh             100.00
@@ -288,19 +288,19 @@ A report only reads the prices already stored. It never asks a plugin for a
 fresh one, for three reasons.
 
 - **Reports stay fast and work offline.** A price source is a network call
-  with a key and a rate limit. If `balance` made one, a train without signal
+  with a key and a rate limit. If `kohle-cli report balance` made one, a train without signal
   would turn a read into an error.
 - **A report gives the same answer twice.** The history only changes when you
-  run `fetch-prices`, so two `net-worth` runs a minute apart agree, and the
+  run `kohle-cli price fetch`, so two `kohle-cli report net-worth` runs a minute apart agree, and the
   `status` column tells you how old the numbers are instead of hiding it.
 - **Recording never depends on a price.** An entry carries the price you gave
   it and nothing else, so what you recorded cannot change because a source said
   something different on some day. Only the valuation of a holding in a report
   reads the history, and it never writes to the ledger.
 
-The cost of this is that a price is only as fresh as your last `fetch-prices`.
+The cost of this is that a price is only as fresh as your last `kohle-cli price fetch`.
 The `stale` and `no price (at cost)` statuses say so when that matters, and
-running `fetch-prices` on a schedule (see
+running `kohle-cli price fetch` on a schedule (see
 [Several devices](several-devices.md)) keeps them rare.
 
 ## The bundled price plugins
@@ -343,8 +343,8 @@ running `fetch-prices` on a schedule (see
 <!-- docs: illustration -->
 ```sh
 export KOHLE_ALPHAVANTAGE_KEY=your-key
-kohle-cli set-price-source ACME alphavantage ACME.DEX
-kohle-cli fetch-prices
+kohle-cli price set-source ACME alphavantage ACME.DEX
+kohle-cli price fetch
 ```
 
 That fetch needs the network and a key, so this guide does not run it. The
