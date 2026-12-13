@@ -55,7 +55,7 @@ commands get names under this scheme from the start.
   `split`, `complete`, `fetch`, `load` and `run`); that a filtered
   listing is `list-<filter>` rather than a bare filter word or a flag; and
   that a group or report name says what it is about when a single word would
-  be ambiguous (`ledger-entries`, `spending-cap`, `residence-state`,
+  be ambiguous (`ledger-entries`, `spending-cap`, `workday-calendar`,
   `net-worth-sampling`, `classification-rules`, `open-positions`,
   `realised-gains`).
 - `config` and `setting` stay two groups. Their help text, both in
@@ -95,11 +95,11 @@ Grouped commands:
 | `get-config` | `config get` |
 | `list-settings` | `setting list` |
 | `set-setting` | `setting set` |
-| `list-states` | `residence-state list` |
-| `move-state` | `residence-state set --from` |
-| `list-caps` | `spending-cap list` (provisional) |
-| `set-cap` | `spending-cap set` (provisional) |
-| `end-cap` | `spending-cap end` (provisional) |
+| `list-states` | `workday-calendar list` |
+| `move-state` | `workday-calendar set --from` |
+| `list-caps` | `spending-cap list` |
+| `set-cap` | `spending-cap set` |
+| `end-cap` | `spending-cap end` |
 | `list-sampling-rules` | `net-worth-sampling list` |
 | `set-sampling-rules` | `net-worth-sampling set` |
 | `add-account` | `account add` |
@@ -153,18 +153,13 @@ Why some names read the way they do:
 - **`report open-positions`, `report realised-gains`**: `positions` and
   `realised` read as fragments. The full names say what the report shows.
   `report owed` and `report settle-up` stay as they are.
-- **`spending-cap`** (provisional): `cap` alone does not say what is capped.
-  The user will review it once more against **`expense-cap`**, which names
-  the account type the caps sit on. Whichever is chosen, it is the only
-  thing that changes; the commands under it are `list`, `set` and `end`
-  either way.
+- **`spending-cap`**: `cap` alone does not say what is capped.
 - **`ledger-entries`**: `entry` alone was vague, and `ledger-entries` says
   what they are: the entries recorded in the ledger.
-- **`residence-state`**: the state is the German federal state the user
-  lives in. The ledger uses it to work out the last working day of the month
-  from that state's holidays. `state` alone reads like program or ledger
-  status. The user expects this concept to evolve and generalise, so the
-  group name may change then (see Non-Goals).
+- **`workday-calendar`**: the setting supplies the holidays that decide which
+  days are workdays. The name matches the `workday` and `last workday` words
+  in the rules. It is not about where the user lives, and `state` alone
+  reads like program or ledger status.
 - **`net-worth-sampling`**: the rules choose which dates `report
   net-worth-history` samples. `sampling` alone does not say of what.
 - **`classification-rules`**: `rule` alone did not say what the rules are
@@ -199,11 +194,13 @@ Why some names read the way they do:
   `list-child-accounts`, and the `ledger-entries list` date options.
 - Merging `record-split` into `record`, or removing the `un<verb>` inverses in
   favour of generic `undo`.
-- Deferred follow-up: how the last day of the month is worked out for a user
-  outside Germany, for example through another plugin. That is a separate
-  design question, which the user will take to the colleague agent after
-  this spec is frozen. This rename only names the current concept
-  `residence-state`; the group may be renamed when that work generalises it.
+- Deferred follow-up: the real concept behind the last day of the month is a
+  per-employer, dated payday rule: the day before the salary is credited is
+  the last day of the month, and the holiday calendar is one input to it.
+  That rule is separate follow-up work after this rename. So is a complete
+  sweep of recurrence: the payday rule, `last <weekday>`, country codes, and
+  excluding 24 and 31 December. Neither is in scope here. This rename only
+  names the existing setting `workday-calendar`.
 
 ## Technical Approach
 
@@ -222,15 +219,13 @@ Why some names read the way they do:
 
 ## Open Questions
 
-- `spending-cap` or `expense-cap` for the caps group. `spending-cap` stands
-  until the user decides otherwise.
-
-Everything else was answered by the user, as relayed by the coordinator:
+None. Everything was answered by the user, as relayed by the coordinator:
 
 - groups vs flat names;
 - the mapping, including the revision that added `list-<filter>`, the longer
-  report names, `ledger-entries`, `residence-state`, `net-worth-sampling` and
+  report names, `ledger-entries`, `workday-calendar`, `net-worth-sampling` and
   the `classification-rules` group with `show`, `load`, `edit` and `run`;
+- `spending-cap` rather than `expense-cap`;
 - reports under `report`;
 - `split-group`;
 - dropping `list-child-accounts`;
