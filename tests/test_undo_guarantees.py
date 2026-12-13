@@ -73,7 +73,7 @@ def test_a_ledger_where_nothing_was_undone_prints_what_it_printed_before(session
 
 @pytest.fixture
 def settable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The registry is empty, so the script's `set-setting` is refused; registering its key lets it write."""
+    """The registry is empty, so the script's `setting set` is refused; registering its key lets it write."""
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
 
 

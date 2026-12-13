@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, event, insert, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+import kohle.app.cli.cli as cli_module
 from kohle.app.cli.cli import cli
 from kohle.db.connection import base
 from kohle.domain.models import (
@@ -318,3 +319,27 @@ def statement_row():
 
 # TODO issue 175 (temporary, removed in January): an autouse fixture that makes any test
 # invoking an old command name fail at that call. Design: dev/design/cli-command-naming.md §9.2.
+
+
+# Temporary, removed with the old-name hints at the January rollout (design §9.2).
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers", "old_command_names: the test invokes old command names on purpose"
+    )
+
+
+@pytest.fixture(autouse=True)
+def _old_command_names_fail_the_test(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test that invokes an old name fails at that call, even when it throws
+    the result away or never checks the exit code."""
+    if request.node.get_closest_marker("old_command_names"):
+        return
+    real = cli_module._old_name_error
+
+    def guarded(name: str):
+        refusal = real(name)
+        if refusal is not None:
+            pytest.fail(f"invoked the old command name {name!r}: {refusal.message}", pytrace=False)
+        return refusal
+
+    monkeypatch.setattr(cli_module, "_old_name_error", guarded)

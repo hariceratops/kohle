@@ -5,6 +5,9 @@ whose output the feature changes. The text it returns was captured from the
 pre-feature code into `fixtures/undo_baseline.txt` before issue 137 changed any
 behaviour. Do not edit the script without recapturing from pre-feature code,
 which no longer exists.
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os
@@ -66,7 +69,7 @@ _NEST_LATE = _statement(
 
 # Entry ids are those of the ledger the script itself builds.
 TRANSFER_SCRIPT: list[list[str]] = [
-    ["set-setting", "colour", "red"],
+    ["setting", "set", "colour", "red"],
     ["add-account", "Nest", "--type", "asset", "--iban", NEST_IBAN],
     ["add-account", "IndianBank", "--type", "asset"],
     ["add-unit", "INR", "Indian rupee", "--kind", "currency"],
@@ -94,7 +97,7 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["show-rules"],
     ["list-units"],
     ["list-accounts"],
-    ["list-settings"],
+    ["setting", "list"],
     ["entries-in-period", "Nest", "2026-01-01", "2026-12-31"],
     ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
     ["balance", "Checking"],

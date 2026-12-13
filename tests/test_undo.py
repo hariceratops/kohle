@@ -160,12 +160,12 @@ def test_a_replaced_state_is_restored(session_factory: sessionmaker) -> None:
 
 def test_a_replaced_setting_is_restored(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
-    _ok(session_factory, "set-setting", "colour", "red")
-    _ok(session_factory, "set-setting", "colour", "blue")
+    _ok(session_factory, "setting", "set", "colour", "red")
+    _ok(session_factory, "setting", "set", "colour", "blue")
 
     _ok(session_factory, "undo")
 
-    assert "red" in _ok(session_factory, "list-settings")
+    assert "red" in _ok(session_factory, "setting", "list")
 
 
 def test_a_replaced_price_binding_is_restored(session_factory: sessionmaker) -> None:
@@ -307,7 +307,7 @@ _COMMANDS: dict[str, list[str]] = {
     "end-cap": ["end-cap", "Groceries", "--from", "2026-05-01"],
     "move-state": ["move-state", "--from", "2026-03-01", "NW"],
     "set-sampling-rules": ["set-sampling-rules", "mid-month: day 4; salary: workday 4"],
-    "set-setting": ["set-setting", "shape", "round"],
+    "setting set": ["setting", "set", "shape", "round"],
     "set-price-source": ["set-price-source", "X2", "file", "X2"],
     "fetch-prices": ["fetch-prices"],
 }
@@ -319,7 +319,7 @@ _REPORTS: list[list[str]] = [
     ["budget", "--from", "2026-01-01"],
     ["list-states"],
     ["list-sampling-rules"],
-    ["list-settings"],
+    ["setting", "list"],
     ["net-worth"],
     ["net-worth-history", "--from", "2026-01-01"],
     ["balance", "Depot"],
@@ -359,7 +359,7 @@ def ledger(
         ["record", "2026-03-05", "shop", "80", "--from", "Checking", "--to", "Groceries"],
         ["set-price-source", "X1", "file", "X1"],
         ["set-cap", "Groceries", "200", "day 1", "--from", "2026-01-01"],
-        ["set-setting", "colour", "red"],
+        ["setting", "set", "colour", "red"],
     ):
         _ok(session_factory, *args)
     return session_factory
@@ -448,9 +448,9 @@ def test_a_refused_redo_names_every_blocker_newest_first(
     error = Redo(session_factory()).execute().unwrap_err()
 
     assert isinstance(error, UndoBlocked)
-    assert error.blockers == (Blocker(4, "set-setting shape=flat"), Blocker(3, "set-setting colour=blue"))
+    assert error.blockers == (Blocker(4, "setting set shape=flat"), Blocker(3, "setting set colour=blue"))
     assert str(error).endswith(
-        ": rows from groups 4 (set-setting shape=flat), 3 (set-setting colour=blue) "
+        ": rows from groups 4 (setting set shape=flat), 3 (setting set colour=blue) "
         "hold the same unique keys. Undo 4, then 3 first."
     )
     assert _snapshot(session_factory) == before

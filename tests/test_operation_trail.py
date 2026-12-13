@@ -37,7 +37,7 @@ from kohle.use_cases.units import AddUnit
 from tests.undo_baseline import run_script
 
 # One label per group the oracle script writes, in order: it drives every
-# command that writes except init, migrate and set-setting.
+# command that writes except init, migrate and setting set.
 SCRIPT_LABELS = [
     "add-account Checking",
     "add-account Depot",
@@ -121,7 +121,7 @@ def test_set_setting_labels_its_group_and_a_write_of_nothing_leaves_none(
     SetSettings(session_factory()).execute({"colour": "red"}).unwrap()
     SetSettings(session_factory()).execute({"colour": "red"}).unwrap()
 
-    assert _groups(session_factory) == [("set-setting colour=red", True, None)]
+    assert _groups(session_factory) == [("setting set colour=red", True, None)]
 
 
 def test_record_journal_entry_labels_its_group_on_one_line(session: Session) -> None:

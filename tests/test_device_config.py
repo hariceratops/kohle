@@ -9,11 +9,12 @@ from alembic.util import CommandError
 from click.testing import CliRunner
 from sqlalchemy import select
 
-from kohle.app.cli.cli import _KohleCommand, cli
+from kohle.app.cli.cli import _KohleCommand, _KohleGroup, cli
 from kohle.db.connection import ledger_path
 from kohle.db.schema import alembic_config
 from kohle.domain.models import Account, OperationGroup
 from kohle.infrastructure.device_config import DEVICE_KEYS, load_device_config
+from tests.cli_tree import group_paths, leaf_commands, walk
 
 BEHIND = "d4e7a8c15b92"
 EXPECTED = "an absolute path, or one starting with ~"
@@ -60,7 +61,7 @@ def test_ledger_resolution_order_end_to_end(write_config, write_init_toml, tmp_p
     assert _resolved() == from_file
     _init_at(runner, write_init_toml)
     assert from_file.exists()
-    result = runner.invoke(cli, ["list-settings"])
+    result = runner.invoke(cli, ["setting", "list"])
     assert result.exit_code == 0, result.output
     assert str(from_file) in result.output
 
@@ -68,7 +69,7 @@ def test_ledger_resolution_order_end_to_end(write_config, write_init_toml, tmp_p
     assert _resolved() == from_env
     _init_at(runner, write_init_toml)
     assert from_env.exists()
-    assert str(from_env) in runner.invoke(cli, ["list-settings"]).output
+    assert str(from_env) in runner.invoke(cli, ["setting", "list"]).output
 
     # KOHLE_DB="" counts as unset
     monkeypatch.setenv("KOHLE_DB", "")
@@ -79,7 +80,7 @@ def test_ledger_resolution_order_end_to_end(write_config, write_init_toml, tmp_p
     assert _resolved() == default
     _init_at(runner, write_init_toml)
     assert default.exists()
-    assert str(default) in runner.invoke(cli, ["list-settings"]).output
+    assert str(default) in runner.invoke(cli, ["setting", "list"]).output
 
 
 def test_relative_ledger_path_is_refused_naming_the_file(write_config) -> None:
@@ -148,7 +149,7 @@ def test_unknown_key_stops_commands_but_not_help(write_config) -> None:
     assert result.output == (
         f"Error: {config}: unknown device key 'ledgr.path'; known device keys: ledger.path, ledger.mode\n"
     )
-    for args in (["--help"], ["list-accounts", "--help"]):
+    for args in (["--help"], ["list-accounts", "--help"], ["config", "--help"], ["setting", "set", "--help"]):
         assert runner.invoke(cli, args).exit_code == 0
 
 
@@ -232,4 +233,5 @@ def test_bad_config_stops_init_and_migrate_before_any_write(
 
 
 def test_every_cli_command_is_a_kohle_command() -> None:
-    assert all(isinstance(c, _KohleCommand) for c in cli.commands.values())
+    assert all(isinstance(c, _KohleCommand) for c in leaf_commands().values())
+    assert all(isinstance(walk(path.split())[0], _KohleGroup) for path in group_paths())

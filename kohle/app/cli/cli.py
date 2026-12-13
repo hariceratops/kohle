@@ -298,7 +298,7 @@ class _KohleCommand(click.Command):
     runs. Both happen in invoke because Click runs the group callback before
     parsing the subcommand's arguments, and `<command> --help` must work with
     a bad config file or no ledger. opens_ledger=False means the hook does not
-    open the ledger: the command either needs none (list-config, get-config) or
+    open the ledger: the command either needs none (config list, config get) or
     opens it through kohle/db (init, migrate, snapshot).
     A factory injected through obj (tests) is the caller's schema, unchecked;
     the config file is read regardless. `writes` is required so that no command
@@ -327,13 +327,63 @@ class _KohleCommand(click.Command):
         return super().invoke(ctx)
 
 
+# Old flat names, refused at resolution until the January rollout deletes this
+# block and _KohleGroup.resolve_command. Values are the spec mapping's "New"
+# cells verbatim (dev/specs/cli-command-naming.md); tests check them row for row.
+RENAMED_COMMANDS: dict[str, str] = {
+    "list-config": "config list",
+    "get-config": "config get",
+    "list-settings": "setting list",
+    "set-setting": "setting set",
+}
+REMOVED_COMMANDS: dict[str, str] = {}
+
+
+def _old_name_error(name: str) -> click.ClickException | None:
+    if name in RENAMED_COMMANDS:
+        return click.ClickException(f"`{name}` was renamed to `kohle-cli {RENAMED_COMMANDS[name]}`")
+    if name in REMOVED_COMMANDS:
+        return click.ClickException(f"`{name}` was removed; use `kohle-cli {REMOVED_COMMANDS[name]}`")
+    return None
+
+
 class _KohleGroup(click.Group):
+    """`group_class = type` makes `@group.group()` build another _KohleGroup,
+    so every leaf anywhere in the tree is a _KohleCommand. A group itself
+    reads no config and opens no ledger: that all stays in the leaf's invoke,
+    which is what keeps `--help` at every level working with a bad config
+    file or no ledger."""
+
     command_class = _KohleCommand
+    group_class = type
+
+    def resolve_command(self, ctx: click.Context, args: list[str]):
+        # Top level only: several old top-level names are also new subcommand names.
+        if ctx.parent is None and (refusal := _old_name_error(args[0])) is not None:
+            raise refusal
+        return super().resolve_command(ctx, args)
 
 
 @click.group(cls=_KohleGroup)
 def cli() -> None:
     """Record and query a double-entry ledger of accounts, units and entries."""
+
+
+@cli.group(name="config")
+def config_group() -> None:
+    """This device's config file, config.toml.
+
+    kohle never writes this file. Settings stored in the ledger are under
+    `kohle-cli setting`.
+    """
+
+
+@cli.group(name="setting")
+def setting_group() -> None:
+    """Settings stored in the ledger.
+
+    This device's own config file, config.toml, is under `kohle-cli config`.
+    """
 
 
 def _init_file_path() -> Path:
@@ -402,9 +452,9 @@ def _with_source(value: object, source: str) -> str:
     return f"{value}  ({source})"
 
 
-@cli.command(opens_ledger=False, writes=False)
+@config_group.command(name="list", opens_ledger=False, writes=False)
 @pass_device_config
-def list_config_cmd(config: DeviceConfig) -> None:
+def config_list_cmd(config: DeviceConfig) -> None:
     """List the device settings with where each value comes from."""
     for key in DEVICE_KEYS:
         e = effective(config, key)
@@ -413,20 +463,20 @@ def list_config_cmd(config: DeviceConfig) -> None:
     click.echo(f"file: {config.path}{'' if config.found else ' (not found)'}")
 
 
-@cli.command(opens_ledger=False, writes=False)
+@config_group.command(name="get", opens_ledger=False, writes=False)
 @click.argument("key")
 @pass_device_config
-def get_config_cmd(config: DeviceConfig, key: str) -> None:
+def config_get_cmd(config: DeviceConfig, key: str) -> None:
     """Print the effective value of one device setting."""
     if key not in DEVICE_KEYS:
         raise click.ClickException(str(UnknownDeviceKey(key, list(DEVICE_KEYS))))
     click.echo(str(effective(config, key).value))
 
 
-@cli.command(writes=False)
+@setting_group.command(name="list", writes=False)
 @pass_device_config
 @click.pass_obj
-def list_settings_cmd(make_session, config: DeviceConfig):
+def setting_list_cmd(make_session, config: DeviceConfig):
     """List the ledger settings."""
     res = ListSettings(make_session()).execute()
     if res.is_err:
@@ -440,12 +490,12 @@ def list_settings_cmd(make_session, config: DeviceConfig):
     click.echo(f"revision: {report.revision or '(none)'}")
 
 
-@cli.command(writes=True)
+@setting_group.command(name="set", writes=True)
 @click.argument("key")
 @click.argument("value")
 @pass_device_config
 @click.pass_obj
-def set_setting_cmd(make_session, config: DeviceConfig, key: str, value: str):
+def setting_set_cmd(make_session, config: DeviceConfig, key: str, value: str):
     """Set a ledger setting."""
     if key in DEVICE_KEYS:
         raise click.ClickException(str(DeviceKeyNotASetting(key, config.path)))

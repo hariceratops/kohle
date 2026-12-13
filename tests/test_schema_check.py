@@ -133,7 +133,7 @@ def test_help_needs_no_ledger_and_creates_nothing() -> None:
     db = Path(os.environ["KOHLE_DB"])
     runner = CliRunner()
 
-    for args in (["--help"], ["list-accounts", "--help"], ["add-account", "--help"]):
+    for args in (["--help"], ["list-accounts", "--help"], ["add-account", "--help"], ["config", "list", "--help"], ["setting", "set", "--help"]):
         result = runner.invoke(cli, args)
         assert result.exit_code == 0, result.output
 

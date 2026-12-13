@@ -34,7 +34,7 @@ def test_init_then_list_accounts_and_list_states(write_init_toml, run_init) -> N
     assert states.exit_code == 0, states.output
     assert "start" in states.output
     assert "BW" in states.output
-    settings = CliRunner().invoke(cli, ["list-settings"])
+    settings = CliRunner().invoke(cli, ["setting", "list"])
     assert settings.exit_code == 0, settings.output
     assert f"ledger:   {db.resolve()}" in settings.output
     assert f"revision: {_head()}" in settings.output

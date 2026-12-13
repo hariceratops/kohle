@@ -102,7 +102,7 @@ from        state
 start       BY
 2026-03-01  NW
 
-$ list-settings
+$ setting list
 [exit 0]
 
 ledger:   (in memory)
@@ -511,7 +511,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ set-setting colour red
+$ setting set colour red
 [exit 1]
 Error: unknown setting 'colour'; there are no ledger settings
 
@@ -722,7 +722,7 @@ Savings/              asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ list-settings
+$ setting list
 [exit 0]
 
 ledger:   (in memory)

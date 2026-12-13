@@ -7,6 +7,9 @@ CLI's output with that file byte for byte. Do not edit this script without
 recapturing from pre-feature code, which no longer exists.
 
 `python -m tests.tui_wiring_baseline` rewrites the fixture.
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os

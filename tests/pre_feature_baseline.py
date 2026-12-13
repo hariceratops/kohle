@@ -5,6 +5,9 @@ only EUR and securities. The text it returns was captured from the pre-feature
 code into `fixtures/pre_feature_baseline.txt` before issue 107 changed any
 behaviour; issue 124 compares today's output with that file. Do not edit the
 script without recapturing from pre-feature code, which no longer exists.
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os
@@ -47,7 +50,7 @@ SCRIPT: list[list[str]] = [
     ["move-state", "--from", "start", "BY"],
     ["move-state", "--from", "2026-03-01", "NW"],
     ["list-states"],
-    ["list-settings"],
+    ["setting", "list"],
     ["record", "2026-01-02", "salary", "3000", "--from", "Salary", "--to", "Checking"],
     ["record", "2026-01-03", "rent", "900", "--from", "Checking", "--to", "Rent"],
     ["record", "2026-01-10", "buy X1", "10", "--from", "Checking", "--to", "Depot", "--to-unit", "X1", "--to-price", "100"],

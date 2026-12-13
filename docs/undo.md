@@ -8,8 +8,8 @@ that reports read as if the command had never run, and `redo` puts it back.
 Every command that changes the ledger can be undone, and so can the groups that
 did nothing but replace values:
 
-- `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`, `set-setting`,
-  `set-price-source` and `fetch-prices`;
+- `set-cap`, `end-cap`, `move-state`, `set-sampling-rules`,
+  `kohle-cli setting set`, `set-price-source` and `fetch-prices`;
 - `add-account`, `add-unit` and `add-group`;
 - `set-account-iban` (see
   [Accounts and units](accounts-and-units.md#changing-an-iban));

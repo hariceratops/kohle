@@ -7,6 +7,9 @@ returns was captured from the pre-feature code into
 edit the script without recapturing from pre-feature code, which no longer
 exists. It deliberately omits `reclassify` onto an own account, which the spec
 changes (design §17.9).
+
+cli-command-naming rewrote the command names in this script and its fixture in
+place, without recapturing, so the fixture is not a fresh capture of the old code.
 """
 
 import os

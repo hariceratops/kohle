@@ -66,7 +66,7 @@ _GHOSTS: dict[str, dict[str, object]] = {
 }
 
 _READ_ARGV: list[list[str]] = [
-    ["list-settings"],
+    ["setting", "list"],
     ["list-sampling-rules"],
     ["list-states"],
     ["list-caps"],
@@ -97,7 +97,7 @@ _READ_ARGV: list[list[str]] = [
 @pytest.fixture
 def built(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, pin_today) -> sessionmaker:
     """The ledger of the undo oracle's script, which drives every command."""
-    # The registry is empty, and the script's set-setting needs a key to store.
+    # The registry is empty, and the script's setting set needs a key to store.
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
     run_script(session_factory)
     pin_today(TODAY)

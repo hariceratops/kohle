@@ -969,7 +969,7 @@ class SettingDiffers(SettingError):
         self.wanted = wanted
 
     def __str__(self) -> str:
-        setter = f"`kohle-cli set-setting {self.key} {self.wanted}`"
+        setter = f"`kohle-cli setting set {self.key} {self.wanted}`"
         if self.stored is None:
             return f"ledger at {self.path} has no {self.key}; set it with {setter}"
         return (

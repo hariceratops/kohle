@@ -78,7 +78,7 @@ def test_temp_config_toml_is_among_the_recorded_opens(write_init_toml, tmp_path:
 
 
 def test_list_config_never_touches_the_real_kohle_directories(write_init_toml) -> None:
-    recorded = _record_invocations(write_init_toml, "list-config")
+    recorded = _record_invocations(write_init_toml, ("config", "list"))
 
     real = [
         path

@@ -89,7 +89,7 @@ mode = "reader"
 A reader opens the ledger file read-only. Reads work normally: `balance`,
 `list-accounts` and the reports. Anything that writes is refused up front,
 before it does anything, and the refusal names the config file. That covers
-`init`, `migrate`, `record`, the imports, `set-setting`, `fetch-prices` and the
+`init`, `migrate`, `record`, the imports, `kohle-cli setting set`, `fetch-prices` and the
 rest. `snapshot` only reads, so it still works on a reader.
 
 The examples below use a config file with only the mode, since the example

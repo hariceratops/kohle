@@ -207,7 +207,7 @@ def test_the_write_guard_ran_on_every_write_command(
     write_init_toml('state = "BW"\n')
     CliRunner().invoke(cli, ["init"])
     note("init")
-    # The registry is empty, and the script's `set-setting` stops short of a transaction without a key.
+    # The registry is empty, and the script's `setting set` stops short of a transaction without a key.
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
     run_script(session_factory, lambda args, _exit_code: note(args[0]))
     for args in _EDIT_SCRIPT:

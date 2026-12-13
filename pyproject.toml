@@ -52,6 +52,8 @@ dev = [
     "iniconfig==2.3.0",
     "pluggy==1.6.0",
     "time-machine==3.6.0",
+    # Renders docs/reference.md in tests; same pin as docs/requirements.txt.
+    "mkdocs-click==0.9.0",
 ]
 
 # CLI / TUI entry points

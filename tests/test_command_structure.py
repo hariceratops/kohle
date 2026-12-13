@@ -3,29 +3,92 @@
 Design: dev/design/cli-command-naming.md §3, §6.2, §8.1.
 """
 
+import re
+
+import click
+import markdown
 import pytest
+from click.testing import CliRunner
+
+from kohle.app.cli.cli import cli
+from tests.cli_tree import ROOT, group_paths, leaf_commands, quote_scope, walk
 
 
-@pytest.mark.skip(reason="TODO issue 175: every group has a heading in the rendered reference")
+def _help(*words: str, squash: bool = False) -> str:
+    result = CliRunner().invoke(cli, [*words, "--help"])
+    assert result.exit_code == 0, result.output
+    # Click may wrap a line at the hyphen in `kohle-cli`.
+    return re.sub(r"- ", "-", " ".join(result.output.split())) if squash else result.output
+
+
+def _row(output: str, command: str) -> str:
+    return next(line for line in output.splitlines() if line.strip().startswith(f"{command} "))
+
+
 def test_every_group_has_a_section_in_the_reference() -> None:
-    # TODO 175: render docs/reference.md with attr_list + mkdocs-click, check a heading id per group.
-    ...
+    page = markdown.Markdown(extensions=["attr_list", "mkdocs-click"])
+    html = page.convert((ROOT / "docs" / "reference.md").read_text())
+    ids = set(re.findall(r'<h\d[^>]* id="([^"]+)"', html))
+
+    missing = [path for path in group_paths() if "kohle-cli-" + path.replace(" ", "-") not in ids]
+
+    assert group_paths()
+    assert missing == []
 
 
-@pytest.mark.skip(reason="TODO issue 175: config and setting help text")
+def test_the_reference_anchors_full_command_paths() -> None:
+    assert "  - attr_list\n" in (ROOT / "docs" / "mkdocs.yml").read_text()
+
+
 def test_config_and_setting_help_say_which_is_which() -> None:
-    # TODO 175: top-level and per-group --help name config.toml and the ledger.
-    ...
+    top = _help()
+    assert "config.toml" in _row(top, "config")
+    assert "ledger" in _row(top, "setting")
+
+    config = _help("config", squash=True)
+    assert "config.toml" in config
+    assert "kohle-cli setting" in config
+    setting = _help("setting", squash=True)
+    assert "ledger" in setting
+    assert "kohle-cli config" in setting
 
 
-@pytest.mark.skip(reason="TODO issue 175: --help works with a bad config or no ledger")
-def test_help_works_at_every_level_without_config_or_ledger() -> None:
-    # TODO 175: walk the command tree; bad config file, then no ledger.
-    ...
+@pytest.mark.parametrize("path", group_paths())
+def test_every_group_help_lists_its_commands(path: str) -> None:
+    group, _ = walk(path.split())
+    assert isinstance(group, click.Group)
+
+    output = _help(*path.split())
+
+    for name in group.commands:
+        assert _row(output, name)
 
 
-@pytest.mark.skip(reason="TODO issue 175: quoted invocations resolve")
+def test_help_works_at_every_level_without_config_or_ledger(write_config, tmp_path) -> None:
+    paths = ["", *group_paths(), *leaf_commands()]
+    for config in ('ledger.mode = "Reader"\n', ""):
+        write_config(config)
+        for path in paths:
+            result = CliRunner().invoke(cli, [*path.split(), "--help"])
+            assert result.exit_code == 0, (path, result.output)
+    assert not (tmp_path / "no-ledger").exists()
+
+
+_QUOTE = re.compile(r"kohle-cli((?: [a-z][a-z0-9-]*)+)")
+
+
+def _unresolved(words: list[str]) -> bool:
+    node, used = walk(words)
+    return used == 0 or (isinstance(node, click.Group) and used < len(words))
+
+
 def test_quoted_invocations_resolve() -> None:
-    # TODO 175: every `kohle-cli <words>` in kohle/, docs/, README, AGENTS.md, tapes,
-    # dev/docs and dev/beta-sandbox.sh resolves against the real command tree (design §8.1).
-    ...
+    bad = []
+    for file in quote_scope():
+        text = file.read_text().replace('"${cli[@]}"', "kohle-cli")
+        for match in _QUOTE.finditer(text):
+            if _unresolved(match.group(1).split()):
+                line = text.count("\n", 0, match.start()) + 1
+                bad.append(f"{file.relative_to(ROOT)}:{line}: kohle-cli{match.group(1)}")
+
+    assert bad == []

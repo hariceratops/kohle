@@ -12,13 +12,14 @@ from kohle.db.connection import ledger_url
 from kohle.db.schema import open_ledger
 from kohle.domain.models import Account, AccountType, OperationGroup
 from kohle.use_cases.accounts import AddAccount
+from tests.cli_tree import leaf_commands
 
 STATEMENT = Path(__file__).parent / "fixtures" / "deutsche_bank_statement.csv"
 
 _WRITE_ARGV: dict[str, list[str]] = {
     "init": ["init"],
     "migrate": ["migrate"],
-    "set-setting": ["set-setting", "foo", "x"],
+    "setting set": ["setting", "set", "foo", "x"],
     "add-account": ["add-account", "Savings"],
     "rename-account": ["rename-account", "Groceries", "Food"],
     "set-account-iban": ["set-account-iban", "Groceries", "DE89370400440532013000"],
@@ -56,10 +57,10 @@ _WRITE_ARGV: dict[str, list[str]] = {
 
 def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
     return {
-        "list-config": ["list-config"],
-        "get-config": ["get-config", "ledger.mode"],
+        "config list": ["config", "list"],
+        "config get": ["config", "get", "ledger.mode"],
         "snapshot": ["snapshot", str(tmp_path / "snap.db")],
-        "list-settings": ["list-settings"],
+        "setting list": ["setting", "list"],
         "list-sampling-rules": ["list-sampling-rules"],
         "list-states": ["list-states"],
         "list-caps": ["list-caps"],
@@ -86,7 +87,7 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
 
 
 def _commands(writes: bool) -> set[str]:
-    return {name for name, command in cli.commands.items() if command.writes is writes}
+    return {path for path, command in leaf_commands().items() if command.writes is writes}
 
 
 def _reader_message(config: Path) -> str:
@@ -127,25 +128,25 @@ def _stat(path: Path) -> tuple[bytes, int]:
 
 
 def test_list_config_shows_ledger_mode_default_and_file(reader: Path, tmp_path: Path) -> None:
-    assert "ledger.mode = reader  (file)\n" in _invoke("list-config").output
+    assert "ledger.mode = reader  (file)\n" in _invoke("config", "list").output
 
     (tmp_path / "xdg-config" / "kohle" / "config.toml").unlink()
 
-    assert "ledger.mode = writer  (default)\n" in _invoke("list-config").output
+    assert "ledger.mode = writer  (default)\n" in _invoke("config", "list").output
 
 
 def test_get_config_ledger_mode(reader: Path) -> None:
-    result = _invoke("get-config", "ledger.mode")
+    result = _invoke("config", "get", "ledger.mode")
 
     assert result.exit_code == 0, result.output
     assert result.output == "reader\n"
 
 
 def test_table_form_of_ledger_mode_is_equivalent(reader: Path, write_config) -> None:
-    dotted = _invoke("list-config").output
+    dotted = _invoke("config", "list").output
     write_config('[ledger]\nmode = "reader"\n')
 
-    assert _invoke("list-config").output == dotted
+    assert _invoke("config", "list").output == dotted
 
 
 def test_invalid_ledger_mode_stops_commands_but_not_help(write_config) -> None:
@@ -160,7 +161,7 @@ def test_invalid_ledger_mode_stops_commands_but_not_help(write_config) -> None:
 
 
 def test_reads_work_on_a_reader_and_leave_the_copy_unchanged(live: Path, reader: Path, write_config) -> None:
-    commands = (["balance", "Cash"], ["list-accounts"], ["net-worth"], ["list-settings"])
+    commands = (["balance", "Cash"], ["list-accounts"], ["net-worth"], ["setting", "list"])
     write_config("")
     expected = [_invoke(*c).output for c in commands]
     write_config('ledger.mode = "reader"\n')
