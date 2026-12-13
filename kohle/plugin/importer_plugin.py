@@ -84,7 +84,7 @@ class StatementImporterPlugin(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """The name typed as `PLUGIN` in `import-statement`. Unique among importer plugins."""
+        """The name typed as `PLUGIN` in `kohle-cli import`. Unique among importer plugins."""
 
     @abstractmethod
     def import_statement(self, statement_path: str) -> Result[list[StatementRow], ImportError]:

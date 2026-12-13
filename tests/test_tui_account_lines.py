@@ -39,7 +39,7 @@ def _seed(session_factory) -> KohleApp:
 
 def _cli_cells(session_factory, start: str, end: str) -> list[list[str]]:
     """The CLI's rows as date, description, signed quantity, unit, for the asset account Checking."""
-    output = cli(["entries-in-period", "Checking", start, end], session_factory).output
+    output = cli(["ledger-entries", "list", "Checking", "--from", start, "--to", end], session_factory).output
     rows = [re.split(r"\s{2,}", line.strip()) for line in output.splitlines()[2:]]
     return [[row[1], row[2], ("+" if row[4] == "dr" else "-") + row[5], row[6]] for row in rows]
 
@@ -194,7 +194,7 @@ def test_a_reversed_range_shows_the_clis_message(session_factory) -> None:
         bar.end_input.value = "2026-03-01"
         await pilot.press("enter")
         await pilot.pause()
-        refused = cli(["entries-in-period", "Checking", "2026-03-30", "2026-03-01"], session_factory)
+        refused = cli(["ledger-entries", "list", "Checking", "--from", "2026-03-30", "--to", "2026-03-01"], session_factory)
         assert refused.output == f"Error: {status(app)}\n"
         assert status(app) == str(EndDatePrecedesStartDateError("2026-03-30", "2026-03-01"))
         assert table_rows(app, "accounts", 1) == kept

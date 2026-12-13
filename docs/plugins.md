@@ -12,7 +12,7 @@ paragraph of the plugin's own class docstring, and a plugin that has none shows
 
 <!-- generated: plugin-list -->
 
-The importers are used with `import-statement`, and the price plugins are bound
+The importers are used with `kohle-cli import`, and the price plugins are bound
 to a unit with `kohle-cli price set-source`. The importers installed here are:
 
 ```console

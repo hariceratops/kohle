@@ -55,11 +55,11 @@ def add_classification_service(
 def classification_by_entry_service(
     ctx: DbTransactionContext, journal_entry_id: int
 ) -> Result[Classification, ClassificationError]:
-    """The one classification row for a journal entry — reclassify's lookup.
+    """The one classification row for a journal entry — `kohle-cli ledger-entries reclassify`'s lookup.
 
     joinedload for the entry (scalar), selectinload for its lines
     (collection): the same reasoning as unclassified_classifications_service
-    below, and reclassify needs the original counterpart line loaded before
+    below, and `kohle-cli ledger-entries reclassify` needs the original counterpart line loaded before
     the session closes.
     """
 
@@ -162,8 +162,8 @@ def set_rerun_outcome_service(
     """Record a classify-rules move: final_account_id, rerun_rule_id and kind
     are set, corrected stays false because no human made the call.
 
-    proposed_account_id and matched_rule_id are untouched: reclassify and
-    split-line locate the original line through proposed_account_id."""
+    proposed_account_id and matched_rule_id are untouched: `kohle-cli ledger-entries reclassify` and
+    `kohle-cli ledger-entries split` locate the original line through proposed_account_id."""
 
     def op(session: Session) -> Classification | None:
         classification = session.get(Classification, classification_id)
@@ -192,7 +192,7 @@ def rerun_candidates_service(
 ) -> Result[list[Classification], ClassificationError]:
     """The untouched fall-throughs: still on a bucket, and neither a rule nor
     a human nor an earlier classify-rules run has decided them. Split lines
-    are left out because reclassify refuses them (the bucket no longer holds
+    are left out because `kohle-cli ledger-entries reclassify` refuses them (the bucket no longer holds
     the full amount).
 
     With `statement_account_id`, only those imported into that account: the

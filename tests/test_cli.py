@@ -647,7 +647,7 @@ def test_list_operations_shows_group_time_label_undo_status_and_change(
     runner = CliRunner()
     runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
 
-    result = runner.invoke(cli, ["list-operations"], obj=session_factory)
+    result = runner.invoke(cli, ["history"], obj=session_factory)
 
     assert result.exit_code == 0
     header = result.output.splitlines()[0]
@@ -677,7 +677,7 @@ def test_list_operations_orders_most_recent_transaction_first_steps_in_order(
         obj=session_factory,
     )
 
-    result = runner.invoke(cli, ["list-operations"], obj=session_factory)
+    result = runner.invoke(cli, ["history"], obj=session_factory)
 
     assert result.exit_code == 0
     # The change is the last column: "<table> <id> <verb>".
@@ -698,7 +698,7 @@ def test_list_operations_is_read_only(session_factory: sessionmaker) -> None:
     finally:
         session.close()
 
-    result = runner.invoke(cli, ["list-operations"], obj=session_factory)
+    result = runner.invoke(cli, ["history"], obj=session_factory)
     assert result.exit_code == 0
 
     session = session_factory()
@@ -742,7 +742,7 @@ def test_entries_in_period_shows_the_counterparty(session_factory: sessionmaker)
         session.close()
 
     result = runner.invoke(
-        cli, ["entries-in-period", "Checking", "2026-03-01", "2026-04-01"], obj=session_factory
+        cli, ["ledger-entries", "list", "Checking", "--from", "2026-03-01", "--to", "2026-04-01"], obj=session_factory
     )
 
     assert result.exit_code == 0
@@ -763,12 +763,12 @@ def test_entries_in_period_renders_a_missing_counterparty_as_dash(
     )
 
     result = runner.invoke(
-        cli, ["entries-in-period", "Checking", "2026-02-01", "2026-04-01"], obj=session_factory
+        cli, ["ledger-entries", "list", "Checking", "--from", "2026-02-01", "--to", "2026-04-01"], obj=session_factory
     )
 
     assert result.exit_code == 0
     entry_row = next(line for line in result.output.splitlines() if "Aldi" in line)
-    # entry_id leads, matching list-unclassified — split-line's handle onto
+    # entry_id leads, matching ledger-entries list-unclassified — ledger-entries split's handle onto
     # the line (design §4.1).
     assert entry_row.split()[1:] == ["2026-03-01", "Aldi", "-", "cr", "80.00", "EUR", "80.00"]
 
@@ -778,7 +778,7 @@ def test_list_unclassified_on_an_empty_ledger_prints_the_empty_message(
 ) -> None:
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["list-unclassified"], obj=session_factory)
+    result = runner.invoke(cli, ["ledger-entries", "list-unclassified"], obj=session_factory)
 
     assert result.exit_code == 0
     assert result.output.strip() == "No unclassified lines"
@@ -792,7 +792,7 @@ def test_list_unclassified_is_read_only_and_leaves_no_group_behind(
     # issue 011, a read-only command that wrote anything would leave a group.
     runner = CliRunner()
 
-    result = runner.invoke(cli, ["list-unclassified"], obj=session_factory)
+    result = runner.invoke(cli, ["ledger-entries", "list-unclassified"], obj=session_factory)
     assert result.exit_code == 0
 
     session = session_factory()
@@ -804,7 +804,7 @@ def test_list_unclassified_is_read_only_and_leaves_no_group_behind(
 
 
 def test_list_unclassified_shows_the_fallen_through_line(session_factory: sessionmaker) -> None:
-    # Seeded through the ORM rather than through import-statement: only an
+    # Seeded through the ORM rather than through import: only an
     # import produces a classification, and that needs a plugin.
     runner = CliRunner()
     runner.invoke(cli, ["account", "add", "Checking", "--type", "asset"], obj=session_factory)
@@ -845,7 +845,7 @@ def test_list_unclassified_shows_the_fallen_through_line(session_factory: sessio
     finally:
         session.close()
 
-    result = runner.invoke(cli, ["list-unclassified"], obj=session_factory)
+    result = runner.invoke(cli, ["ledger-entries", "list-unclassified"], obj=session_factory)
 
     assert result.exit_code == 0
     assert result.output.splitlines()[0].split() == [
@@ -906,7 +906,7 @@ def test_split_line_cli_divides_an_imported_line(session_factory: sessionmaker) 
     runner = CliRunner()
     result = runner.invoke(
         cli,
-        ["split-line", str(entry_id), "--mine", "32", "--share", "Alice:48"],
+        ["ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "Alice:48"],
         obj=session_factory,
     )
 
@@ -925,7 +925,7 @@ def test_split_line_cli_malformed_share_names_the_offending_string(session_facto
     runner = CliRunner()
     result = runner.invoke(
         cli,
-        ["split-line", str(entry_id), "--mine", "32", "--share", "NoColonHere"],
+        ["ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "NoColonHere"],
         obj=session_factory,
     )
 
@@ -940,7 +940,7 @@ def test_split_line_cli_shares_not_summing_to_the_line(session_factory: sessionm
     runner = CliRunner()
     result = runner.invoke(
         cli,
-        ["split-line", str(entry_id), "--mine", "32", "--share", "Alice:40"],
+        ["ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "Alice:40"],
         obj=session_factory,
     )
 
@@ -974,7 +974,7 @@ def test_who_owes_what_cli_lists_every_person_and_breaks_down_by_group(
     result = runner.invoke(
         cli,
         [
-            "split-line", str(entry_id), "--mine", "32", "--share", "Alice:48",
+            "ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "Alice:48",
             "--group", "Italy trip",
         ],
         obj=session_factory,
@@ -1035,7 +1035,7 @@ def test_settle_up_cli_one_intermediary_renders_one_transfer(session_factory: se
     runner = CliRunner()
     split_result = runner.invoke(
         cli,
-        ["split-line", str(entry_id), "--mine", "32", "--share", "Alice:48"],
+        ["ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "Alice:48"],
         obj=session_factory,
     )
     assert split_result.exit_code == 0
@@ -1059,7 +1059,7 @@ def test_net_worth_cli_renders_receivables_and_the_total_visibly(
     runner = CliRunner()
     split_result = runner.invoke(
         cli,
-        ["split-line", str(entry_id), "--mine", "32", "--share", "Alice:48"],
+        ["ledger-entries", "split", str(entry_id), "--mine", "32", "--share", "Alice:48"],
         obj=session_factory,
     )
     assert split_result.exit_code == 0

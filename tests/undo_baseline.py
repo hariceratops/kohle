@@ -1,6 +1,6 @@
 """The undo feature's no-regression oracle: ledger and command script (issues 137, 145). Design §15.2.
 
-`run_script` drives every ledger-opening command except `list-operations`,
+`run_script` drives every ledger-opening command except `history`,
 whose output the feature changes. The text it returns was captured from the
 pre-feature code into `fixtures/undo_baseline.txt` before issue 137 changed any
 behaviour. Do not edit the script without recapturing from pre-feature code,
@@ -76,17 +76,17 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["apply-rules", "@TRANSFER_RULES@", "--yes"],
     ["edit-rules"],
     ["show-rules"],
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING_APRIL@"],
-    ["import-statement", "kohle-deutsche-bank", "Nest", "@NEST_APRIL@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING_LATE@"],
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_APRIL@"],
+    ["import", "kohle-deutsche-bank", "Nest", "@NEST_APRIL@"],
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING_LATE@"],
     ["list-unmirrored-transfers"],
-    ["import-statement", "kohle-deutsche-bank", "Nest", "@NEST_LATE@"],
-    ["list-unclassified"],
+    ["import", "kohle-deutsche-bank", "Nest", "@NEST_LATE@"],
+    ["ledger-entries", "list-unclassified"],
     ["list-unmirrored-transfers"],
     ["join-transfer", "@ARRIVED_LATE@", "@MOVE_TO_NEST@"],
     ["list-unmirrored-transfers"],
     ["unjoin-transfer", "@ARRIVED_LATE@"],
-    ["list-unclassified"],
+    ["ledger-entries", "list-unclassified"],
     ["list-pending-remittances"],
     ["complete-remittance", "@FERNWEH_PAYMENT@", "9000"],
     ["uncomplete-remittance", "@FERNWEH_PAYMENT@"],
@@ -98,8 +98,8 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["unit", "list"],
     ["account", "list"],
     ["setting", "list"],
-    ["entries-in-period", "Nest", "2026-01-01", "2026-12-31"],
-    ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
+    ["ledger-entries", "list", "Nest", "--from", "2026-01-01", "--to", "2026-12-31"],
+    ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
     ["balance", "Checking"],
     ["balance", "Nest"],
     ["balance", "IndianBank"],
@@ -112,7 +112,7 @@ TRANSFER_SCRIPT: list[list[str]] = [
     ["budget", "--from", "2026-01-01"],
 ]
 
-SCRIPT: list[list[str]] = [args for args in LEDGER_SCRIPT if args != ["list-operations"]] + TRANSFER_SCRIPT
+SCRIPT: list[list[str]] = [args for args in LEDGER_SCRIPT if args != ["history"]] + TRANSFER_SCRIPT
 
 ENTRY_IDS = {
     "@ARRIVED_LATE@": "30",

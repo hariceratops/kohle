@@ -1,4 +1,4 @@
-"""import-statement CLI (issue 027)."""
+"""import CLI (issue 027)."""
 
 from datetime import date
 from decimal import Decimal
@@ -69,7 +69,7 @@ def statement_file(tmp_path: Path) -> str:
 
 def _run(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, plugin, *args: str):
     monkeypatch.setattr("kohle.app.cli.cli.load_plugins", lambda: {"fake": plugin})
-    return CliRunner().invoke(cli, ["import-statement", "fake", *args], obj=session_factory)
+    return CliRunner().invoke(cli, ["import", "fake", *args], obj=session_factory)
 
 
 def _entry_count(session_factory: sessionmaker) -> int:

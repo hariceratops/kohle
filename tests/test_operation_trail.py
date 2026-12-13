@@ -1,4 +1,4 @@
-"""Group labels, the not-undoable mark, before- and after-values and `list-operations` (issues 137, 138).
+"""Group labels, the not-undoable mark, before- and after-values and `history` (issues 137, 138).
 Design undo-delete-edit §2, §3, §4, §9.1."""
 
 from datetime import UTC, date, datetime
@@ -70,13 +70,13 @@ SCRIPT_LABELS = [
     "end-cap Rent from 2026-05-01",
     "set-sampling-rules mid-month: day 10; salary: last workday",
     "set-sampling-rules mid-month: day 15; salary: last workday",
-    "import-statement Checking (4 entries)",
-    "import-statement Checking, Depot (3 entries)",
+    "import Checking (4 entries)",
+    "import Checking, Depot (3 entries)",
     "apply-rules (1 added, 0 retired, 0 changed)",
     "classify-rules (1 lines)",
-    "reclassify 10 → Rent",
-    "split-line 11 (1 shares)",
-    "unsplit-line 11",
+    "ledger-entries reclassify 10 → Rent",
+    "ledger-entries split 11 (1 shares)",
+    "ledger-entries unsplit 11",
     "price set-source X1 file X1",
     "price set-source X2 file X2",
     "price fetch (2 closes)",
@@ -86,10 +86,10 @@ SCRIPT_LABELS = [
     "apply-rules (2 added, 0 retired, 0 changed)",
     # edit-rules shares apply-rules' use case, and so its label.
     "apply-rules (1 added, 0 retired, 0 changed)",
-    "import-statement Checking (3 entries)",
-    "import-statement Nest (2 entries)",
-    "import-statement Checking (3 entries)",
-    "import-statement Nest (1 entries)",
+    "import Checking (3 entries)",
+    "import Nest (2 entries)",
+    "import Checking (3 entries)",
+    "import Nest (1 entries)",
     "join-transfer 30 → 27",
     "unjoin-transfer 30",
     "complete-remittance 28 (9000 INR)",
@@ -146,7 +146,7 @@ def test_init_is_labelled_and_not_undoable(write_init_toml, run_init) -> None:
     write_init_toml('state = "BW"\n')
     assert run_init().exit_code == 0
 
-    listed = CliRunner().invoke(cli, ["list-operations"])
+    listed = CliRunner().invoke(cli, ["history"])
 
     (row,) = [line.split() for line in listed.output.splitlines()[2:]]
     assert row[3:] == ["init", "not", "undoable", "state_entries", "1", "created"]
@@ -170,7 +170,7 @@ def test_list_operations_shows_each_groups_columns_once_with_local_time_and_undo
 
     # Any instant will do: the ZoneInfo is what sets the local timezone.
     with time_machine.travel(datetime(2026, 6, 17, tzinfo=ZoneInfo("Asia/Kolkata")), tick=False):
-        result = CliRunner().invoke(cli, ["list-operations"], obj=session_factory)
+        result = CliRunner().invoke(cli, ["history"], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     header, rule, *rows = result.output.splitlines()
@@ -190,7 +190,7 @@ def test_list_operations_shows_each_groups_columns_once_with_local_time_and_undo
 
 
 def test_list_operations_on_an_empty_trail(session_factory: sessionmaker) -> None:
-    result = CliRunner().invoke(cli, ["list-operations"], obj=session_factory)
+    result = CliRunner().invoke(cli, ["history"], obj=session_factory)
 
     assert result.output == "No operations\n"
 
@@ -320,7 +320,7 @@ def test_list_operations_shows_each_changed_column_with_its_values(session_facto
     EndCap(session_factory()).execute("Groceries", day).unwrap()
 
     newest, previous = ListOperations(session_factory()).execute().unwrap()[:2]
-    listed = CliRunner().invoke(cli, ["list-operations"], obj=session_factory)
+    listed = CliRunner().invoke(cli, ["history"], obj=session_factory)
 
     assert previous.changes == [Change("cap_entries", 1, "update", "amount", Decimal(200), Decimal(250))]
     assert [(c.field, c.after) for c in newest.changes] == [("amount", None), ("rule", None)]
@@ -352,6 +352,6 @@ def test_list_operations_renders_values_by_their_column_type(
         ])
         session.commit()
 
-    listed = CliRunner().invoke(cli, ["list-operations"], obj=session_factory)
+    listed = CliRunner().invoke(cli, ["history"], obj=session_factory)
 
     assert listed.output.splitlines()[-1].endswith(f"{table} 4: {field} {shown}"), listed.output

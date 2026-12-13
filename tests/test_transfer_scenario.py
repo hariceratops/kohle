@@ -83,7 +83,7 @@ def test_transfer_and_remittance_lifecycle(session: Session, cash_rows, statemen
     transfer, line = _entry_id(session, "Move to savings"), _entry_id(session, "From checking")
     assert _record(session, "Move to savings").kind is ClassificationKind.transfer
     assert _balance(session, "Savings") == Decimal(1000)
-    assert "From checking" in _kohle(session, "list-unclassified").output
+    assert "From checking" in _kohle(session, "ledger-entries", "list-unclassified").output
 
     groups = _groups(session)
     _kohle(session, "join-transfer", str(line), str(transfer))
@@ -98,7 +98,7 @@ def test_transfer_and_remittance_lifecycle(session: Session, cash_rows, statemen
     assert (row.kind, row.mirror_of_entry_id, row.corrected) == (ClassificationKind.category, None, True)
 
     _kohle(session, "join-transfer", str(line), str(transfer))
-    _kohle(session, "reclassify", str(transfer), "Misc")
+    _kohle(session, "ledger-entries", "reclassify", str(transfer), "Misc")
     assert _balance(session, "Savings") == Decimal(500)  # the mirror went back to its bucket, the move left
     moved = _record(session, "Move to savings")
     assert (moved.kind, moved.corrected, moved.final_account.name) == (ClassificationKind.category, True, "Misc")
@@ -119,7 +119,7 @@ def test_transfer_and_remittance_lifecycle(session: Session, cash_rows, statemen
     _kohle(session, "complete-remittance", str(out), "90000")
     assert _balance(session, PENDING_REMITTANCES) == Decimal(0)
     assert "No pending remittances" in _kohle(session, "list-pending-remittances").output
-    _refused(session, "reclassify", str(out), "Misc")
+    _refused(session, "ledger-entries", "reclassify", str(out), "Misc")
 
     # Incoming: the rupees go back out and the gain is realised.
     _import(session, cash_rows, statement_row, "Checking",
@@ -149,7 +149,7 @@ def test_every_kind_of_move_has_a_distinguishable_record(session: Session, cash_
             statement_row(date(2026, 6, 20), 1100, "Fernweh refund", "Fernweh Transfer", None, "f2"))
     CliRunner().invoke(cli, ["complete-remittance", str(_entry_id(session, "Fernweh payment")), "90000"], obj=lambda: session)
     CliRunner().invoke(cli, ["complete-remittance", str(_entry_id(session, "Fernweh refund")), "90000"], obj=lambda: session)
-    CliRunner().invoke(cli, ["reclassify", str(_entry_id(session, "Coffee")), "Misc"], obj=lambda: session)
+    CliRunner().invoke(cli, ["ledger-entries", "reclassify", str(_entry_id(session, "Coffee")), "Misc"], obj=lambda: session)
 
     def shape(description: str) -> tuple:
         row = _record(session, description)

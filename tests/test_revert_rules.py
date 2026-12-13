@@ -179,7 +179,7 @@ def test_redoing_a_record_is_refused_once_its_account_has_a_child(ledger: sessio
     # group: a bare redo would bring the child back.
     _ok(ledger, "undo", "5")
     _ok(ledger, "undo", "4")
-    assert "Corner shop" in _ok(ledger, "entries-in-period", "Groceries", "2026-03-01", "2026-03-31")
+    assert "Corner shop" in _ok(ledger, "ledger-entries", "list", "Groceries", "--from", "2026-03-01", "--to", "2026-03-31")
 
 
 def test_every_child_in_the_way_is_named(ledger: sessionmaker) -> None:
@@ -335,4 +335,4 @@ def test_an_unrelated_entry_and_account_are_still_undone_and_redone(broken_ledge
     _ok(broken_ledger, "undo")
     _ok(broken_ledger, "redo")
 
-    assert "March rent" in _ok(broken_ledger, "entries-in-period", "Rent", "2026-03-01", "2026-03-31")
+    assert "March rent" in _ok(broken_ledger, "ledger-entries", "list", "Rent", "--from", "2026-03-01", "--to", "2026-03-31")

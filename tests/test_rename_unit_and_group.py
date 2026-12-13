@@ -94,13 +94,13 @@ def test_renaming_a_unit_to_its_current_name_writes_nothing(
     session_factory: sessionmaker, current: str, new: str
 ) -> None:
     _add_unit(session_factory, "ACME", current)
-    listed = _ok(session_factory, "list-operations")
+    listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
     output = _ok(session_factory, "unit", "rename", "ACME", new)
 
     assert output == f"Unit ACME is already named {current}; nothing changed\n"
-    assert _ok(session_factory, "list-operations") == listed
+    assert _ok(session_factory, "history") == listed
     assert _snapshot(session_factory) == before
 
 
@@ -140,18 +140,18 @@ def test_a_group_rename_is_one_labelled_group_with_one_update(session_factory: s
 def test_split_line_and_settle_up_find_the_group_by_its_new_name(session_factory: sessionmaker) -> None:
     _ok(session_factory, "account", "add", "People", "--type", "asset")
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
-    _ok(session_factory, "import-statement", "kohle-deutsche-bank", "Checking", str(STATEMENT))
+    _ok(session_factory, "import", "kohle-deutsche-bank", "Checking", str(STATEMENT))
     _ok(session_factory, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _ok(session_factory, "add-group", "Trip")
-    _ok(session_factory, "split-line", "4", "--mine", "32", "--share", "Jonas:32", "--group", "Trip")
+    _ok(session_factory, "ledger-entries", "split", "4", "--mine", "32", "--share", "Jonas:32", "--group", "Trip")
     settled = _ok(session_factory, "settle-up", "--group", "Trip")
 
     assert _ok(session_factory, "rename-group", "Trip", "Lisbon") == "Renamed group Trip to Lisbon\n"
 
     assert _ok(session_factory, "settle-up", "--group", "Lisbon") == settled
     _refused(session_factory, "settle-up", "--group", "Trip")
-    _refused(session_factory, "split-line", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Trip")
-    _ok(session_factory, "split-line", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Lisbon")
+    _refused(session_factory, "ledger-entries", "split", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Trip")
+    _ok(session_factory, "ledger-entries", "split", "3", "--mine", "10.45", "--share", "Jonas:11", "--group", "Lisbon")
 
 
 def test_a_group_rename_undoes_and_redoes(session_factory: sessionmaker) -> None:
@@ -167,13 +167,13 @@ def test_a_group_rename_undoes_and_redoes(session_factory: sessionmaker) -> None
 @pytest.mark.parametrize("name", ["Trip", "  Trip "])
 def test_renaming_a_group_to_its_current_name_writes_nothing(session_factory: sessionmaker, name: str) -> None:
     _add_group(session_factory, "Trip")
-    listed = _ok(session_factory, "list-operations")
+    listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
     output = _ok(session_factory, "rename-group", "Trip", name)
 
     assert output == "Group Trip already has that name; nothing changed\n"
-    assert _ok(session_factory, "list-operations") == listed
+    assert _ok(session_factory, "history") == listed
     assert _snapshot(session_factory) == before
 
 

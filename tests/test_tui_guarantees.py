@@ -63,7 +63,7 @@ def _group_count(factory: sessionmaker) -> int:
 
 
 def _list_operations(factory: sessionmaker) -> str:
-    return cli(["list-operations"], factory).output
+    return cli(["history"], factory).output
 
 
 def test_cli_output_matches_the_baseline(session_factory) -> None:
@@ -219,7 +219,7 @@ def test_smoke_start_import_edit_undo(
 
     listed = CliRunner().invoke(kohle_cli, ["account", "list"])
     assert "Checking" in listed.output and "Current" not in listed.output
-    assert "undo" in CliRunner().invoke(kohle_cli, ["list-operations"]).output
+    assert "undo" in CliRunner().invoke(kohle_cli, ["history"]).output
 
 
 def test_browsing_every_screen_writes_no_group(ledger, monkeypatch: pytest.MonkeyPatch) -> None:

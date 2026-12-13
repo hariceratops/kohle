@@ -39,7 +39,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 6
@@ -199,7 +199,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
 $ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
@@ -345,7 +345,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
 $ kohle-cli account add Depot2 --type asset
 Added account Depot2 (asset) with id 6
@@ -423,7 +423,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
 $ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
@@ -510,7 +510,7 @@ $ kohle-cli unit add ACME "Acme Global Equity" --kind security
 Added unit ACME (security) with id 1
 $ kohle-cli unit add GLOBEX "Globex Industrial" --kind security
 Added unit GLOBEX (security) with id 2
-$ kohle-cli import-statement kohle-simple-broker Checking Broker broker.csv
+$ kohle-cli import kohle-simple-broker Checking Broker broker.csv
 Import succeeded, 5 entries imported
 $ kohle-cli price set-source ACME file ACME
 Price source for ACME: file ACME
@@ -609,7 +609,7 @@ $ kohle-cli move-state --from 2026-06-01 XX
 Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
 $ kohle-cli move-state --from 2026-06-01 HB
 Set state from 2026-06-01 to HB
-$ kohle-cli list-operations
+$ kohle-cli history
   group  time              label                                 undo          change
 -------  ----------------  ------------------------------------  ------------  ------------------------------
       4  2026-06-17 09:00  move-state 2026-06-01 HB                            state_entries 2: state NI → HB
@@ -623,7 +623,7 @@ the start of the ledger. The date may be in the future. Repeating a date
 replaces that entry, which is how you correct a wrong state, and a later entry
 wins from its own date onward. `list-states` shows the history oldest first, with
 `start` for the first entry. An invalid code writes nothing and lists the valid
-ones. Each successful change is one group in `list-operations`, labelled with
+ones. Each successful change is one group in `kohle-cli history`, labelled with
 the command; replacing an entry shows the state before and after, and `init`'s
 group is marked `not undoable`. A ledger
 with no `start` entry makes `net-worth-history` exit with an error that points

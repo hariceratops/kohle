@@ -5,7 +5,7 @@
 returns was captured from the pre-feature code into
 `fixtures/transfer_baseline.txt` before issue 126 changed any behaviour. Do not
 edit the script without recapturing from pre-feature code, which no longer
-exists. It deliberately omits `reclassify` onto an own account, which the spec
+exists. It deliberately omits `ledger-entries reclassify` onto an own account, which the spec
 changes (design §17.9).
 
 cli-command-naming rewrote the command names in this script and its fixture in
@@ -42,20 +42,20 @@ SCRIPT: list[list[str]] = [
     ["account", "add", "Groceries", "--type", "expense"],
     ["account", "add", "Rent", "--type", "expense"],
     # Checking first, no rules yet: both rows fall through, classify-rules moves them.
-    ["import-statement", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
-    ["import-statement", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
-    ["list-unclassified"],
+    ["import", "kohle-deutsche-bank", "Checking", "@CHECKING@"],
+    ["import", "kohle-deutsche-bank", "Savings", "@SAVINGS@"],
+    ["ledger-entries", "list-unclassified"],
     ["apply-rules", "@RULES@", "--yes"],
     ["classify-rules"],
     ["classify-rules", "--yes"],
-    ["list-unclassified"],
+    ["ledger-entries", "list-unclassified"],
     # Savings first, rules in place: both rows are classified at import.
-    ["import-statement", "kohle-deutsche-bank", "Savings2", "@SAVINGS@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
-    ["import-statement", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
-    ["list-unclassified"],
-    ["reclassify", "11", "Rent"],
-    ["list-unclassified"],
+    ["import", "kohle-deutsche-bank", "Savings2", "@SAVINGS@"],
+    ["import", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
+    ["import", "kohle-deutsche-bank", "Checking2", "@CHECKING@"],
+    ["ledger-entries", "list-unclassified"],
+    ["ledger-entries", "reclassify", "11", "Rent"],
+    ["ledger-entries", "list-unclassified"],
     ["show-rules"],
     ["account", "list"],
     ["balance", "Checking"],
@@ -67,10 +67,10 @@ SCRIPT: list[list[str]] = [
     ["balance", "Rent"],
     ["balance", "Unclassified Expense"],
     ["balance", "Unclassified Income"],
-    ["entries-in-period", "Transfers", "2026-01-01", "2026-12-31"],
+    ["ledger-entries", "list", "Transfers", "--from", "2026-01-01", "--to", "2026-12-31"],
     ["net-worth"],
     ["budget", "--from", "2026-01-01"],
-    ["list-operations"],
+    ["history"],
 ]
 
 

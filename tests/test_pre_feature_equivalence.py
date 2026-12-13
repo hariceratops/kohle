@@ -197,7 +197,7 @@ def test_a_ledger_migrated_from_plain_pattern_rules_classifies_as_it_did_before(
     monkeypatch.setattr("kohle.app.cli.cli.load_plugins", lambda: {"fake": _Plugin()})
     runner = CliRunner()
     assert runner.invoke(cli, ["unit", "add", "EUR", "Euro", "--kind", "currency"], obj=session_factory).exit_code == 0
-    result = runner.invoke(cli, ["import-statement", "fake", "Cash", str(statement)], obj=session_factory)
+    result = runner.invoke(cli, ["import", "fake", "Cash", str(statement)], obj=session_factory)
     assert result.exit_code == 0, result.output
 
     conn = sqlite3.connect(db)

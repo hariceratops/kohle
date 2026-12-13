@@ -185,15 +185,15 @@ $ plugin list
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 4 entries imported
 
-$ import-statement kohle-simple-broker Checking Depot simple_broker.csv
+$ import kohle-simple-broker Checking Depot simple_broker.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description                                       counterparty      amount  account
 ----------  ----------  ------------------------------------------------  --------------  --------  --------------------
@@ -239,7 +239,7 @@ $ classify-rules --yes
         11  2026-03-17  Card 0001 ALDI SUED 17-03-2026T18:45:12 purchase    -42.30  Unclassified Expense  Groceries       1
 Moved 1 line(s)
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description            counterparty      amount  account
 ----------  ----------  ---------------------  --------------  --------  --------------------
@@ -248,11 +248,11 @@ $ list-unclassified
         13  2026-03-27  Account fee            -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003  -                  12.40  Unclassified Income
 
-$ reclassify 10 Rent
+$ ledger-entries reclassify 10 Rent
 [exit 0]
 Reclassified entry 10 to Rent
 
-$ split-line 11 --mine 30 --share Alice:12.30 --group Trip
+$ ledger-entries split 11 --mine 30 --share Alice:12.30 --group Trip
 [exit 0]
 Split entry 11: 30 own, Alice 12.30
 
@@ -286,7 +286,7 @@ payer    payee    unit      quantity
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ unsplit-line 11
+$ ledger-entries unsplit 11
 [exit 0]
 Undid the split of entry 11
 
@@ -354,7 +354,7 @@ unit                     quantity  price    price date      market value  status
 EUR                         20.00  -        -                      20.00  -                   1.00
 Total (base currency)       20.00  -        -                      20.00  -                   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -375,7 +375,7 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-01-01 2026-12-31
+$ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
@@ -507,7 +507,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ list-operations
+$ history
 [exit 0]
   group  entity_type            entity_id  action
 -------  -------------------  -----------  --------

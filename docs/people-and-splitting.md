@@ -19,7 +19,7 @@ something you are owed. Create one with `kohle-cli account add` and `--parent Pe
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
@@ -39,19 +39,19 @@ accounts.
 
 ## Splitting an imported line
 
-`split-line` divides a line that is already imported between your own share and
-one or more people. `list-unclassified` prints the entry id it takes, in its
+`kohle-cli ledger-entries split` divides a line that is already imported between your own share and
+one or more people. `kohle-cli ledger-entries list-unclassified` prints the entry id it takes, in its
 first column, and the dinner is entry 4. `--mine` states your share and each
 `--share PERSON:AMOUNT` adds a person's, repeated for more than one person:
 
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli who-owes-what
 person    unit      balance
@@ -62,7 +62,7 @@ unit                     quantity  price    price date      market value  status
 ---------------------  ----------  -------  ------------  --------------  --------  --------------
 EUR                         32.00  -        -                      32.00  -                   1.00
 Total (base currency)       32.00  -        -                      32.00  -                   -
-$ kohle-cli entries-in-period Jonas 2026-04-01 2026-06-01
+$ kohle-cli ledger-entries list Jonas --from 2026-04-01 --to 2026-06-01
   entry_id  date        description                      counterparty    side      quantity  unit      value
 ----------  ----------  -------------------------------  --------------  ------  ----------  ------  -------
         10  2026-04-20  Split: Dinner shared with Jonas  -               dr           32.00  EUR       32.00
@@ -71,7 +71,7 @@ $ kohle-cli entries-in-period Jonas 2026-04-01 2026-06-01
 The 64 euro dinner now leaves 32 as your expense and 32 as a receivable from
 Jonas. The original import is not edited, voided or deleted. The split is a
 further, adjusting entry dated the same day, which is the entry
-`entries-in-period` shows against Jonas.
+`kohle-cli ledger-entries list` shows against Jonas.
 
 The shares must add up to the line's amount exactly. Only imported lines can be
 split, because a line entered by hand with `record` or `record-split` has no
@@ -81,25 +81,25 @@ a traceback, and nothing is changed:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli split-line 4 --mine 32 --share Jonas:40
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:40
 Error: Split shares sum to 72, not the line's 64
-$ kohle-cli split-line 4 --mine 32 --share Checking:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Checking:32
 Error: Account 'Checking' is not under the People branch
-$ kohle-cli split-line 4 --mine 32 --share Nobody:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Nobody:32
 Error: Account 'Nobody' not found
-$ kohle-cli split-line 99 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 99 --mine 32 --share Jonas:32
 Error: Journal entry id 99 has no classification record; only imported cash lines can be reclassified or split
 $ kohle-cli record 2026-06-01 "Cash from Jonas" 10 --from Jonas --to Checking
 Recorded 10 EUR: credited Jonas, debited Checking
-$ kohle-cli split-line 10 --mine 5 --share Jonas:5
+$ kohle-cli ledger-entries split 10 --mine 5 --share Jonas:5
 Error: Journal entry id 10 has no classification record; only imported cash lines can be reclassified or split
-$ kohle-cli split-line 4 --mine 24 --share Jonas:20 --share Mira:20
+$ kohle-cli ledger-entries split 4 --mine 24 --share Jonas:20 --share Mira:20
 Split entry 4: 24 own, Jonas 20, Mira 20
 $ kohle-cli who-owes-what
 person    unit      balance
@@ -113,51 +113,51 @@ the 10 euros Jonas paid in with `record`, which reduces what he owes.
 
 A line that was reclassified before it was split is split out of the account it
 was moved to, not out of its original bucket. The other order does not work:
-`reclassify` refuses an entry that is already split, so correct the account
-first and split afterwards. A split that was undone with `unsplit-line` no
+`kohle-cli ledger-entries reclassify` refuses an entry that is already split, so correct the account
+first and split afterwards. A split that was undone with `kohle-cli ledger-entries unsplit` no
 longer counts, and the line can be reclassified again.
 
 ## Changing or undoing a split
 
-Running `split-line` again on the same entry replaces the allocation. Nothing
+Running `kohle-cli ledger-entries split` again on the same entry replaces the allocation. Nothing
 has to be undone first: the old split is reversed and the new one posted in a
 single step, so a failure anywhere leaves the previous split in place.
-`unsplit-line` removes a split entirely, and a second one finds nothing to undo:
+`kohle-cli ledger-entries unsplit` removes a split entirely, and a second one finds nothing to undo:
 
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 4 --mine 40 --share Jonas:24
+$ kohle-cli ledger-entries split 4 --mine 40 --share Jonas:24
 Split entry 4: 40 own, Jonas 24
 $ kohle-cli who-owes-what
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR         24.00
-$ kohle-cli unsplit-line 4
+$ kohle-cli ledger-entries unsplit 4
 Undid the split of entry 4
 $ kohle-cli who-owes-what
 person    unit      balance
 --------  ------  ---------
 Jonas     EUR          0.00
-$ kohle-cli unsplit-line 4
+$ kohle-cli ledger-entries unsplit 4
 Error: Journal entry id 4 has no current split
 ```
 
-Neither command edits what is already posted. `unsplit-line` posts a mirror of
+Neither command edits what is already posted. `kohle-cli ledger-entries unsplit` posts a mirror of
 the split's current adjusting entry with every side flipped, which brings the expense and the person's balance back to what they were before
 the split. The original import, the first split and the correction all stay
-readable in `entries-in-period` and in the audit trail that `list-operations`
+readable in `kohle-cli ledger-entries list` and in the audit trail that `kohle-cli history`
 prints.
 
 ### Correct or undo
 
-Running `split-line` again or `unsplit-line` is a correction: the first split,
+Running `kohle-cli ledger-entries split` again or `kohle-cli ledger-entries unsplit` is a correction: the first split,
 the reversal and the new split all stay readable, and `who-owes-what` shows only
 the result. Use it when the first split was right at the time, or when you want
 the history to show the change.
@@ -168,24 +168,24 @@ deleted and the line is back as imported:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli undo
-Undid group 5: split-line 4 (1 shares)
+Undid group 5: ledger-entries split 4 (1 shares)
 $ kohle-cli who-owes-what
 person    unit    balance
 --------  ------  ---------
 Jonas     -       -
-$ kohle-cli split-line 4 --mine 40 --share Jonas:24
+$ kohle-cli ledger-entries split 4 --mine 40 --share Jonas:24
 Split entry 4: 40 own, Jonas 24
 ```
 
-`undo` of an `unsplit-line` brings the split back, and `redo` reverses it
-again. A split cannot be undone while a later `unsplit-line` or `split-line` of
+`undo` of an `kohle-cli ledger-entries unsplit` brings the split back, and `redo` reverses it
+again. A split cannot be undone while a later `kohle-cli ledger-entries unsplit` or `kohle-cli ledger-entries split` of
 the same line is still in effect: undo that one first, as the message says.
 
 ## Trips and other groups
@@ -193,12 +193,12 @@ the same line is still in effect: undo that one first, as the message says.
 A group is a label, such as a trip, that ties several splits together. A group
 is created explicitly with `add-group` and looked up strictly: naming one that
 does not exist fails, so a typo cannot quietly start a second group with a
-similar spelling. `--group` goes on `split-line`:
+similar spelling. `--group` goes on `kohle-cli ledger-entries split`:
 
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
@@ -208,40 +208,40 @@ $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
 $ kohle-cli add-group "Spring trip"
 Error: Split group Spring trip already exists
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32 --group "Spring trip"
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 3 --mine 10.45 --share Mira:11 --group "Summer"
+$ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11 --group "Summer"
 Error: Split group 'Summer' not found
-$ kohle-cli split-line 3 --mine 10.45 --share Mira:11 --group "Spring trip"
+$ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11 --group "Spring trip"
 Split entry 3: 10.45 own, Mira 11
-$ kohle-cli split-line 7 --mine 30.20 --share Jonas:15
+$ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15
 Split entry 7: 30.20 own, Jonas 15
 ```
 
 Grouping is additive: a split without `--group` works as it always did, and its
 amounts simply belong to no group. `--group` is authoritative on every run of
-`split-line`, so leaving it out clears the split's group and naming another one
+`kohle-cli ledger-entries split`, so leaving it out clears the split's group and naming another one
 moves it.
 
 ### Renaming a group
 
 `rename-group OLD NEW` gives a group another name. Its splits stay in it, and
-`split-line --group` and `settle-up --group` find it by the new name:
+`kohle-cli ledger-entries split --group` and `settle-up --group` find it by the new name:
 
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32 --group "Spring trip"
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
 $ kohle-cli rename-group "Spring trip" "Lisbon 2026"
 Renamed group Spring trip to Lisbon 2026
-$ kohle-cli split-line 7 --mine 30.20 --share Jonas:15 --group "Lisbon 2026"
+$ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15 --group "Lisbon 2026"
 Split entry 7: 30.20 own, Jonas 15
 $ kohle-cli settle-up --group "Lisbon 2026"
 payer    payee    unit      quantity
@@ -260,7 +260,7 @@ Error: Split group Lisbon 2026 already exists
 
 The new name is trimmed. It cannot be empty or the name of another group.
 Giving a group the name it already has changes nothing; otherwise a rename is
-one group in `list-operations`, which [`undo` and `redo`](undo.md) take back and
+one group in `kohle-cli history`, which [`undo` and `redo`](undo.md) take back and
 put back. Undoing it is refused once another group has taken the old name.
 
 ## Who owes what
@@ -275,7 +275,7 @@ yet, so it also lists your groups:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
@@ -283,11 +283,11 @@ $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32 --group "Spring trip"
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 3 --mine 10.45 --share Mira:11 --group "Spring trip"
+$ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11 --group "Spring trip"
 Split entry 3: 10.45 own, Mira 11
-$ kohle-cli split-line 7 --mine 30.20 --share Jonas:15
+$ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15
 Split entry 7: 30.20 own, Jonas 15
 $ kohle-cli who-owes-what
 person    unit      balance
@@ -319,7 +319,7 @@ balance to zero. A balance that is already zero needs none:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
@@ -327,9 +327,9 @@ $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli settle-up
 No transfers needed
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 3 --mine 10.45 --share Mira:11
+$ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11
 Split entry 3: 10.45 own, Mira 11
 $ kohle-cli settle-up
 payer    payee    unit      quantity
@@ -350,15 +350,15 @@ update:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 3 --mine 10.45 --share Mira:11
+$ kohle-cli ledger-entries split 3 --mine 10.45 --share Mira:11
 Split entry 3: 10.45 own, Mira 11
 $ kohle-cli record 2026-06-01 "Jonas pays his share" 32 --from Jonas --to Checking
 Recorded 32 EUR: credited Jonas, debited Checking
@@ -382,13 +382,13 @@ balance turns `you` into the payer when it is yours to pay:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
 $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
-$ kohle-cli split-line 4 --mine 24 --share Jonas:20 --share Mira:20
+$ kohle-cli ledger-entries split 4 --mine 24 --share Jonas:20 --share Mira:20
 Split entry 4: 24 own, Jonas 20, Mira 20
 $ kohle-cli record 2026-06-01 "Mira pays" 30 --from Mira --to Checking
 Recorded 30 EUR: credited Mira, debited Checking
@@ -418,7 +418,7 @@ rather than suggesting nothing:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
@@ -426,9 +426,9 @@ $ kohle-cli account add Mira --type asset --parent People
 Added account Mira (asset) with id 6
 $ kohle-cli add-group "Spring trip"
 Added split group Spring trip with id 1
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32 --group "Spring trip"
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32 --group "Spring trip"
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli split-line 7 --mine 30.20 --share Jonas:15
+$ kohle-cli ledger-entries split 7 --mine 30.20 --share Jonas:15
 Split entry 7: 30.20 own, Jonas 15
 $ kohle-cli settle-up --group "Spring trip"
 payer    payee    unit      quantity

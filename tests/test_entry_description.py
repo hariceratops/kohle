@@ -1,4 +1,4 @@
-"""`set-entry-description`, and recognising an imported entry.
+"""`ledger-entries set-description`, and recognising an imported entry.
 
 Issue 151. Design `dev/design/edit-and-update.md` §7, §13.1.
 """
@@ -58,7 +58,7 @@ def test_an_edit_is_one_labelled_group_that_changes_only_the_description(session
     edited = _set(session_factory, entry_id, "Corner shop")
 
     assert edited == Edited("Corner shpo", "Corner shop")
-    assert _groups(session_factory)[-1] == "set-entry-description 1: Corner shpo → Corner shop"
+    assert _groups(session_factory)[-1] == "ledger-entries set-description 1: Corner shpo → Corner shop"
     after = _snapshot(session_factory)
     changed = {table for table in before if before[table] != after[table]}
     assert changed == {"journal_entries", "operation_groups", "operations"}
@@ -74,7 +74,7 @@ def test_an_edit_is_one_labelled_group_that_changes_only_the_description(session
 def test_an_edit_undoes_and_redoes(session_factory: sessionmaker) -> None:
     entry_id = _record(session_factory)
 
-    assert _ok(session_factory, "set-entry-description", "1", "Corner shop") == "Set the description of entry 1\n"
+    assert _ok(session_factory, "ledger-entries", "set-description", "1", "Corner shop") == "Set the description of entry 1\n"
     _ok(session_factory, "undo")
     assert _entries(session_factory)[entry_id][1] == "Corner shpo"
     _ok(session_factory, "redo")
@@ -94,21 +94,21 @@ def test_the_description_is_stored_as_typed(
 ) -> None:
     entry_id = _record(session_factory)
 
-    _ok(session_factory, "set-entry-description", "1", description)
+    _ok(session_factory, "ledger-entries", "set-description", "1", description)
 
     assert _entries(session_factory)[entry_id][1] == stored
-    assert _groups(session_factory)[-1] == f"set-entry-description 1: Corner shpo → {labelled}"
+    assert _groups(session_factory)[-1] == f"ledger-entries set-description 1: Corner shpo → {labelled}"
 
 
 def test_setting_the_current_text_writes_nothing(session_factory: sessionmaker) -> None:
     _record(session_factory)
-    listed = _ok(session_factory, "list-operations")
+    listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
-    output = _ok(session_factory, "set-entry-description", "1", "Corner shpo")
+    output = _ok(session_factory, "ledger-entries", "set-description", "1", "Corner shpo")
 
     assert output == "Entry 1 already has that description; nothing changed\n"
-    assert _ok(session_factory, "list-operations") == listed
+    assert _ok(session_factory, "history") == listed
     assert _snapshot(session_factory) == before
 
 
@@ -116,7 +116,7 @@ def test_an_unknown_and_an_undone_entry_are_refused(session_factory: sessionmake
     # Undoing an entry replays the lots, which needs the account a migration seeds.
     _ok(session_factory, "account", "add", "People", "--type", "asset")
     entry_id = _record(session_factory)
-    assert _refused(session_factory, "set-entry-description", "99", "x") == "Error: Entry 99 not found\n"
+    assert _refused(session_factory, "ledger-entries", "set-description", "99", "x") == "Error: Entry 99 not found\n"
     _ok(session_factory, "undo")
     before = _snapshot(session_factory)
 
@@ -129,7 +129,7 @@ def test_an_unknown_and_an_undone_entry_are_refused(session_factory: sessionmake
 
 @pytest.mark.parametrize("argv", [["1"], ["one", "Corner shop"]])
 def test_a_missing_or_malformed_argument_is_a_usage_error(session_factory: sessionmaker, argv: list[str]) -> None:
-    assert _kohle(session_factory, "set-entry-description", *argv).exit_code == 2
+    assert _kohle(session_factory, "ledger-entries", "set-description", *argv).exit_code == 2
 
 
 def test_every_entry_kohle_made_is_editable_and_every_imported_one_is_refused(
@@ -157,7 +157,7 @@ def test_every_entry_kohle_made_is_editable_and_every_imported_one_is_refused(
         else:
             assert _set(session_factory, entry_id, "Edited") == Edited(description, "Edited"), description
 
-    output = _refused(session_factory, "set-entry-description", str(min(imported)), "x")
+    output = _refused(session_factory, "ledger-entries", "set-description", str(min(imported)), "x")
     assert output == f"Error: Entry {min(imported)} {_IMPORTED}\n"
 
 
@@ -170,7 +170,7 @@ def test_the_imported_entries_are_those_import_groups_took_from_the_statement(se
                 select(Operation.entity_id)
                 .join(OperationGroup, Operation.group_id == OperationGroup.id)
                 .where(Operation.entity_type == "journal_entries", Operation.action == "create")
-                .where(OperationGroup.label.startswith("import-statement "))
+                .where(OperationGroup.label.startswith("import "))
             )
         )
         # The table, not the model, so that undone entries are read too.

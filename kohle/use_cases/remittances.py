@@ -47,7 +47,7 @@ class PendingRemittance:
 
 class ListPendingRemittances(UnitOfWork[list[PendingRemittance], ListPendingRemittancesError]):
     """Remittances waiting for their other half. A separate listing from
-    list-unclassified: a rule has classified them, and what they need is an
+    `kohle-cli ledger-entries list-unclassified`: a rule has classified them, and what they need is an
     amount, through a different command."""
 
     def execute(self) -> Result[list[PendingRemittance], ListPendingRemittancesError]:

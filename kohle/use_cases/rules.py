@@ -457,7 +457,7 @@ def _transfer_counterpart_problem(account: Account, people_ids: set[int]) -> str
     if account.name == PENDING_REMITTANCES:
         return f"'{account.name}' is kohle's pending bucket"
     if account.id in people_ids:
-        return f"'{account.name}' is a People account; money to or from a person stays with split-line"
+        return f"'{account.name}' is a People account; money to or from a person stays with `kohle-cli ledger-entries split`"
     if not own_account(account, people_ids):
         assert account.type in (AccountType.expense, AccountType.income)
         return (

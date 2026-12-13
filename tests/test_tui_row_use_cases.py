@@ -51,7 +51,7 @@ def _post(session_factory) -> None:
 
 def test_account_statement_matches_entries_in_period(session_factory) -> None:
     _post(session_factory)
-    by_name = QueryJournalByPeriod(session_factory()).execute("Checking", "2026-03-01", "2026-03-31").unwrap()
+    by_name = QueryJournalByPeriod(session_factory()).execute("Checking", date(2026, 3, 1), date(2026, 3, 31)).unwrap()
 
     statement = QueryAccountStatement(session_factory()).execute(_checking_id(session_factory), date(2026, 3, 1), date(2026, 3, 31)).unwrap()
 
@@ -61,7 +61,7 @@ def test_account_statement_matches_entries_in_period(session_factory) -> None:
     assert not any(isinstance(line, JournalLine) for line in statement.lines)
     with pytest.raises(dataclasses.FrozenInstanceError):
         statement.lines[0].unit = "USD"  # type: ignore[misc]
-    shown = cli(["entries-in-period", "Checking", "2026-03-01", "2026-03-31"], session_factory).output
+    shown = cli(["ledger-entries", "list", "Checking", "--from", "2026-03-01", "--to", "2026-03-31"], session_factory).output
     assert [(line.entry_date.isoformat(), line.description) for line in statement.lines] == [
         (row.split()[1], row.split()[2]) for row in shown.splitlines()[2:]
     ]
@@ -70,7 +70,7 @@ def test_account_statement_matches_entries_in_period(session_factory) -> None:
 def test_account_statement_refuses_a_reversed_range_like_the_name_keyed_query(session_factory) -> None:
     _post(session_factory)
 
-    by_name = QueryJournalByPeriod(session_factory()).execute("Checking", "2026-03-31", "2026-03-01")
+    by_name = QueryJournalByPeriod(session_factory()).execute("Checking", date(2026, 3, 31), date(2026, 3, 1))
     by_id = QueryAccountStatement(session_factory()).execute(_checking_id(session_factory), date(2026, 3, 31), date(2026, 3, 1))
 
     assert isinstance(by_id.unwrap_err(), EndDatePrecedesStartDateError)

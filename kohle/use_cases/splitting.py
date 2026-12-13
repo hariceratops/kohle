@@ -68,7 +68,7 @@ class PersonShare:
 
 class AddSplitGroup(UnitOfWork[SplitGroup, SplitError]):
     """Creates a trip/label splits can be tagged under (design §2.2, §6).
-    Groups are created explicitly and looked up strictly — `split-line
+    Groups are created explicitly and looked up strictly — `kohle-cli ledger-entries split
     --group` never auto-vivifies a group from a typo, the same rule that
     makes a typo in `--from` an error rather than a new account."""
 
@@ -180,7 +180,7 @@ class SplitImportedEntry(UnitOfWork[JournalEntry, SplitImportedEntryError]):
 
             if own_share + total_shares != original_line.quantity:
                 return Result.err(SplitDoesNotSumToLine(original_line.quantity, own_share + total_shares))
-            ctx.label = f"split-line {entry_id} ({len(share_lines)} shares)"
+            ctx.label = f"ledger-entries split {entry_id} ({len(share_lines)} shares)"
 
             lines = [
                 LineSpec(
@@ -269,7 +269,7 @@ class UnsplitEntry(UnitOfWork[JournalEntry, UnsplitEntryError]):
     they were before the split (design §5.1). The `splits` row survives with
     `adjusting_entry_id` set to NULL rather than being deleted or
     soft-deleted, keeping "the split of this line" a single referent for any
-    later `split-line` on the same entry (design §4.4).
+    later `kohle-cli ledger-entries split` on the same entry (design §4.4).
     """
 
     def execute(self, entry_id: int) -> Result[JournalEntry, UnsplitEntryError]:
@@ -284,7 +284,7 @@ class UnsplitEntry(UnitOfWork[JournalEntry, UnsplitEntryError]):
             # reference gets (design §5.1).
             if split.adjusting_entry_id is None:
                 return Result.err(NoSplitForEntry(entry_id))
-            ctx.label = f"unsplit-line {entry_id}"
+            ctx.label = f"ledger-entries unsplit {entry_id}"
 
             mirror_res = _post_unsplit_entry(ctx, split.entry, split.adjusting_entry)
             if mirror_res.is_err:

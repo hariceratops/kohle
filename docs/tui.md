@@ -174,7 +174,7 @@ and unit. The quantity is `+` for a debit and `-` for a credit, on every
 account, which is the sign `kohle-cli balance` gives its net quantity: money
 into your checking account is `+`, money out is `-`, and the salary account
 shows its credits as `-`. There is no running balance. It lists the same lines as
-`kohle-cli entries-in-period` for the same account and range, which shows the
+`kohle-cli ledger-entries list` for the same account and range, which shows the
 debit or credit (`dr`, `cr`) instead of a sign, and quantities are shown in
 full instead of rounded to cents.
 
@@ -209,7 +209,7 @@ from the applied range, not from text you have typed but not applied.
 
 A date that is not a date shows `from: '2026-13-01' is not a date YYYY-MM-DD`
 in the status line and nothing is queried. A range whose `to` is not after its
-`from` is refused with the message `kohle-cli entries-in-period` prints, so a
+`from` is refused with the message `kohle-cli ledger-entries list` prints, so a
 one-day range is refused too. A refused range queries nothing and keeps the
 last good range and its lines. The field the refusal is about turns red: the
 field whose text is not a date, else the field you pressed `enter` in. The red
@@ -250,7 +250,7 @@ own refused days (see each range's description).
 `enter` on a day puts it in the field as `YYYY-MM-DD`, closes the calendar,
 returns focus to the field and applies the range at once, exactly as if you
 had typed the date and pressed `enter`: the lines are those `kohle-cli
-entries-in-period` prints for it.
+ledger-entries list` prints for it.
 
 Days the view would refuse are dim. On the Accounts `to` calendar that is the
 `from` day and earlier; on the `from` calendar it is the `to` day and later.
@@ -273,7 +273,7 @@ field, every `from` day is dim, since each would be refused with that message.
 ### Editing a description
 
 Press `e` on a line to change its entry's description. The edit is the same as
-`kohle-cli set-entry-description`: an input opens over the description holding
+`kohle-cli ledger-entries set-description`: an input opens over the description holding
 the current text, `enter` saves, and `escape` closes it and writes nothing. It
 is one undo step, and the status line says `Set the description of entry 12`.
 
@@ -548,7 +548,7 @@ has `Budget chart` and `Budget table` for the same switch.
 ## History
 
 Every operation group in the ledger, newest first, as `kohle-cli
-list-operations` lists them (one row per group, without the changes).
+history` lists them (one row per group, without the changes).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -585,9 +585,9 @@ check which ledger you are in, since the header does not carry the path.
 ## Import
 
 Imports a statement file through an installed importer plugin, as
-`kohle-cli import-statement` does: the plugin reads the file, then the same use
+`kohle-cli import` does: the plugin reads the file, then the same use
 case writes the entries as one operation group, which `kohle-cli
-list-operations` shows. There are two dialogs over the current view, and
+history` shows. There are two dialogs over the current view, and
 `escape` closes either:
 
 - `i`, or `Import statement` in the command palette, for a bank statement. Every
@@ -637,7 +637,7 @@ nothing and leaves the dialog open with your fields as they were: a plugin
 error such as a file it cannot parse, a file that cannot be read, an account
 that does not exist, a statement that fails validation, or a failure part-way
 through the entries. These are the messages `kohle-cli
-import-statement` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
+import` prints. The keys `1`-`5`, `?`, `h`, `l`, `r` and `q` type into a
 field while one has focus; `tab` to the button or press `escape` to close.
 
 ## Reader devices

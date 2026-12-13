@@ -152,7 +152,7 @@ def test_the_state_write_is_audited(write_init_toml, run_init) -> None:
     write_init_toml('state = "BW"\n')
     run_init()
 
-    ops = CliRunner().invoke(cli, ["list-operations"])
+    ops = CliRunner().invoke(cli, ["history"])
 
     # group, date, time, label, "not undoable", then the change.
     (row,) = [line.split() for line in ops.output.splitlines()[2:]]

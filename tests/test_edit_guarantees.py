@@ -23,7 +23,7 @@ _EDITS: list[tuple[list[str], ModuleType, str]] = [
     (["account", "move", "Groceries", "Home"], accounts, "set_account_parent_service"),
     (["unit", "rename", "ACME", "Acme World Equity"], units, "rename_unit_service"),
     (["rename-group", "Trip", "Lisbon 2026"], splitting, "rename_split_group_service"),
-    (["set-entry-description", "1", "Corner shop"], journal, "set_entry_description_service"),
+    (["ledger-entries", "set-description", "1", "Corner shop"], journal, "set_entry_description_service"),
 ]
 _IDS = [argv[0] for argv, _, _ in _EDITS]
 

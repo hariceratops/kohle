@@ -416,7 +416,7 @@ def test_one_iban_splits_by_amount_between_two_accounts(
     statement = tmp_path / "statement.csv"
     statement.write_text("")
 
-    result = runner.invoke(cli, ["import-statement", "fake", "Cash", str(statement)], obj=session_factory)
+    result = runner.invoke(cli, ["import", "fake", "Cash", str(statement)], obj=session_factory)
 
     assert result.exit_code == 0, result.output
     with session_factory() as session:

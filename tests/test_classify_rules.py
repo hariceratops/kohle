@@ -88,7 +88,7 @@ class _Ledger:
         statement = self.tmp_path / f"statement-{self._batches}.csv"
         statement.write_text("")
         self._batches += 1
-        result = self.cli("import-statement", "fake", "Cash", str(statement))
+        result = self.cli("import", "fake", "Cash", str(statement))
         assert result.exit_code == 0, result.output
 
     def entry_id(self, description: str) -> int:
@@ -154,9 +154,9 @@ def test_only_lines_that_fell_through_at_import_and_are_untouched_are_moved(ledg
         ("r7", "BUCKETONLY", -60),
     )
     AddAccount(ledger.sf()).execute(PEOPLE_ROOT, AccountType.asset)
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), "Rent").exit_code == 0
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), BUCKET).exit_code == 0
-    # An existing splits row is what makes reclassify refuse a line, and so
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), "Rent").exit_code == 0
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), BUCKET).exit_code == 0
+    # An existing splits row is what makes ledger-entries reclassify refuse a line, and so
     # what the candidate query must also leave alone.
     with ledger.sf() as session:
         session.add(Split(journal_entry_id=ledger.entry_id("SPLIT"), adjusting_entry_id=None))
@@ -200,7 +200,7 @@ def test_the_correcting_entry_is_dated_at_the_original_and_balances_as_reclassif
     ledger.apply_rules(_rules_file(("Groceries", "MOVEME")))
 
     assert ledger.cli("classify-rules", "--yes").exit_code == 0
-    assert ledger.cli("reclassify", str(ledger.entry_id("HUMAN")), "Groceries").exit_code == 0
+    assert ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("HUMAN")), "Groceries").exit_code == 0
 
     with ledger.sf() as session:
         original = session.query(JournalEntry).filter(JournalEntry.description == "MOVEME").one()
@@ -217,8 +217,8 @@ def test_a_moved_line_can_still_be_reclassified_and_split(ledger: _Ledger) -> No
     assert AddAccount(ledger.sf()).execute(PEOPLE_ROOT, AccountType.asset).is_ok
     assert AddAccount(ledger.sf()).execute("Anna", AccountType.asset, None, PEOPLE_ROOT).is_ok
 
-    reclassified = ledger.cli("reclassify", str(ledger.entry_id("MOVEME")), "Rent")
-    split = ledger.cli("split-line", str(ledger.entry_id("ALSO")), "--mine", "15", "--share", "Anna:25")
+    reclassified = ledger.cli("ledger-entries", "reclassify", str(ledger.entry_id("MOVEME")), "Rent")
+    split = ledger.cli("ledger-entries", "split", str(ledger.entry_id("ALSO")), "--mine", "15", "--share", "Anna:25")
 
     assert reclassified.exit_code == 0, reclassified.output
     assert split.exit_code == 0, split.output

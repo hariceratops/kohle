@@ -9,11 +9,11 @@ reads its format. The sample below is a fictional Deutsche Bank export,
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 ```
 
-`import-statement` takes the importer plugin, the cash account the statement
+`kohle-cli import` takes the importer plugin, the cash account the statement
 belongs to and the file. `kohle-cli plugin list` names the importers that are
 installed, and [Plugins](plugins.md) says what each accepts:
 
@@ -32,15 +32,15 @@ is why the 7 April purchase is dated 6 April.
 
 Before any rule exists, every row falls through. Money spent lands in
 `Unclassified Expense` and money received in `Unclassified Income`, both
-created on the first import. `list-unclassified` lists what is still in them,
+created on the first import. `kohle-cli ledger-entries list-unclassified` lists what is still in them,
 which is the queue of lines that need a rule or a manual correction:
 
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
   entry_id  date        description                                         counterparty              amount  account
 ----------  ----------  --------------------------------------------------  ----------------------  --------  --------------------
          1  2026-04-01  Rent April                                          Erika Beispiel            900.00  Unclassified Expense
@@ -162,9 +162,9 @@ $ kohle-cli apply-rules rules.toml --yes
   rule 2 (new) -> Groceries { any_field = "FRISCHMARKT|KORNLADEN" }
   rule 3 (new) -> Salary { counterparty = "Beispiel Software", direction = "in" }
 Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
   entry_id  date        description               counterparty      amount  account
 ----------  ----------  ------------------------  --------------  --------  --------------------
          4  2026-04-20  Dinner shared with Jonas  Trattoria Roma     64.00  Unclassified Expense
@@ -210,11 +210,11 @@ $ kohle-cli apply-rules transfer-rules.toml --yes
   rule 1 (new) -> transfer Savings { iban = "DE44500105175407324931", direction = "out" }
   rule 2 (new) -> Groceries { counterparty = "FRISCHMARKT" }
 Applied: 2 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking transfers.csv
+$ kohle-cli import kohle-deutsche-bank Checking transfers.csv
 Import succeeded, 2 entries imported
-$ kohle-cli import-statement kohle-deutsche-bank Savings savings.csv
+$ kohle-cli import kohle-deutsche-bank Savings savings.csv
 Import succeeded, 1 entries imported
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 $ kohle-cli list-unmirrored-transfers
 No transfers awaiting a mirror
@@ -269,17 +269,17 @@ $ kohle-cli apply-rules transfer-rules.toml --yes
   rule 1 (new) -> transfer Savings { iban = "DE44500105175407324931", direction = "out" }
   rule 2 (new) -> Groceries { counterparty = "FRISCHMARKT" }
 Applied: 2 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking transfers.csv
+$ kohle-cli import kohle-deutsche-bank Checking transfers.csv
 Import succeeded, 2 entries imported
-$ kohle-cli import-statement kohle-deutsche-bank Savings savings-late.csv
+$ kohle-cli import kohle-deutsche-bank Savings savings-late.csv
 Import succeeded, 1 entries imported
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
   entry_id  date        description    counterparty      amount  account
 ----------  ----------  -------------  --------------  --------  -------------------
          3  2026-06-09  From checking  Erika Beispiel    500.00  Unclassified Income
 $ kohle-cli join-transfer 3 1
 Joined entry 3 to transfer 1
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 $ kohle-cli balance Savings
 unit                     quantity  price    price date      market value  status      average cost
@@ -288,7 +288,7 @@ EUR                        500.00  -        -                     500.00  -     
 Total (base currency)      500.00  -        -                     500.00  -                   -
 $ kohle-cli unjoin-transfer 3
 Unjoined entry 3
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
   entry_id  date        description    counterparty      amount  account
 ----------  ----------  -------------  --------------  --------  -------------------
          3  2026-06-09  From checking  Erika Beispiel    500.00  Unclassified Income
@@ -371,7 +371,7 @@ A matched line moves from the euro account into `Pending Remittances`, an asset
 account kohle creates when the first remittance is posted, so a ledger without
 remittance rules gains no account. Net worth counts the euros in transit at face
 value, because the pending bucket is an own account. A pending remittance is not
-an unclassified line: `list-unclassified` does not show it, and
+an unclassified line: `kohle-cli ledger-entries list-unclassified` does not show it, and
 `list-pending-remittances` lists it instead, with its direction (from the sign
 of the line), counterpart and unit:
 
@@ -387,9 +387,9 @@ $ kohle-cli apply-rules remittance-rules.toml --yes
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> remittance IndianBank INR { counterparty = "Fernweh Transfer" }
 Applied: 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking remittance.csv
+$ kohle-cli import kohle-deutsche-bank Checking remittance.csv
 Import succeeded, 1 entries imported
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 $ kohle-cli list-pending-remittances
   entry_id  date        description                                                    direction      amount  account    counterpart    unit
@@ -410,14 +410,14 @@ from the day the euros left even when other entries were recorded in between or
 out of order. Completion is all or nothing and one step in the audit trail;
 completing a remittance that is already completed, or an entry that is not a
 remittance, fails and writes nothing. The classification record shows the
-remittance as completed, and `reclassify` and `split-line` refuse a completed
+remittance as completed, and `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` refuse a completed
 remittance.
 
 `classify-rules` applies remittance rules to lines that fell through, as it does
 transfer rules, and shows the move as `Pending Remittances` with the counterpart
-and unit in its `kind` column. `reclassify` of a pending remittance reverses it
+and unit in its `kind` column. `kohle-cli ledger-entries reclassify` of a pending remittance reverses it
 out of the pending bucket onto the account you name, and the line then reads as
-a plain correction. `split-line` is refused on a remittance, because the money
+a plain correction. `kohle-cli ledger-entries split` is refused on a remittance, because the money
 is not yet spent. Mirror recognition never absorbs a row into a pending
 remittance or a pending remittance into a row.
 
@@ -442,11 +442,11 @@ $ kohle-cli apply-rules remittance-rules.toml --yes
 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
   rule 1 (new) -> remittance IndianBank INR { counterparty = "Fernweh Transfer" }
 Applied: 1 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking remittance.csv
+$ kohle-cli import kohle-deutsche-bank Checking remittance.csv
 Import succeeded, 1 entries imported
 $ kohle-cli complete-remittance 1 90000
 Completed remittance 1: 90000 INR for 1012.00 EUR
-$ kohle-cli import-statement kohle-deutsche-bank Checking remittance-back.csv
+$ kohle-cli import kohle-deutsche-bank Checking remittance-back.csv
 Import succeeded, 1 entries imported
 $ kohle-cli list-pending-remittances
   entry_id  date        description                                       direction      amount  account    counterpart    unit
@@ -649,7 +649,7 @@ $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
 $ kohle-cli account add Salary --type income
 Added account Salary (income) with id 5
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli apply-rules rules.toml --yes
 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
@@ -669,7 +669,7 @@ $ kohle-cli classify-rules --yes
          8  2026-05-21  Card 0001 KORNLADEN 21-05-2026T11:12:50 purchase      -19.80  Unclassified Expense  Groceries       2
          9  2026-05-28  Salary May                                           2600.00  Unclassified Income   Salary          3
 Moved 8 line(s)
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
   entry_id  date        description               counterparty      amount  account
 ----------  ----------  ------------------------  --------------  --------  --------------------
          4  2026-04-20  Dinner shared with Jonas  Trattoria Roma     64.00  Unclassified Expense
@@ -679,7 +679,7 @@ No unclassified line matches a rule
 
 Only untouched fall-throughs are considered. Lines already matched by a rule,
 corrected by hand, moved by an earlier run or split are left alone. Each move
-posts a reversing pair dated at the original entry, as `reclassify` does. The
+posts a reversing pair dated at the original entry, as `kohle-cli ledger-entries reclassify` does. The
 move is recorded against the rule that made it and does not count as a
 correction, so a rule's move is never mistaken for a human's.
 
@@ -707,9 +707,9 @@ is run.
 
 ## Correcting a line by hand
 
-`reclassify` moves a line onto a different account, whether a wrong rule put it
+`kohle-cli ledger-entries reclassify` moves a line onto a different account, whether a wrong rule put it
 there or it fell through to a bucket. It takes the entry id that
-`list-unclassified` prints in its first column:
+`kohle-cli ledger-entries list-unclassified` prints in its first column:
 
 <!-- docs: uses rules.toml -->
 ```console
@@ -729,11 +729,11 @@ $ kohle-cli apply-rules rules.toml --yes
   rule 2 (new) -> Groceries { any_field = "FRISCHMARKT|KORNLADEN" }
   rule 3 (new) -> Salary { counterparty = "Beispiel Software", direction = "in" }
 Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli reclassify 4 Dining
+$ kohle-cli ledger-entries reclassify 4 Dining
 Reclassified entry 4 to Dining
-$ kohle-cli list-unclassified
+$ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 ```
 
@@ -747,7 +747,7 @@ not its original proposal.
 
 ### Correcting a transfer
 
-`reclassify` knows about transfers, so a correction never double counts and
+`kohle-cli ledger-entries reclassify` knows about transfers, so a correction never double counts and
 never leaves half of a pair undone. The target account decides the path: an
 asset or liability account outside People is an own account, so the line becomes
 a transfer to it, exactly as a transfer rule would have made it, and the
@@ -767,7 +767,7 @@ category, as before.
   account is a `transfer` marked corrected, which tells it apart from a
   rule-made transfer, and from a category correction.
 
-`split-line` is refused on a transfer and on the mirror row of one, with an
+`kohle-cli ledger-entries split` is refused on a transfer and on the mirror row of one, with an
 error naming which it is. A transfer is a move between your own accounts, so
 there is nothing to share out. Reclassify the line to a category first if it
 really was a shared bill.
@@ -779,11 +779,11 @@ fails with an error rather than a traceback:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli reclassify 4 Dining
+$ kohle-cli ledger-entries reclassify 4 Dining
 Error: Account 'Dining' not found
-$ kohle-cli reclassify 99 Dining
+$ kohle-cli ledger-entries reclassify 99 Dining
 Error: Journal entry id 99 has no classification record; only imported cash lines can be reclassified or split
 ```
 
@@ -794,7 +794,7 @@ moved whole; see [People and splitting](people-and-splitting.md).
 
 A correction says that the line was classified one way, and later fixed: both
 steps stay in the ledger, the adjusting entries stay readable in
-`entries-in-period`, and the line is marked corrected. Use it when the earlier
+`kohle-cli ledger-entries list`, and the line is marked corrected. Use it when the earlier
 classification really stood for a while, for instance because a rule put the
 line there.
 
@@ -809,9 +809,9 @@ $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli account add Dining --type expense
 Added account Dining (expense) with id 3
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli reclassify 4 Dining
+$ kohle-cli ledger-entries reclassify 4 Dining
 Reclassified entry 4 to Dining
 $ kohle-cli balance Dining
 unit                     quantity  price    price date      market value  status      average cost
@@ -819,7 +819,7 @@ unit                     quantity  price    price date      market value  status
 EUR                         64.00  -        -                      64.00  -                   1.00
 Total (base currency)       64.00  -        -                      64.00  -                   -
 $ kohle-cli undo
-Undid group 5: reclassify 4 → Dining
+Undid group 5: ledger-entries reclassify 4 → Dining
 $ kohle-cli balance Dining
 No holdings
 ```
@@ -835,7 +835,7 @@ import itself (see [Undoing an import](#undoing-an-import)).
 A statement imported into the wrong account is taken back with `undo`, which
 reverts the whole import as one step. Every entry it posted, and the
 classification record written for each, is marked deleted: no report reads them
-and `list-unclassified` no longer shows them. Here the statement belongs to
+and `kohle-cli ledger-entries list-unclassified` no longer shows them. Here the statement belongs to
 Checking, but went into Savings:
 
 ```console
@@ -843,15 +843,15 @@ $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli account add Savings --type asset
 Added account Savings (asset) with id 3
-$ kohle-cli import-statement kohle-deutsche-bank Savings statement.csv
+$ kohle-cli import kohle-deutsche-bank Savings statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli undo
-Undid group 4: import-statement Savings (9 entries)
-$ kohle-cli list-unclassified
+Undid group 4: import Savings (9 entries)
+$ kohle-cli ledger-entries list-unclassified
 No unclassified lines
 $ kohle-cli balance Savings
 No holdings
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli balance Checking
 unit                     quantity  price    price date      market value  status      average cost
@@ -882,16 +882,16 @@ $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
 $ kohle-cli account add Dining --type expense
 Added account Dining (expense) with id 3
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli reclassify 4 Dining
+$ kohle-cli ledger-entries reclassify 4 Dining
 Reclassified entry 4 to Dining
 $ kohle-cli undo 4
-Error: Cannot undo group 4 (import-statement Checking (9 entries)): group 5 (reclassify 4 → Dining) changed the same rows later. Undo 5 first.
+Error: Cannot undo group 4 (import Checking (9 entries)): group 5 (ledger-entries reclassify 4 → Dining) changed the same rows later. Undo 5 first.
 $ kohle-cli undo 5
-Undid group 5: reclassify 4 → Dining
+Undid group 5: ledger-entries reclassify 4 → Dining
 $ kohle-cli undo 4
-Undid group 4: import-statement Checking (9 entries)
+Undid group 4: import Checking (9 entries)
 ```
 
 See [Undo and redo](undo.md) for how undo chooses what to revert.

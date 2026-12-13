@@ -34,7 +34,7 @@ Sleep 1s
 Type "kohle-cli apply-rules rules.toml --yes" Enter
 Wait
 Sleep 1s
-Type "kohle-cli import-statement kohle-deutsche-bank Checking statement.csv" Enter
+Type "kohle-cli import kohle-deutsche-bank Checking statement.csv" Enter
 Wait
 Sleep 1s
 Type "kohle-cli balance Groceries" Enter

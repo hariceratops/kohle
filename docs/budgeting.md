@@ -34,7 +34,7 @@ DATE` records "no cap" from a date, and `list-caps` shows every account's full
 history. The history is sorted by account name and then oldest first, and an
 `end-cap` entry shows `-` and `no cap`. An invalid account, amount, rule or date
 writes nothing, and the error names the bad part and lists the valid choices.
-Each change is one group in `list-operations`, and replacing an entry shows the
+Each change is one group in `kohle-cli history`, and replacing an entry shows the
 amount or rule before and after.
 
 A negative amount has to follow `--` so it is not read as an option, and
@@ -49,7 +49,7 @@ $ kohle-cli account add Restaurants --type expense
 Added account Restaurants (expense) with id 4
 $ kohle-cli account add Internet --type expense
 Added account Internet (expense) with id 5
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
@@ -116,7 +116,7 @@ entry identical to the one before it (the same amount and rule, or two
 `end-cap`s) is listed but cuts nothing.
 
 Here the raise was meant to start on 1 March, not on 10 March. `undo 5` names
-the group that set it, whose number `list-operations` shows, and once the cap is
+the group that set it, whose number `kohle-cli history` shows, and once the cap is
 set at the right date March is one period:
 
 ```console
@@ -189,7 +189,7 @@ $ kohle-cli account add Internet --type expense
 Added account Internet (expense) with id 5
 $ kohle-cli account add Fitness --type expense
 Added account Fitness (expense) with id 6
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
 $ kohle-cli set-cap Groceries 300 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 300.00, day 1
@@ -289,7 +289,7 @@ The columns are:
 
 The two last rows always print, even at 0.00, so spending cannot hide. The
 `Unclassified Expense` row is the spending on that account over the whole range,
-which is the queue that `list-unclassified` shows. The `(uncapped)` row is the
+which is the queue that `kohle-cli ledger-entries list-unclassified` shows. The `(uncapped)` row is the
 spending over the whole range on lines whose account had no cap in force, on
 itself or on any ancestor, on the line's date. `Unclassified Expense` is left
 out of it. Here that is the gym fee, and with no caps at all these two are the

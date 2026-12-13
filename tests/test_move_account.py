@@ -463,4 +463,4 @@ def test_an_account_with_entries_gets_a_child_through_a_new_parent(ledger: sessi
     for group in range(first + 3, first - 1, -1):
         _ok(ledger, "undo", str(group))
     assert _parent(ledger, "Groceries") is None
-    assert "Corner shop" in _ok(ledger, "entries-in-period", "Groceries", "2026-03-01", "2026-03-31")
+    assert "Corner shop" in _ok(ledger, "ledger-entries", "list", "Groceries", "--from", "2026-03-01", "--to", "2026-03-31")

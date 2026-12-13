@@ -185,15 +185,15 @@ $ plugin list
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 4 entries imported
 
-$ import-statement kohle-simple-broker Checking Depot simple_broker.csv
+$ import kohle-simple-broker Checking Depot simple_broker.csv
 [exit 0]
 Import succeeded, 3 entries imported
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description                                       counterparty      amount  account
 ----------  ----------  ------------------------------------------------  --------------  --------  --------------------
@@ -239,7 +239,7 @@ $ classify-rules --yes
         11  2026-03-17  Card 0001 ALDI SUED 17-03-2026T18:45:12 purchase    -42.30  Unclassified Expense  Groceries       1
 Moved 1 line(s)
 
-$ list-unclassified
+$ ledger-entries list-unclassified
 [exit 0]
   entry_id  date        description            counterparty      amount  account
 ----------  ----------  ---------------------  --------------  --------  --------------------
@@ -248,11 +248,11 @@ $ list-unclassified
         13  2026-03-27  Account fee            -                   5.90  Unclassified Expense
         16  2026-04-15  Dividend DE0005190003  -                  12.40  Unclassified Income
 
-$ reclassify 10 Rent
+$ ledger-entries reclassify 10 Rent
 [exit 0]
 Reclassified entry 10 to Rent
 
-$ split-line 11 --mine 30 --share Alice:12.30 --group Trip
+$ ledger-entries split 11 --mine 30 --share Alice:12.30 --group Trip
 [exit 0]
 Split entry 11: 30 own, Alice 12.30
 
@@ -286,7 +286,7 @@ payer    payee    unit      quantity
 Alice    you      EUR          12.30
 Settle with: kohle-cli record <date> "<description>" 12.30 --from Alice --to <your account>
 
-$ unsplit-line 11
+$ ledger-entries unsplit 11
 [exit 0]
 Undid the split of entry 11
 
@@ -354,7 +354,7 @@ unit                     quantity  price    price date      market value  status
 EUR                         20.00  -        -                      20.00  -                   1.00
 Total (base currency)       20.00  -        -                      20.00  -                   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -375,7 +375,7 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-01-01 2026-12-31
+$ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
@@ -507,7 +507,7 @@ Rent                  2026-04-01  2026-04-30  950.00     0.00       -950.00  -
 Unclassified Expense  2026-01-01  2026-06-15    -        5.90          -     -
 (uncapped)            2026-01-01  2026-06-15    -        0.00          -     -
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
@@ -515,23 +515,23 @@ $ list-operations
                                                                                                prices 2 created
      40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
      39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
      35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
      34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -596,7 +596,7 @@ account     type    iban
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ entries-in-period Checking 2026-01-01 2026-12-31
+$ ledger-entries list Checking --from 2026-01-01 --to 2026-12-31
 [exit 0]
   entry_id  date        description                                       counterparty    side      quantity  unit      value
 ----------  ----------  ------------------------------------------------  --------------  ------  ----------  ------  -------
@@ -617,36 +617,45 @@ $ entries-in-period Checking 2026-01-01 2026-12-31
          7  2026-04-01  sell X1                                           -               dr          750.00  EUR      750.00
         16  2026-04-15  Dividend DE0005190003                             -               dr           12.40  EUR       12.40
 
-$ entries-in-period Depot 2026-03-01 2026-03-31
+$ ledger-entries list Depot --from 2026-03-01 --to 2026-03-31
 [exit 0]
   entry_id  date        description        counterparty    side      quantity  unit            value
 ----------  ----------  -----------------  --------------  ------  ----------  ------------  -------
         14  2026-03-02  Buy DE0005190003   -               dr           10.00  DE0005190003   955.00
         15  2026-03-20  Sell DE0005190003  -               cr            4.00  DE0005190003   405.00
 
-$ entries-in-period Nobody 2026-01-01 2026-12-31
+$ ledger-entries list Nobody --from 2026-01-01 --to 2026-12-31
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ entries-in-period Checking yesterday 2026-12-31
-[exit 1]
-Error: Unable to parse date from str yesterday
+$ ledger-entries list Checking --from yesterday --to 2026-12-31
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
 
-$ entries-in-period Checking 2026-01-01 tomorrow
-[exit 1]
-Error: Unable to parse date from str tomorrow
+Error: Invalid value for '--from': 'yesterday' does not match the format '%Y-%m-%d'.
 
-$ entries-in-period Checking 2026-12-31 2026-01-01
+$ ledger-entries list Checking --from 2026-01-01 --to tomorrow
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
+
+Error: Invalid value for '--to': 'tomorrow' does not match the format '%Y-%m-%d'.
+
+$ ledger-entries list Checking --from 2026-12-31 --to 2026-01-01
 [exit 1]
 Error: End date 2026-01-01 precedes start_date 2026-12-31
 
-$ entries-in-period Checking 2026-03-01 2026-03-01
+$ ledger-entries list Checking --from 2026-03-01 --to 2026-03-01
 [exit 1]
 Error: End date 2026-03-01 precedes start_date 2026-03-01
 
-$ entries-in-period Checking 20260301 20260101
-[exit 1]
-Error: End date 20260101 precedes start_date 20260301
+$ ledger-entries list Checking --from 20260301 --to 20260101
+[exit 2]
+Usage: cli ledger-entries list [OPTIONS] ACCOUNT_NAME
+Try 'cli ledger-entries list --help' for help.
+
+Error: Invalid value for '--from': '20260301' does not match the format '%Y-%m-%d'.
 
 $ net-worth
 [exit 0]
@@ -778,39 +787,39 @@ $ plugin list
 kohle-deutsche-bank
 kohle-simple-broker
 
-$ import-statement kohle-deutsche-bank Checking deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
 [exit 0]
 Import succeeded, 0 entries imported
 
-$ import-statement no-such-plugin Checking deutsche_bank_statement.csv
+$ import no-such-plugin Checking deutsche_bank_statement.csv
 [exit 1]
 Error: Plugin not found
 
-$ import-statement kohle-deutsche-bank Checking garbage.csv
+$ import kohle-deutsche-bank Checking garbage.csv
 [exit 1]
 Error: Field account_number is missing
 
-$ import-statement kohle-deutsche-bank Checking no-such-statement.csv
+$ import kohle-deutsche-bank Checking no-such-statement.csv
 [exit 2]
-Usage: cli import-statement [OPTIONS] PLUGIN_NAME CASH_ACCOUNT
-                            [INSTRUMENT_ACCOUNT] STATEMENT_FILE
-Try 'cli import-statement --help' for help.
+Usage: cli import [OPTIONS] PLUGIN_NAME CASH_ACCOUNT [INSTRUMENT_ACCOUNT]
+                  STATEMENT_FILE
+Try 'cli import --help' for help.
 
 Error: Invalid value for 'STATEMENT_FILE': Path 'no-such-statement.csv' does not exist.
 
-$ import-statement kohle-deutsche-bank Nobody deutsche_bank_statement.csv
+$ import kohle-deutsche-bank Nobody deutsche_bank_statement.csv
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ import-statement kohle-simple-broker Checking simple_broker.csv
+$ import kohle-simple-broker Checking simple_broker.csv
 [exit 1]
 Error: The statement contains trades; name the instrument account they post to
 
-$ import-statement kohle-simple-broker Checking Nobody simple_broker.csv
+$ import kohle-simple-broker Checking Nobody simple_broker.csv
 [exit 1]
 Error: Account 'Nobody' not found
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  ------------------------------------------
@@ -818,23 +827,23 @@ $ list-operations
                                                                                                prices 2 created
      40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
      39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
      35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
      34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -932,15 +941,15 @@ $ account move Savings Holiday
 [exit 1]
 Error: Account 'Holiday' already has postings and cannot become a parent; its postings would be stranded on it
 
-$ set-entry-description 1 pay day
+$ ledger-entries set-description 1 pay day
 [exit 0]
 Set the description of entry 1
 
-$ set-entry-description 1 pay day
+$ ledger-entries set-description 1 pay day
 [exit 0]
 Entry 1 already has that description; nothing changed
 
-$ set-entry-description 9999 missing
+$ ledger-entries set-description 9999 missing
 [exit 1]
 Error: Entry 9999 not found
 
@@ -960,11 +969,11 @@ Savings               asset    -
 Unclassified Expense  expense  -
 Unclassified Income   income   -
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                       undo    change
 -------  ----------------  ----------------------------------------------------------  ------  -----------------------------------------------
-     47  2026-12-06 12:18  set-entry-description 1: salary → pay day                           journal_entries 1: description salary → pay day
+     47  2026-12-06 12:18  ledger-entries set-description 1: salary → pay day                           journal_entries 1: description salary → pay day
      46  2026-12-06 12:18  account move Holiday: Savings → -                                   accounts 9: parent_id 8 → -
      45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                             accounts 2: iban - → not-an-iban
      44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -                  accounts 2: iban DE44500105175407324931 → -
@@ -974,23 +983,23 @@ $ list-operations
                                                                                                prices 2 created
      40  2026-12-06 12:18  price set-source X2 file X2                                         price_bindings 2 created
      39  2026-12-06 12:18  price set-source X1 file X1                                         price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                                     journal_entries 20 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                                     journal_entries 20 created
                                                                                                splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                            journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                            journal_entries 19 created
                                                                                                splits 1 created
                                                                                                splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                journal_entries 18 created
                                                                                                classifications 1: final_account_id 10 → 5
                                                                                                classifications 1: corrected False → True
      35  2026-12-06 12:18  classify-rules (1 lines)                                            journal_entries 17 created
                                                                                                classifications 2: rerun_rule_id - → 1
                                                                                                classifications 2: final_account_id 10 → 4
      34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                         rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                        journal_entries 14 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                        journal_entries 14 created
                                                                                                journal_entries 15 created
                                                                                                journal_entries 16 created
                                                                                                classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                               accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                               accounts 10 created
                                                                                                accounts 11 created
                                                                                                journal_entries 10 created
                                                                                                classifications 1 created
@@ -1034,7 +1043,7 @@ $ list-operations
 
 $ undo
 [exit 0]
-Undid group 47: set-entry-description 1: salary → pay day
+Undid group 47: ledger-entries set-description 1: salary → pay day
 
 $ undo 9999
 [exit 1]
@@ -1042,7 +1051,7 @@ Error: No group 9999
 
 $ redo
 [exit 0]
-Redid group 47: set-entry-description 1: salary → pay day
+Redid group 47: ledger-entries set-description 1: salary → pay day
 
 $ redo
 [exit 1]
@@ -1050,7 +1059,7 @@ Error: Nothing to redo
 
 $ undo
 [exit 0]
-Undid group 47: set-entry-description 1: salary → pay day
+Undid group 47: ledger-entries set-description 1: salary → pay day
 
 $ undo
 [exit 0]
@@ -1086,34 +1095,34 @@ Undid group 39: price set-source X1 file X1
 
 $ undo
 [exit 0]
-Undid group 38: unsplit-line 11
+Undid group 38: ledger-entries unsplit 11
 
 $ undo
 [exit 0]
-Undid group 37: split-line 11 (1 shares)
+Undid group 37: ledger-entries split 11 (1 shares)
 
 $ undo
 [exit 0]
-Undid group 36: reclassify 10 → Rent
+Undid group 36: ledger-entries reclassify 10 → Rent
 
 $ redo
 [exit 0]
-Redid group 36: reclassify 10 → Rent
+Redid group 36: ledger-entries reclassify 10 → Rent
 
-$ list-operations
+$ history
 [exit 0]
   group  time              label                                                        undo          change
 -------  ----------------  -----------------------------------------------------------  ------------  -----------------------------------------------
-     62  2026-12-06 12:18  redo 36: reclassify 10 → Rent                                              journal_entries 18 restored
+     62  2026-12-06 12:18  redo 36: ledger-entries reclassify 10 → Rent                                              journal_entries 18 restored
                                                                                                       classifications 1: final_account_id 10 → 5
                                                                                                       classifications 1: corrected False → True
-     61  2026-12-06 12:18  undo 36: reclassify 10 → Rent                                undone by 62  classifications 1: final_account_id 5 → 10
+     61  2026-12-06 12:18  undo 36: ledger-entries reclassify 10 → Rent                                undone by 62  classifications 1: final_account_id 5 → 10
                                                                                                       classifications 1: corrected True → False
                                                                                                       journal_entries 18 deleted
-     60  2026-12-06 12:18  undo 37: split-line 11 (1 shares)                                          splits 1: group_id 1 → -
+     60  2026-12-06 12:18  undo 37: ledger-entries split 11 (1 shares)                                          splits 1: group_id 1 → -
                                                                                                       splits 1 deleted
                                                                                                       journal_entries 19 deleted
-     59  2026-12-06 12:18  undo 38: unsplit-line 11                                                   splits 1: adjusting_entry_id - → 19
+     59  2026-12-06 12:18  undo 38: ledger-entries unsplit 11                                                   splits 1: adjusting_entry_id - → 19
                                                                                                       journal_entries 20 deleted
      58  2026-12-06 12:18  undo 39: price set-source X1 file X1                                       price_bindings 1 deleted
      57  2026-12-06 12:18  undo 40: price set-source X2 file X2                                       price_bindings 2 deleted
@@ -1124,10 +1133,10 @@ $ list-operations
      53  2026-12-06 12:18  undo 44: account set-iban Depot: DE44500105175407324931 → -                accounts 2: iban - → DE44500105175407324931
      52  2026-12-06 12:18  undo 45: account set-iban Depot: - → not-an-iban                           accounts 2: iban not-an-iban → -
      51  2026-12-06 12:18  undo 46: account move Holiday: Savings → -                                 accounts 9: parent_id - → 8
-     50  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description pay day → salary
-     49  2026-12-06 12:18  redo 47: set-entry-description 1: salary → pay day                         journal_entries 1: description salary → pay day
-     48  2026-12-06 12:18  undo 47: set-entry-description 1: salary → pay day           undone by 49  journal_entries 1: description pay day → salary
-     47  2026-12-06 12:18  set-entry-description 1: salary → pay day                    undone by 50  journal_entries 1: description salary → pay day
+     50  2026-12-06 12:18  undo 47: ledger-entries set-description 1: salary → pay day                         journal_entries 1: description pay day → salary
+     49  2026-12-06 12:18  redo 47: ledger-entries set-description 1: salary → pay day                         journal_entries 1: description salary → pay day
+     48  2026-12-06 12:18  undo 47: ledger-entries set-description 1: salary → pay day           undone by 49  journal_entries 1: description pay day → salary
+     47  2026-12-06 12:18  ledger-entries set-description 1: salary → pay day                    undone by 50  journal_entries 1: description salary → pay day
      46  2026-12-06 12:18  account move Holiday: Savings → -                            undone by 51  accounts 9: parent_id 8 → -
      45  2026-12-06 12:18  account set-iban Depot: - → not-an-iban                      undone by 52  accounts 2: iban - → not-an-iban
      44  2026-12-06 12:18  account set-iban Depot: DE44500105175407324931 → -           undone by 53  accounts 2: iban DE44500105175407324931 → -
@@ -1137,23 +1146,23 @@ $ list-operations
                                                                                                       prices 2 created
      40  2026-12-06 12:18  price set-source X2 file X2                                  undone by 57  price_bindings 2 created
      39  2026-12-06 12:18  price set-source X1 file X1                                  undone by 58  price_bindings 1 created
-     38  2026-12-06 12:18  unsplit-line 11                                              undone by 59  journal_entries 20 created
+     38  2026-12-06 12:18  ledger-entries unsplit 11                                              undone by 59  journal_entries 20 created
                                                                                                       splits 1: adjusting_entry_id 19 → -
-     37  2026-12-06 12:18  split-line 11 (1 shares)                                     undone by 60  journal_entries 19 created
+     37  2026-12-06 12:18  ledger-entries split 11 (1 shares)                                     undone by 60  journal_entries 19 created
                                                                                                       splits 1 created
                                                                                                       splits 1: group_id - → 1
-     36  2026-12-06 12:18  reclassify 10 → Rent                                                       journal_entries 18 created
+     36  2026-12-06 12:18  ledger-entries reclassify 10 → Rent                                                       journal_entries 18 created
                                                                                                       classifications 1: final_account_id 10 → 5
                                                                                                       classifications 1: corrected False → True
      35  2026-12-06 12:18  classify-rules (1 lines)                                                   journal_entries 17 created
                                                                                                       classifications 2: rerun_rule_id - → 1
                                                                                                       classifications 2: final_account_id 10 → 4
      34  2026-12-06 12:18  apply-rules (1 added, 0 retired, 0 changed)                                rules 1 created
-     33  2026-12-06 12:18  import-statement Checking, Depot (3 entries)                               journal_entries 14 created
+     33  2026-12-06 12:18  import Checking, Depot (3 entries)                               journal_entries 14 created
                                                                                                       journal_entries 15 created
                                                                                                       journal_entries 16 created
                                                                                                       classifications 5 created
-     32  2026-12-06 12:18  import-statement Checking (4 entries)                                      accounts 10 created
+     32  2026-12-06 12:18  import Checking (4 entries)                                      accounts 10 created
                                                                                                       accounts 11 created
                                                                                                       journal_entries 10 created
                                                                                                       classifications 1 created

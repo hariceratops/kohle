@@ -76,7 +76,7 @@ an IBAN that another account holds in the same way. Setting the IBAN an account
 already has changes nothing; otherwise a change is one group, which
 [`undo` and `redo`](undo.md) take back and put back. Transfers already paired and
 lines already classified stay as they are; later imports, `classify-rules` and
-`reclassify` use the new IBAN.
+`kohle-cli ledger-entries reclassify` use the new IBAN.
 
 ### Fixing a mistyped account
 
@@ -99,7 +99,7 @@ $ kohle-cli list-caps
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  200.00  day 1
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-03-31
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-03-31
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
@@ -122,7 +122,7 @@ Redid group 6: account rename Groceris → Groceries
 
 The new name is trimmed. It cannot be empty or the name of another account.
 Renaming an account to the name it already has changes nothing and adds nothing
-to `list-operations`. Otherwise a rename is one group, which
+to `kohle-cli history`. Otherwise a rename is one group, which
 [`undo` and `redo`](undo.md) take back and put back. Undoing it is refused once
 another account has taken the old name.
 
@@ -146,7 +146,7 @@ A rename does not reach text that already holds the old name:
   stale, when one of its rules names the account. A fresh `show-rules` shows the
   new name;
 - your own scripts that pass the old name no longer find the account;
-- the labels in `list-operations` keep the names used at the time.
+- the labels in `kohle-cli history` keep the names used at the time.
 
 An account that nothing uses yet can also be taken away with `undo` and added
 again under the right name:
@@ -331,7 +331,7 @@ What to expect afterwards:
 - Entries, rules, caps and splits stay with the renamed account. A cap on the
   new parent covers everything beneath it, so you may want to move a cap there.
 - `balance Groceries` includes the old entries, but
-  `entries-in-period Groceries` lists only entries on that account itself, so
+  `kohle-cli ledger-entries list Groceries` lists only entries on that account itself, so
   the old ones are listed under `Groceries until April`.
 - Scripts and rule files that name `Groceries` now name the parent, which
   cannot be posted to, so they are refused instead of writing to the wrong

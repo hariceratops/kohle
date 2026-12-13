@@ -425,7 +425,7 @@ class ClassifyPlanChanged(ClassificationError):
 
 
 class NoClassificationForEntry(ClassificationError):
-    """Raised by `reclassify` and `split-line` for an unknown entry id or one
+    """Raised by `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` for an unknown entry id or one
     that was never classified — hand-entered `record`/`record-split` entries
     have no classification row to correct or split."""
 
@@ -560,7 +560,7 @@ class NotSplittable(SplitError):
 
 
 class NotAPersonAccount(SplitError):
-    """`split-line`'s target must be a leaf under the People branch, not any
+    """`kohle-cli ledger-entries split`'s target must be a leaf under the People branch, not any
     account that happens to resolve by name."""
 
     def __init__(self, name: str) -> None:
@@ -629,7 +629,7 @@ class NoSplitForEntry(SplitError):
 
 
 class EntryAlreadySplit(SplitError):
-    """`reclassify` reverses the original line's full quantity out of
+    """`kohle-cli ledger-entries reclassify` reverses the original line's full quantity out of
     final_account_id; on a split line that account only holds the own
     share, so reclassifying would silently corrupt the balance (design
     §5.4). Refused rather than made split-aware."""
@@ -641,17 +641,8 @@ class EntryAlreadySplit(SplitError):
     def __str__(self) -> str:
         return (
             f"Journal entry id {self.entry_id} is split; undo the split with "
-            f"`unsplit-line {self.entry_id}`, reclassify, then split again"
+            f"`kohle-cli ledger-entries unsplit {self.entry_id}`, reclassify, then split again"
         )
-
-
-class InvalidDateError(Exception):
-    def __init__(self, date_str: str) -> None:
-        super().__init__()
-        self.date_str = date_str
-
-    def __str__(self) -> str:
-        return f"Unable to parse date from str {self.date_str}"
 
 
 class EndDatePrecedesStartDateError(Exception):
@@ -665,7 +656,6 @@ class EndDatePrecedesStartDateError(Exception):
 
 
 QueryJournalByPeriodError = \
-        InvalidDateError | \
         JournalError | \
         EndDatePrecedesStartDateError | \
         AccountNotFoundError
@@ -810,7 +800,7 @@ RemittanceError = ClassificationError | BalanceError
 # JournalError surfaces PostingToNonLeafAccount from validate_lines inside
 # post_entry, unchanged and not re-implemented for the adjusting entry
 # (design §7.4). SplitError surfaces EntryAlreadySplit, the guard added so
-# reclassify refuses a split line rather than silently corrupting it
+# ledger-entries reclassify refuses a split line rather than silently corrupting it
 # (design §5.4).
 ReclassifyError = AccountError | JournalError | ClassificationError | SplitError
 

@@ -116,7 +116,7 @@ def test_set_setting_audits_create_then_update_in_new_group(session_factory) -> 
             ("settings", "update"),
         ]
         assert ops[0].group_id != ops[1].group_id
-    listed = runner.invoke(cli, ["list-operations"], obj=session_factory)
+    listed = runner.invoke(cli, ["history"], obj=session_factory)
     assert listed.exit_code == 0
     assert "settings" in listed.output
 

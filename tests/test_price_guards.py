@@ -100,9 +100,9 @@ def _guarded_sources() -> dict[str, str]:
             "kohle/plugin/importer_plugin.py",
         )
     }
-    callback = cli_module.import_statement.callback
+    callback = cli_module.import_cmd.callback
     assert callback is not None
-    sources["cli.import_statement"] = inspect.getsource(callback)
+    sources["cli.import_cmd"] = inspect.getsource(callback)
     for name in ("set_sampling_rules_cmd", "list_sampling_rules_cmd"):
         command_callback = getattr(cli_module, name).callback
         assert command_callback is not None
@@ -173,13 +173,13 @@ _SCRIPT: list[list[str]] = [
     ["unit", "add", "DE0005190003", "BMW", "--kind", "security"],
     ["record", "2026-01-02", "buy", "10", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "5"],
     [
-        "import-statement", "kohle-simple-broker", "Cash", "Broker",
+        "import", "kohle-simple-broker", "Cash", "Broker",
         str(ROOT / "tests" / "fixtures" / "simple_broker.csv"),
     ],
     ["balance", "Depot"],
     ["balance", "Cash"],
     ["net-worth"],
-    ["list-operations"],
+    ["history"],
     ["plugin", "list"],
     ["unit", "list"],
 ]
@@ -187,7 +187,7 @@ _SCRIPT: list[list[str]] = [
 
 def _run_script() -> list[tuple[int, str]]:
     outputs = []
-    # The script runs twice and compares outputs, and list-operations prints the
+    # The script runs twice and compares outputs, and history prints the
     # time: both runs need the same clock.
     with time_machine.travel(datetime(2026, 6, 17, 9, tzinfo=UTC), tick=False):
         for factory in _fresh_factory():

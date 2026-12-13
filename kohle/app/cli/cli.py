@@ -345,6 +345,14 @@ RENAMED_COMMANDS: dict[str, str] = {
     "fetch-prices": "price fetch",
     "set-price-source": "price set-source",
     "list-importer-plugins": "plugin list",
+    "entries-in-period": "ledger-entries list ACCOUNT --from --to",
+    "set-entry-description": "ledger-entries set-description",
+    "reclassify": "ledger-entries reclassify",
+    "split-line": "ledger-entries split",
+    "unsplit-line": "ledger-entries unsplit",
+    "list-unclassified": "ledger-entries list-unclassified",
+    "import-statement": "import",
+    "list-operations": "history",
 }
 REMOVED_COMMANDS: dict[str, str] = {
     "list-child-accounts": "account list ACCOUNT",
@@ -416,6 +424,11 @@ def price_group() -> None:
 @cli.group(name="plugin")
 def plugin_group() -> None:
     """Installed plugins."""
+
+
+@cli.group(name="ledger-entries")
+def ledger_entries_group() -> None:
+    """Entries recorded in the ledger: list, describe, reclassify and split."""
 
 
 def _init_file_path() -> Path:
@@ -787,13 +800,13 @@ def plugin_list_cmd():
         click.echo(name)
 
 
-@cli.command(writes=True)
+@cli.command(name="import", writes=True)
 @click.argument("plugin_name", required=True)
 @click.argument("cash_account")
 @click.argument("instrument_account", nargs=-1, metavar="[INSTRUMENT_ACCOUNT]")
 @click.argument("statement_file", type=click.Path(exists=True))
 @click.pass_obj
-def import_statement(
+def import_cmd(
     make_session, plugin_name: str, cash_account: str, instrument_account: tuple[str, ...], statement_file
 ):
     """Import a statement file through an importer plugin."""
@@ -942,11 +955,11 @@ def record_split_cmd(make_session, entry_date, description: str, lines: list[Lin
     click.echo(f"Recorded entry with {len(entry.lines)} lines")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="set-description", writes=True)
 @click.argument("entry", type=int)
 @click.argument("description")
 @click.pass_obj
-def set_entry_description_cmd(make_session, entry: int, description: str):
+def ledger_entries_set_description_cmd(make_session, entry: int, description: str):
     """Change the description of an entry that was not imported."""
     res = SetEntryDescription(make_session()).execute(entry, description)
     if res.is_err:
@@ -954,23 +967,24 @@ def set_entry_description_cmd(make_session, entry: int, description: str):
     click.echo(set_description_text(entry, res.unwrap()))
 
 
-@cli.command(writes=False)
-@click.argument('account_name')
-@click.argument("start")
-@click.argument("end")
+@ledger_entries_group.command(name="list", writes=False)
+@click.argument("account_name")
+@click.option("--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), required=True, help="First date, YYYY-MM-DD")
+@click.option("--to", "end", type=click.DateTime(formats=["%Y-%m-%d"]), required=True, help="Last date, YYYY-MM-DD")
 @click.pass_obj
-def entries_in_period(make_session, account_name, start, end):
+def ledger_entries_list_cmd(make_session, account_name, start, end):
     """List an account's entries between two dates."""
     query = QueryJournalByPeriod(make_session())
-    res = query.execute(account_name, start, end)
+    res = query.execute(account_name, start.date(), end.date())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     lines = res.unwrap()
     priced = any(line.price_unit is not None for line in lines)
     rows = [
         {
-            # First column, matching list-unclassified: it is split-line's
-            # handle onto the line, and entries-in-period is otherwise the
+            # First column, matching ledger-entries list-unclassified: it is
+            # ledger-entries split's handle onto the line, and
+            # ledger-entries list is otherwise the
             # only place a classified-away line's id can be read at all
             # (design §4.1).
             "entry_id": line.entry_id,
@@ -1069,9 +1083,9 @@ def _operation_rows(group: GroupView) -> list[dict]:
     ]
 
 
-@cli.command(writes=False)
+@cli.command(name="history", writes=False)
 @click.pass_obj
-def list_operations_cmd(make_session):
+def history_cmd(make_session):
     """List the operations recorded in the ledger."""
     list_operations = ListOperations(make_session())
     res = list_operations.execute()
@@ -1244,9 +1258,9 @@ def edit_rules_cmd(make_session):
     click.echo(f"Applied: {summary.splitlines()[0]}")
 
 
-@cli.command(writes=False)
+@ledger_entries_group.command(name="list-unclassified", writes=False)
 @click.pass_obj
-def list_unclassified_cmd(make_session):
+def ledger_entries_list_unclassified_cmd(make_session):
     """List the entries no rule has classified."""
     list_unclassified = ListUnclassified(make_session())
     res = list_unclassified.execute()
@@ -1256,7 +1270,7 @@ def list_unclassified_cmd(make_session):
     if not lines:
         click.echo("No unclassified lines")
         return
-    # entry_id first: it is reclassify's handle onto the line (design §2.4).
+    # entry_id first: it is ledger-entries reclassify's handle onto the line (design §2.4).
     rows = [
         {
             "entry_id": line.entry_id,
@@ -1419,11 +1433,11 @@ def classify_rules_cmd(make_session, yes: bool):
     click.echo(f"Moved {len(moves)} line(s)")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="reclassify", writes=True)
 @click.argument("entry_id", type=int)
 @click.argument("account")
 @click.pass_obj
-def reclassify_cmd(make_session, entry_id: int, account: str):
+def ledger_entries_reclassify_cmd(make_session, entry_id: int, account: str):
     """Move an entry to another account."""
     reclassify = Reclassify(make_session())
     res = reclassify.execute(entry_id, account)
@@ -1461,7 +1475,7 @@ def rename_group_cmd(make_session, old: str, new: str):
     click.echo(f"Renamed group {edited.before} to {edited.after}")
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="split", writes=True)
 @click.argument("entry_id", type=int)
 @click.option("--mine", "own_share", type=DECIMAL, required=True, help="Your own share of the line")
 @click.option(
@@ -1477,7 +1491,7 @@ def rename_group_cmd(make_session, old: str, new: str):
     help="Trip/label to tag the split under; absent clears it, present sets or moves it",
 )
 @click.pass_obj
-def split_line_cmd(
+def ledger_entries_split_cmd(
     make_session, entry_id: int, own_share: Decimal, shares: list[PersonShare], group_name: str | None
 ):
     """Split an imported entry between you and other people."""
@@ -1488,10 +1502,10 @@ def split_line_cmd(
     click.echo(f"Split entry {entry_id}: {own_share} own, " + ", ".join(f"{s.person_name} {s.quantity}" for s in shares))
 
 
-@cli.command(writes=True)
+@ledger_entries_group.command(name="unsplit", writes=True)
 @click.argument("entry_id", type=int)
 @click.pass_obj
-def unsplit_line_cmd(make_session, entry_id: int):
+def ledger_entries_unsplit_cmd(make_session, entry_id: int):
     """Undo the split of an entry."""
     unsplit = UnsplitEntry(make_session())
     res = unsplit.execute(entry_id)

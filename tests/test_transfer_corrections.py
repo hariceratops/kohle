@@ -1,4 +1,4 @@
-"""Layer 2 — join, unjoin, reclassify and split-line on transfers (issues 129-131). Design §18.4."""
+"""Layer 2 — join, unjoin, ledger-entries reclassify and split on transfers (issues 129-131). Design §18.4."""
 
 from datetime import date
 from decimal import Decimal

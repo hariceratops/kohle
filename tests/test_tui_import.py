@@ -110,7 +110,7 @@ def test_import_writes_what_the_cli_writes(session_factory) -> None:
     copy = _ledger()
     _seed(copy)
     before = _state(session_factory)
-    result = cli(["import-statement", "kohle-deutsche-bank", "Checking", BANK], copy)
+    result = cli(["import", "kohle-deutsche-bank", "Checking", BANK], copy)
     assert result.exit_code == 0, result.output
     app = _app(session_factory)
 
@@ -127,7 +127,7 @@ def test_import_writes_what_the_cli_writes(session_factory) -> None:
     names = [row.name for row in ListAccount(session_factory()).execute().unwrap()]
     assert names == [row.name for row in ListAccount(copy()).execute().unwrap()]
     for name in names:
-        args = ["entries-in-period", name, "2026-01-01", "2026-12-31"]
+        args = ["ledger-entries", "list", name, "--from", "2026-01-01", "--to", "2026-12-31"]
         assert cli(args, session_factory).output == cli(args, copy).output
 
 
@@ -165,7 +165,7 @@ async def _import_after_select(pilot, app: KohleApp, cash: str, path: str, instr
 
 def _cli_error(factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, plugin, cash: str, path: str) -> str:
     monkeypatch.setattr("kohle.app.cli.cli.load_plugins", lambda: {"fake": plugin})
-    result = cli(["import-statement", "fake", cash, path], factory)
+    result = cli(["import", "fake", cash, path], factory)
     assert result.exit_code != 0
     return result.output.removeprefix("Error: ").strip()
 

@@ -56,7 +56,7 @@ order.
 
 ### What kohle does with the rows
 
-- `import-statement PLUGIN CASH_ACCOUNT [INSTRUMENT_ACCOUNT] FILE` posts one
+- `kohle-cli import PLUGIN CASH_ACCOUNT [INSTRUMENT_ACCOUNT] FILE` posts one
   balanced entry per row.
 - A `reference` is scoped to the cash account, so importing the same file
   again posts nothing. A reference repeated inside one statement rejects the

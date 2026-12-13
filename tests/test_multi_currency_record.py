@@ -248,8 +248,8 @@ def test_entries_in_period_shows_face_values_and_the_currency_priced_in(session_
     _run(session_factory, "record", "2026-03-10", "Groceries", "95000", "--from", "IndianBank", "--to", "Groceries", "--currency", "INR")
     _run(session_factory, "record", "2026-03-11", "Corner shop", "80", "--from", "Girokonto", "--to", "Groceries")
 
-    mixed = _run(session_factory, "entries-in-period", "Groceries", "2026-03-01", "2026-04-01")
-    euro_only = _run(session_factory, "entries-in-period", "Girokonto", "2026-03-01", "2026-04-01")
+    mixed = _run(session_factory, "ledger-entries", "list", "Groceries", "--from", "2026-03-01", "--to", "2026-04-01")
+    euro_only = _run(session_factory, "ledger-entries", "list", "Girokonto", "--from", "2026-03-01", "--to", "2026-04-01")
 
     assert mixed.exit_code == 0, mixed.output
     header, _, inr, eur = mixed.output.splitlines()

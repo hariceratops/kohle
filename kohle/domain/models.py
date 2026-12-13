@@ -312,7 +312,7 @@ class Classification(base, Archivable):
     # The rule a classify-rules run moved this line with, set only on a line
     # that fell through at import. Not folded into matched_rule_id:
     # proposed_account_id must stay where the import entry put the line,
-    # because reclassify and split-line find the original line through it.
+    # because `kohle-cli ledger-entries reclassify` and `kohle-cli ledger-entries split` find the original line through it.
     rerun_rule_id: Mapped[int | None] = mapped_column(ForeignKey("rules.id"), nullable=True)
     final_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False)
     # Not derivable from proposed != final: correcting a line back onto the

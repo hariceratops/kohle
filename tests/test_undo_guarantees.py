@@ -38,7 +38,7 @@ _EDIT_SCRIPT: list[list[str]] = [
     ["unit", "rename", "X1", "Renamed thing"],
     ["rename-group", "Trip", "Lisbon 2026"],
     # The script's `record` of "dinner".
-    ["set-entry-description", "9", "Dinner with friends"],
+    ["ledger-entries", "set-description", "9", "Dinner with friends"],
 ]
 
 
@@ -168,7 +168,7 @@ def test_a_crash_part_way_through_reverting_an_import_changes_nothing(
 
     def after(args: list[str], exit_code: int) -> None:
         nonlocal checked
-        if checked or args[:3] != ["import-statement", "kohle-deutsche-bank", "Checking"] or exit_code != 0:
+        if checked or args[:3] != ["import", "kohle-deutsche-bank", "Checking"] or exit_code != 0:
             return
         checked = True
         _assert_a_crash_changes_nothing(session_factory, monkeypatch, service, direction, _newest_group(session_factory))

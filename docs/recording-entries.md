@@ -229,7 +229,7 @@ entries.
 For a currency, `average cost` in `balance` is the FIFO cost of what is left,
 not a moving average, so that the shares and the rupees together still add up to
 the euros you sent. Shares in euros keep the moving average, as before. The
-price and total you typed for the shares are in rupees, and `entries-in-period`
+price and total you typed for the shares are in rupees, and `kohle-cli ledger-entries list`
 lists them as typed.
 
 ## Spending a currency
@@ -263,7 +263,7 @@ back into euros, and what stays in `IndianBank` keeps the rest of the cost:
 more than the account holds records, but `budget`, `balance`, `net-worth`,
 `positions` and `realised` then fail until the missing remittance is recorded.
 
-`entries-in-period` lists the entry as typed, 95000.00 for the rupee line, and
+`kohle-cli ledger-entries list` lists the entry as typed, 95000.00 for the rupee line, and
 adds a `priced in` column naming the currency whenever a listed line has one:
 
 ```console
@@ -281,7 +281,7 @@ $ kohle-cli account add Groceries --type expense
 Added account Groceries (expense) with id 4
 $ kohle-cli record 2026-03-25 "Groceries" 95000 --from IndianBank --to Groceries --currency INR
 Recorded 95000 INR: credited IndianBank, debited Groceries
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-04-01
   entry_id  date        description    counterparty    side      quantity  unit       value  priced in
 ----------  ----------  -------------  --------------  ------  ----------  ------  --------  -----------
          3  2026-03-25  Groceries      -               dr        95000.00  INR     95000.00  INR
@@ -553,10 +553,10 @@ $ kohle-cli record 2026-03-05 "Corner shop" 500 --from Checking --to Groceries
 Recorded 500 EUR: credited Checking, debited Groceries
 $ kohle-cli undo
 Undid group 4: record 2026-03-05 Corner shop 500
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-04-01
 $ kohle-cli record 2026-03-05 "Corner shop" 50 --from Checking --to Groceries
 Recorded 50 EUR: credited Checking, debited Groceries
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-04-01
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          2  2026-03-05  Corner shop    -               dr           50.00  EUR       50.00
@@ -594,8 +594,8 @@ Undid group 7: record 2026-03-06 Buy ACME 10
 
 ## Changing a description
 
-`set-entry-description` replaces the description of an entry, named by the
-`entry_id` that `entries-in-period` shows. The date, the lines and everything
+`kohle-cli ledger-entries set-description` replaces the description of an entry, named by the
+`entry_id` that `kohle-cli ledger-entries list` shows. The date, the lines and everything
 else about the entry stay as they were:
 
 ```console
@@ -605,21 +605,21 @@ $ kohle-cli account add Groceries --type asset
 Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shpo" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
-$ kohle-cli set-entry-description 1 "Corner shop"
+$ kohle-cli ledger-entries set-description 1 "Corner shop"
 Set the description of entry 1
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-04-01
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
-$ kohle-cli set-entry-description 1 "Corner shop"
+$ kohle-cli ledger-entries set-description 1 "Corner shop"
 Entry 1 already has that description; nothing changed
 $ kohle-cli undo
-Undid group 5: set-entry-description 1: Corner shpo → Corner shop
+Undid group 5: ledger-entries set-description 1: Corner shpo → Corner shop
 ```
 
 The new text may be empty (`""`). This works for the entries of `record` and
 `record-split`, and for those kohle makes itself, such as the entry that
-`split-line` adds.
+`kohle-cli ledger-entries split` adds.
 
 An imported entry, whether a bank movement or a broker trade, keeps the
 description the statement gave it. The `Split: …` entry made from one only copied
@@ -628,15 +628,15 @@ that text, so you can change it; the change reaches no other entry:
 ```console
 $ kohle-cli account add Checking --type asset
 Added account Checking (asset) with id 2
-$ kohle-cli import-statement kohle-deutsche-bank Checking statement.csv
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
 Import succeeded, 9 entries imported
-$ kohle-cli set-entry-description 4 "Dinner"
+$ kohle-cli ledger-entries set-description 4 "Dinner"
 Error: Entry 4 was imported: its description is the bank's and cannot be changed
 $ kohle-cli account add Jonas --type asset --parent People
 Added account Jonas (asset) with id 5
-$ kohle-cli split-line 4 --mine 32 --share Jonas:32
+$ kohle-cli ledger-entries split 4 --mine 32 --share Jonas:32
 Split entry 4: 32 own, Jonas 32
-$ kohle-cli set-entry-description 10 "Dinner, half is Jonas's"
+$ kohle-cli ledger-entries set-description 10 "Dinner, half is Jonas's"
 Set the description of entry 10
 ```
 
@@ -693,7 +693,7 @@ holds a unit other than euros. [Prices](prices.md) explains the stored closes
 and the `fresh`, `stale` and `no price` statuses, and `--max-age-days` is in the
 [command reference](reference.md).
 
-`entries-in-period` lists the lines that hit an account between two dates. It
+`kohle-cli ledger-entries list` lists the lines that hit an account between two dates. It
 shows the counterparty an imported line came from, or `-` for an entry made by
 hand:
 
@@ -704,7 +704,7 @@ $ kohle-cli account add Groceries --type asset
 Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
-$ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
+$ kohle-cli ledger-entries list Groceries --from 2026-03-01 --to 2026-04-01
   entry_id  date        description    counterparty    side      quantity  unit      value
 ----------  ----------  -------------  --------------  ------  ----------  ------  -------
          1  2026-03-05  Corner shop    -               dr           80.00  EUR       80.00
@@ -713,7 +713,7 @@ $ kohle-cli entries-in-period Groceries 2026-03-01 2026-04-01
 `side` says whether the line is a debit (`dr`) or a credit (`cr`), and the
 `entry_id` is the handle other commands use for that entry.
 
-`list-operations` is the audit trail: one group for each successful change to
+`kohle-cli history` is the audit trail: one group for each successful change to
 the ledger, newest first. Each group shows:
 
 - `group`, its number;
@@ -739,7 +739,7 @@ $ kohle-cli account add Groceries --type asset
 Added account Groceries (asset) with id 3
 $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
-$ kohle-cli list-operations
+$ kohle-cli history
   group  time              label                             undo          change
 -------  ----------------  --------------------------------  ------------  -------------------------
       4  2026-06-17 09:00  record 2026-03-05 Corner shop 80                units 1 created
@@ -759,7 +759,7 @@ $ kohle-cli set-cap Groceries 200 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 200.00, day 1
 $ kohle-cli set-cap Groceries 250 "day 1" --from 2026-01-01
 Set cap on Groceries from 2026-01-01: 250.00, day 1
-$ kohle-cli list-operations
+$ kohle-cli history
   group  time              label                                  undo          change
 -------  ----------------  -------------------------------------  ------------  -------------------------------
       4  2026-06-17 09:00  set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250

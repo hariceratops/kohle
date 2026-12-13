@@ -26,20 +26,20 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "account move": ["account", "move", "Groceries", "--top-level"],
     "unit add": ["unit", "add", "IE00B4L5Y983", "Core MSCI World"],
     "unit rename": ["unit", "rename", "IE00B4L5Y983", "MSCI World"],
-    "import-statement": ["import-statement", "deutsche-bank", "Cash", str(STATEMENT)],
+    "import": ["import", "deutsche-bank", "Cash", str(STATEMENT)],
     "record": ["record", "2026-03-02", "Rewe", "10", "--from", "Cash", "--to", "Groceries"],
     "record-split": ["record-split", "2026-03-02", "Rewe", "--line", "Cash:10:EUR:1:credit", "--line", "Groceries:10:EUR:1:debit"],
-    "set-entry-description": ["set-entry-description", "1", "Corner shop"],
+    "ledger-entries set-description": ["ledger-entries", "set-description", "1", "Corner shop"],
     # click opens FILE before invoke runs, so it has to exist; the refusal
     # comes before the body ever reads it.
     "apply-rules": ["apply-rules", str(STATEMENT), "--yes"],
     "edit-rules": ["edit-rules"],
     "classify-rules": ["classify-rules", "--yes"],
-    "reclassify": ["reclassify", "1", "Groceries"],
+    "ledger-entries reclassify": ["ledger-entries", "reclassify", "1", "Groceries"],
     "add-group": ["add-group", "Flat"],
     "rename-group": ["rename-group", "Flat", "House"],
-    "split-line": ["split-line", "1", "--mine", "5", "--share", "Anna:5"],
-    "unsplit-line": ["unsplit-line", "1"],
+    "ledger-entries split": ["ledger-entries", "split", "1", "--mine", "5", "--share", "Anna:5"],
+    "ledger-entries unsplit": ["ledger-entries", "unsplit", "1"],
     "join-transfer": ["join-transfer", "2", "1"],
     "unjoin-transfer": ["unjoin-transfer", "2"],
     "complete-remittance": ["complete-remittance", "1", "90000"],
@@ -69,11 +69,11 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
         "account list": ["account", "list"],
         "unit list": ["unit", "list"],
         "plugin list": ["plugin", "list"],
-        "entries-in-period": ["entries-in-period", "Cash", "2026-03-01", "2026-03-31"],
+        "ledger-entries list": ["ledger-entries", "list", "Cash", "--from", "2026-03-01", "--to", "2026-03-31"],
         "balance": ["balance", "Cash"],
-        "list-operations": ["list-operations"],
+        "history": ["history"],
         "show-rules": ["show-rules"],
-        "list-unclassified": ["list-unclassified"],
+        "ledger-entries list-unclassified": ["ledger-entries", "list-unclassified"],
         "list-unmirrored-transfers": ["list-unmirrored-transfers"],
         "list-pending-remittances": ["list-pending-remittances"],
         "who-owes-what": ["who-owes-what"],
@@ -239,7 +239,7 @@ def test_refusal_comes_before_plugins_load(reader: Path, config_file: Path, monk
     for name in ("load_price_plugins", "call_price_plugins", "load_plugins"):
         monkeypatch.setattr(f"kohle.app.cli.cli.{name}", boom)
 
-    for name in ("price fetch", "import-statement"):
+    for name in ("price fetch", "import"):
         result = _invoke(*_WRITE_ARGV[name])
 
         assert result.exit_code == 1

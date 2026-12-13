@@ -148,7 +148,7 @@ def test_migrate_writes_no_group_and_the_old_one_lists_as_not_undoable(old_db) -
     db, _ = old_db
 
     migrated = CliRunner().invoke(cli, ["migrate"])
-    listed = CliRunner().invoke(cli, ["list-operations"])
+    listed = CliRunner().invoke(cli, ["history"])
 
     assert migrated.exit_code == 0, migrated.output
     # The migrations seed rows with plain SQL, so the old group stays the only one.

@@ -501,7 +501,7 @@ def test_a_reverted_creation_is_listed_as_deleted_and_restored(capped: sessionma
     redo_group, undo_group = ListOperations(capped()).execute().unwrap()[:2]
     assert [(c.entity_type, c.action) for c in undo_group.changes] == [("cap_entries", "delete")]
     assert [(c.entity_type, c.action) for c in redo_group.changes] == [("cap_entries", "restore")]
-    assert "cap_entries 1 restored" in _ok(capped, "list-operations")
+    assert "cap_entries 1 restored" in _ok(capped, "history")
 
 
 def test_an_entry_is_soft_deleted_and_restored_with_its_lines(session: Session) -> None:
@@ -846,8 +846,8 @@ def _entry_reports(session_factory: sessionmaker) -> list[str]:
             ["balance", "Groceries"],
             ["net-worth"],
             ["net-worth-history", "--from", "2026-01-01"],
-            ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
-            ["entries-in-period", "Groceries", "2026-01-01", "2026-12-31"],
+            ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
+            ["ledger-entries", "list", "Groceries", "--from", "2026-01-01", "--to", "2026-12-31"],
         )
     ]
 
@@ -925,7 +925,7 @@ def test_the_undo_of_an_entry_lists_what_it_removed(entries: sessionmaker) -> No
     _ok(entries, "record", "2026-03-05", "Corner shop", "50.00", "--from", "Checking", "--to", "Groceries")
     _ok(entries, "undo")
 
-    changes = [line.split()[-3:] for line in _ok(entries, "list-operations").splitlines()[2:3]]
+    changes = [line.split()[-3:] for line in _ok(entries, "history").splitlines()[2:3]]
 
     assert changes == [["journal_entries", "2", "deleted"]]
 
@@ -1105,7 +1105,7 @@ _REMITTANCE_CSV = str(Path(__file__).parent.parent / "docs" / "examples" / "remi
 
 
 def _import(session_factory: sessionmaker, account: str, path: str) -> str:
-    return _ok(session_factory, "import-statement", "kohle-deutsche-bank", account, path)
+    return _ok(session_factory, "import", "kohle-deutsche-bank", account, path)
 
 
 @pytest.fixture
@@ -1123,13 +1123,13 @@ def _import_reports(session_factory: sessionmaker) -> list[str]:
     return [
         _ok(session_factory, *argv)
         for argv in (
-            ["list-unclassified"],
+            ["ledger-entries", "list-unclassified"],
             ["list-unmirrored-transfers"],
             ["balance", "Checking"],
             ["balance", "Savings"],
             ["net-worth"],
-            ["entries-in-period", "Checking", "2026-01-01", "2026-12-31"],
-            ["entries-in-period", "Savings", "2026-01-01", "2026-12-31"],
+            ["ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31"],
+            ["ledger-entries", "list", "Savings", "--from", "2026-01-01", "--to", "2026-12-31"],
         )
     ]
 
@@ -1146,11 +1146,11 @@ def test_an_import_into_the_wrong_account_is_in_no_report_once_undone(banked: se
     assert _import(banked, "Savings", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
     assert _import_reports(banked) != before
 
-    assert _ok(banked, "undo") == "Undid group 4: import-statement Savings (3 entries)\n"
+    assert _ok(banked, "undo") == "Undid group 4: import Savings (3 entries)\n"
 
     assert _import_reports(banked) == before
-    assert _ok(banked, "list-unclassified") == "No unclassified lines\n"
-    assert "Move to savings" not in _ok(banked, "entries-in-period", "Savings", "2026-01-01", "2026-12-31")
+    assert _ok(banked, "ledger-entries", "list-unclassified") == "No unclassified lines\n"
+    assert "Move to savings" not in _ok(banked, "ledger-entries", "list", "Savings", "--from", "2026-01-01", "--to", "2026-12-31")
 
 
 def test_the_same_file_is_imported_again_after_the_undo(banked: sessionmaker) -> None:
@@ -1158,13 +1158,13 @@ def test_the_same_file_is_imported_again_after_the_undo(banked: sessionmaker) ->
     _ok(banked, "undo")
 
     assert _import(banked, "Checking", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
-    assert "Move to savings" in _ok(banked, "entries-in-period", "Checking", "2026-01-01", "2026-12-31")
+    assert "Move to savings" in _ok(banked, "ledger-entries", "list", "Checking", "--from", "2026-01-01", "--to", "2026-12-31")
     assert _ok(banked, "balance", "Savings") == "No holdings\n"
 
     # Dedup reads live entries only, so the account it first went into takes it again.
     _ok(banked, "undo")
     assert _import(banked, "Savings", _CHECKING_APRIL) == "Import succeeded, 3 entries imported\n"
-    assert _ok(banked, "list-unclassified").count("Unclassified") == 3
+    assert _ok(banked, "ledger-entries", "list-unclassified").count("Unclassified") == 3
 
 
 def test_a_file_that_is_still_in_effect_is_not_imported_twice(banked: sessionmaker) -> None:
@@ -1198,7 +1198,7 @@ def test_a_redone_import_brings_back_its_entries_and_classifications(banked: ses
     classified = _classifications(banked)
     _ok(banked, "undo")
 
-    assert _ok(banked, "redo") == "Redid group 4: import-statement Checking (3 entries)\n"
+    assert _ok(banked, "redo") == "Redid group 4: import Checking (3 entries)\n"
 
     assert _import_reports(banked) == imported
     assert _classifications(banked) == classified
@@ -1208,7 +1208,7 @@ def test_the_undo_of_an_import_lists_what_it_removed(banked: sessionmaker) -> No
     _import(banked, "Checking", _CHECKING_APRIL)
     _ok(banked, "undo")
 
-    listed = _ok(banked, "list-operations").splitlines()[2:12]
+    listed = _ok(banked, "history").splitlines()[2:12]
 
     assert [line.split()[-3:] for line in listed if "classifications" in line] == [
         ["classifications", "3", "deleted"],
@@ -1230,7 +1230,7 @@ def test_undoing_the_import_that_absorbed_a_mirror_leaves_the_transfer_unmirrore
     _import(banked, "Savings", _SAVINGS_APRIL)
     absorbed = _ok(banked, "balance", "Savings")
 
-    assert _ok(banked, "undo") == "Undid group 6: import-statement Savings (2 entries)\n"
+    assert _ok(banked, "undo") == "Undid group 6: import Savings (2 entries)\n"
 
     assert _import_reports(banked) == waiting
     # The mirror row is imported and absorbed again.
@@ -1249,16 +1249,16 @@ def test_undoing_the_import_that_cancelled_a_fall_through_restores_the_row(
     assert "Move to savings" in fell_through[0]
 
     _import(banked, "Checking", _CHECKING_APRIL)
-    assert "Move to savings" not in _ok(banked, "list-unclassified")
+    assert "Move to savings" not in _ok(banked, "ledger-entries", "list-unclassified")
     assert _classifications(banked)[0] != classifications[0]
 
-    assert _ok(banked, "undo") == "Undid group 6: import-statement Checking (3 entries)\n"
+    assert _ok(banked, "undo") == "Undid group 6: import Checking (3 entries)\n"
 
     assert _import_reports(banked) == fell_through
     # Every column of the row that had been cancelled is back as it was.
     assert _classifications(banked)[:2] == classifications
-    assert _ok(banked, "redo") == "Redid group 6: import-statement Checking (3 entries)\n"
-    assert "Move to savings" not in _ok(banked, "list-unclassified")
+    assert _ok(banked, "redo") == "Redid group 6: import Checking (3 entries)\n"
+    assert "Move to savings" not in _ok(banked, "ledger-entries", "list-unclassified")
 
 
 def test_an_import_is_refused_while_a_later_import_absorbed_its_transfer(
@@ -1270,12 +1270,12 @@ def test_an_import_is_refused_while_a_later_import_absorbed_its_transfer(
 
     message = _refused(banked, "undo", "5")
 
-    assert message.startswith("Error: Cannot undo group 5 (import-statement Checking (3 entries)): ")
-    assert "group 6 (import-statement Savings (2 entries))" in message
+    assert message.startswith("Error: Cannot undo group 5 (import Checking (3 entries)): ")
+    assert "group 6 (import Savings (2 entries))" in message
     assert "Undo 6 first." in message
 
     _ok(banked, "undo", "6")
-    assert _ok(banked, "undo", "5") == "Undid group 5: import-statement Checking (3 entries)\n"
+    assert _ok(banked, "undo", "5") == "Undid group 5: import Checking (3 entries)\n"
 
 
 def test_an_import_is_refused_while_a_later_import_cancelled_its_fall_through(
@@ -1287,32 +1287,32 @@ def test_an_import_is_refused_while_a_later_import_cancelled_its_fall_through(
 
     message = _refused(banked, "undo", "5")
 
-    assert "group 6 (import-statement Checking (3 entries))" in message
+    assert "group 6 (import Checking (3 entries))" in message
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_reclassified(banked: sessionmaker) -> None:
     _import(banked, "Checking", _CHECKING_APRIL)
-    _ok(banked, "reclassify", "2", "Groceries")
+    _ok(banked, "ledger-entries", "reclassify", "2", "Groceries")
 
     message = _refused(banked, "undo", "4")
 
-    assert "group 5 (reclassify 2 → Groceries)" in message
+    assert "group 5 (ledger-entries reclassify 2 → Groceries)" in message
     assert message.endswith("Undo 5 first.\n")
-    assert _ok(banked, "undo") == "Undid group 5: reclassify 2 → Groceries\n"
-    assert _ok(banked, "undo") == "Undid group 4: import-statement Checking (3 entries)\n"
+    assert _ok(banked, "undo") == "Undid group 5: ledger-entries reclassify 2 → Groceries\n"
+    assert _ok(banked, "undo") == "Undid group 4: import Checking (3 entries)\n"
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_split(banked: sessionmaker) -> None:
     _ok(banked, "account", "add", "Jonas", "--type", "asset", "--parent", "People")
     _import(banked, "Checking", _CHECKING_APRIL)
-    _ok(banked, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(banked, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
 
     message = _refused(banked, "undo", "5")
 
-    assert "group 6 (split-line 2 (1 shares))" in message
+    assert "group 6 (ledger-entries split 2 (1 shares))" in message
     assert message.endswith("Undo 6 first.\n")
     _ok(banked, "undo", "6")
-    assert _ok(banked, "undo", "5") == "Undid group 5: import-statement Checking (3 entries)\n"
+    assert _ok(banked, "undo", "5") == "Undid group 5: import Checking (3 entries)\n"
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker, tmp_path: Path) -> None:
@@ -1326,7 +1326,7 @@ def test_an_import_is_refused_while_a_line_of_it_was_joined(banked: sessionmaker
 
     assert "group 7 (join-transfer 3 → 1)" in message
     _ok(banked, "undo", "7")
-    assert _ok(banked, "undo", "6") == "Undid group 6: import-statement Savings (1 entries)\n"
+    assert _ok(banked, "undo", "6") == "Undid group 6: import Savings (1 entries)\n"
 
 
 def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionmaker, tmp_path: Path) -> None:
@@ -1340,7 +1340,7 @@ def test_an_import_is_refused_while_a_line_of_it_was_completed(banked: sessionma
 
     assert "group 8 (complete-remittance 1 (90000 INR))" in message
     _ok(banked, "undo", "8")
-    assert _ok(banked, "undo", "7") == "Undid group 7: import-statement Checking (1 entries)\n"
+    assert _ok(banked, "undo", "7") == "Undid group 7: import Checking (1 entries)\n"
 
 
 # --- Undoing corrections and classify-rules runs (issue 144) -----------------
@@ -1368,7 +1368,7 @@ def test_undoing_a_classify_rules_run_returns_its_lines_to_unclassified(banked: 
     _apply_rules(banked, tmp_path, _ALDI_RULE)
     before = _correction_reports(banked)
     classifications = _classifications(banked)
-    assert "ALDI" in _ok(banked, "list-unclassified")
+    assert "ALDI" in _ok(banked, "ledger-entries", "list-unclassified")
     assert _ok(banked, "classify-rules", "--yes").endswith("Moved 1 line(s)\n")
     moved = _correction_reports(banked)
     assert moved != before
@@ -1376,7 +1376,7 @@ def test_undoing_a_classify_rules_run_returns_its_lines_to_unclassified(banked: 
     assert _ok(banked, "undo") == "Undid group 6: classify-rules (1 lines)\n"
 
     assert _correction_reports(banked) == before
-    assert "ALDI" in _ok(banked, "list-unclassified")
+    assert "ALDI" in _ok(banked, "ledger-entries", "list-unclassified")
     assert _classifications(banked) == classifications
     assert _ok(banked, "redo") == "Redid group 6: classify-rules (1 lines)\n"
     assert _correction_reports(banked) == moved
@@ -1419,20 +1419,20 @@ def test_undoing_a_reclassify_puts_the_line_back_and_clears_corrected(banked: se
     _import(banked, "Checking", _CHECKING_APRIL)
     before = _correction_reports(banked)
     classifications = _classifications(banked)
-    assert _ok(banked, "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
+    assert _ok(banked, "ledger-entries", "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
     corrected = _correction_reports(banked)
     assert corrected != before
 
-    assert _ok(banked, "undo") == "Undid group 5: reclassify 2 → Groceries\n"
+    assert _ok(banked, "undo") == "Undid group 5: ledger-entries reclassify 2 → Groceries\n"
 
     assert _correction_reports(banked) == before
     # `corrected` is a column of the row, so it goes back with the rest.
     assert _classifications(banked) == classifications
-    assert _ok(banked, "redo") == "Redid group 5: reclassify 2 → Groceries\n"
+    assert _ok(banked, "redo") == "Redid group 5: ledger-entries reclassify 2 → Groceries\n"
     assert _correction_reports(banked) == corrected
-    # The command itself is as before: a fresh reclassify sets `corrected` again.
+    # The command itself is as before: a fresh `kohle-cli ledger-entries reclassify` sets `corrected` again.
     _ok(banked, "undo")
-    assert _ok(banked, "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
+    assert _ok(banked, "ledger-entries", "reclassify", "2", "Groceries") == "Reclassified entry 2 to Groceries\n"
     assert _correction_reports(banked) == corrected
     assert _corrected_flags(banked) == [False, True, False]
 
@@ -1456,54 +1456,54 @@ def jonas(banked: sessionmaker) -> sessionmaker:
 
 def test_undoing_a_split_removes_it_and_the_line_can_be_split_again(jonas: sessionmaker) -> None:
     before = _correction_reports(jonas)
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
     split = _correction_reports(jonas)
     assert split != before
 
-    assert _ok(jonas, "undo") == "Undid group 6: split-line 2 (1 shares)\n"
+    assert _ok(jonas, "undo") == "Undid group 6: ledger-entries split 2 (1 shares)\n"
 
     assert _correction_reports(jonas) == before
-    assert _ok(jonas, "redo") == "Redid group 6: split-line 2 (1 shares)\n"
+    assert _ok(jonas, "redo") == "Redid group 6: ledger-entries split 2 (1 shares)\n"
     assert _correction_reports(jonas) == split
     # The split row of the first split is deleted, so the line is split anew.
     _ok(jonas, "undo")
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
     assert _correction_reports(jonas) == split
 
 
 def test_undoing_an_unsplit_brings_the_split_back(jonas: sessionmaker) -> None:
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
     split = _correction_reports(jonas)
-    _ok(jonas, "unsplit-line", "2")
+    _ok(jonas, "ledger-entries", "unsplit", "2")
     unsplit = _correction_reports(jonas)
     assert unsplit != split
 
-    assert _ok(jonas, "undo") == "Undid group 7: unsplit-line 2\n"
+    assert _ok(jonas, "undo") == "Undid group 7: ledger-entries unsplit 2\n"
 
     assert _correction_reports(jonas) == split
-    assert _ok(jonas, "redo") == "Redid group 7: unsplit-line 2\n"
+    assert _ok(jonas, "redo") == "Redid group 7: ledger-entries unsplit 2\n"
     assert _correction_reports(jonas) == unsplit
     # Split again from the unsplit state, as the command always could.
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
     assert _correction_reports(jonas) == split
 
 
 def test_a_split_is_refused_while_a_later_unsplit_used_it(jonas: sessionmaker) -> None:
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
-    _ok(jonas, "unsplit-line", "2")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "unsplit", "2")
 
     message = _refused(jonas, "undo", "6")
 
-    assert "group 7 (unsplit-line 2)" in message
+    assert "group 7 (ledger-entries unsplit 2)" in message
     assert message.endswith("Undo 7 first.\n")
     _ok(jonas, "undo", "7")
-    assert _ok(jonas, "undo", "6") == "Undid group 6: split-line 2 (1 shares)\n"
+    assert _ok(jonas, "undo", "6") == "Undid group 6: ledger-entries split 2 (1 shares)\n"
 
 
 def test_undoing_a_resplit_restores_the_earlier_split(jonas: sessionmaker) -> None:
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
     first = _correction_reports(jonas)
-    _ok(jonas, "split-line", "2", "--mine", "21.20", "--share", "Jonas:10")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "21.20", "--share", "Jonas:10")
     assert _correction_reports(jonas) != first
 
     _ok(jonas, "undo")
@@ -1613,16 +1613,16 @@ def test_every_correction_group_can_be_undone_back_to_the_first_import(late_tran
     before = _correction_reports(late_transfer)
     _ok(late_transfer, "join-transfer", "3", "1")
     _ok(late_transfer, "unjoin-transfer", "3")
-    _ok(late_transfer, "reclassify", "2", "Groceries")
+    _ok(late_transfer, "ledger-entries", "reclassify", "2", "Groceries")
 
-    for expected in ("reclassify 2 → Groceries", "unjoin-transfer 3", "join-transfer 3 → 1"):
+    for expected in ("ledger-entries reclassify 2 → Groceries", "unjoin-transfer 3", "join-transfer 3 → 1"):
         assert expected in _ok(late_transfer, "undo")
 
     assert _correction_reports(late_transfer) == before
 
 
 def test_a_group_with_splits_is_undone_by_the_generic_revert(jonas: sessionmaker) -> None:
-    _ok(jonas, "split-line", "2", "--mine", "11.20", "--share", "Jonas:20")
+    _ok(jonas, "ledger-entries", "split", "2", "--mine", "11.20", "--share", "Jonas:20")
 
     _ok(jonas, "undo")
 

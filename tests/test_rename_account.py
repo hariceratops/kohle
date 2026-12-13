@@ -98,7 +98,7 @@ def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_fa
     def figures(name: str) -> list[str]:
         return [
             _ok(session_factory, "balance", name),
-            _ok(session_factory, "entries-in-period", name, "2026-03-01", "2026-03-31"),
+            _ok(session_factory, "ledger-entries", "list", name, "--from", "2026-03-01", "--to", "2026-03-31"),
             _ok(session_factory, "list-caps"),
         ]
 
@@ -121,13 +121,13 @@ def test_figures_follow_the_new_name_and_undo_and_redo_move_them_back(session_fa
 @pytest.mark.parametrize("name", ["Food", "  Food  "])
 def test_renaming_to_the_current_name_writes_nothing(session_factory: sessionmaker, name: str) -> None:
     _add(session_factory, "Food")
-    listed = _ok(session_factory, "list-operations")
+    listed = _ok(session_factory, "history")
     before = _snapshot(session_factory)
 
     output = _ok(session_factory, "account", "rename", "Food", name)
 
     assert output == "Account Food already has that name; nothing changed\n"
-    assert _ok(session_factory, "list-operations") == listed
+    assert _ok(session_factory, "history") == listed
     assert _snapshot(session_factory) == before
 
 

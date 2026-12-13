@@ -1,7 +1,7 @@
 # Undo and redo
 
 Each command that changes the ledger is recorded as one group, which
-`list-operations` shows (see
+`kohle-cli history` shows (see
 [Recording entries](recording-entries.md)). `undo` reverts a whole group, so
 that reports read as if the command had never run, and `redo` puts it back.
 
@@ -24,14 +24,14 @@ did nothing but replace values:
   rules;
 - `record` and `record-split`, with their lines (see
   [Recording entries](recording-entries.md#undoing-a-mistaken-entry));
-- `set-entry-description` (see
+- `kohle-cli ledger-entries set-description` (see
   [Recording entries](recording-entries.md#changing-a-description));
-- `import-statement`, with its entries and their classification records (see
+- `kohle-cli import`, with its entries and their classification records (see
   [Import and classification](import-and-classification.md#undoing-an-import));
-- `classify-rules` and the corrections `reclassify`, `join-transfer`,
+- `classify-rules` and the corrections `kohle-cli ledger-entries reclassify`, `join-transfer`,
   `unjoin-transfer`, `complete-remittance` and `uncomplete-remittance` (see
   [Import and classification](import-and-classification.md#correct-or-undo));
-- `split-line` and `unsplit-line` (see
+- `kohle-cli ledger-entries split` and `kohle-cli ledger-entries unsplit` (see
   [People and splitting](people-and-splitting.md#correct-or-undo)).
 
 Two kinds of group are never undone: the one `init` wrote, and any group
@@ -69,7 +69,7 @@ $ kohle-cli list-caps
 account    from           cap  rule
 ---------  ----------  ------  ------
 Groceries  2026-01-01  250.00  day 1
-$ kohle-cli list-operations
+$ kohle-cli history
   group  time              label                                          undo          change
 -------  ----------------  ---------------------------------------------  ------------  -------------------------------
       6  2026-06-17 09:00  redo 4: set-cap Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
@@ -90,7 +90,7 @@ refusal writes nothing and adds no group.
 ## Naming a group
 
 `undo GROUP` reverts any group still in effect, by its number in
-`list-operations`. It is refused when a later change that is still in effect
+`kohle-cli history`. It is refused when a later change that is still in effect
 touched the same rows, and the message names the groups in the way. Undo those
 first, newest first. Nothing is undone for you.
 
@@ -269,7 +269,7 @@ Error: Cannot redo group 2 (account add Savings): IBAN DE89 3704 0044 0532 0130 
 
 - `init` and `migrate`.
 - Groups recorded before kohle kept the values an update replaced.
-  `list-operations` marks them, and `init`'s group, `not undoable`.
+  `kohle-cli history` marks them, and `init`'s group, `not undoable`.
 
 `undo` and `redo` write to the ledger, so a reader device refuses them (see
 [Several devices](several-devices.md)).

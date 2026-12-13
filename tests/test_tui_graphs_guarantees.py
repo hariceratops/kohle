@@ -83,7 +83,7 @@ async def _press(pilot: Pilot, *keys: str) -> None:
 def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(device: Device) -> None:
     app = device.app
     before = _snapshot(app.make_session)
-    operations = cli(["list-operations"], device.obj).output
+    operations = cli(["history"], device.obj).output
 
     async def scenario(pilot: Pilot) -> None:
         for keys in (
@@ -99,7 +99,7 @@ def test_opening_toggling_drilling_and_refreshing_every_chart_writes_nothing(dev
         drive(app, scenario)
 
     assert _snapshot(app.make_session) == before
-    assert cli(["list-operations"], device.obj).output == operations
+    assert cli(["history"], device.obj).output == operations
 
 
 @pytest.mark.parametrize(
