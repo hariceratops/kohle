@@ -9,6 +9,7 @@ Introduce Click command groups under `cli`, the old-name hint mechanism, and the
 - Calling an old name runs nothing and exits non-zero with an error naming the replacement, for example ``Error: `list-settings` was renamed to `kohle-cli setting list` ``. The hint is resolved in `_KohleGroup` and the hint table is the spec's mapping; later slices add their rows to it.
 - A test checks that every old name in the hint table fails with its replacement named, and that the table holds no entry whose new name does not resolve.
 - `kohle-cli --help` and each group's own `--help` say that `config` is this device's config file (`config.toml`) and `setting` is stored in the ledger, and a test checks the wording.
-- `docs/reference.md` renders nested groups (the mkdocs-click directive gets the options it needs), and a test checks that every group under `cli` has a section in the generated reference.
-- Messages, docstrings and tests in `kohle/` and `tests/`, and the guide pages and README, that quote the four old names use the new ones; `docs/` `console` examples pass.
+- `docs/reference.md` renders nested groups: the nested groups already render, and `attr_list` is added to `docs/mkdocs.yml` so each heading gets a unique path anchor (`#kohle-cli-account-add`); the directive itself does not change. `mkdocs-click` joins the `dev` extra. A test renders the real `docs/reference.md` and checks that every group under `cli` has a heading.
+- Operation-group labels written from now on follow the new names (`settings.py` writes `setting set`, not `set-setting`); labels already stored are left as written.
+- Messages, docstrings and tests in `kohle/` and `tests/`, and the guide pages and README, that quote the four old names use the new ones, naming a command in full as `` `kohle-cli <path>` ``; `docs/` `console` examples pass.
 - The full suite and `mkdocs build --strict` for both sites pass.
