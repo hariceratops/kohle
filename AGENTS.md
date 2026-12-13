@@ -102,6 +102,11 @@ people working on kohle live in `dev/docs/`, built the same way with
 `tests/docs_examples.py` against a scratch ledger, and its module docstring
 defines the syntax.
 
+A new `kohle-cli` command follows the naming convention in
+`dev/docs/command-names.md`: it joins a concept group, and only the nine
+everyday verbs are top-level. Tests enforce the top level and that every
+quoted `kohle-cli <path>` resolves.
+
 A slice that changes user-visible behaviour updates the matching guide page in
 the same PR. A checked example whose output changes fails the suite until the
 page follows, so fix the page rather than loosening the example. The README
