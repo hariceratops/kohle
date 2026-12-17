@@ -69,6 +69,13 @@ class SecurityRow:
     """Signed; positive is a buy, negative a sell."""
     unit_price: Decimal
     """Base currency per unit; finite and above zero."""
+    total: Decimal | None = None
+    """The exact cash amount of the trade, when the statement prints one rather than a price.
+
+    Finite and above zero. When set, the cash leg is `total` and `unit_price` is
+    only the rounded per-unit figure, because a total such as 100.00 for 0.77
+    units has no terminating price. `None` derives the cash leg as
+    |quantity| * unit_price."""
 
 
 StatementRow = CashRow | SecurityRow

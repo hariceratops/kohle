@@ -65,11 +65,14 @@ order.
   `instrument_identifier` must already exist as a security unit. Unknown
   identifiers are all named in one error and nothing is imported.
 - A trade has no cash amount: the cash leg is `abs(quantity) * unit_price`. A
-  row with an empty identifier, a zero quantity or a price that is missing,
-  zero, negative or not finite rejects the whole import.
+  statement that prints a total instead of a price sets `total`, and then the
+  cash leg is exactly `total`. A row with an empty identifier, a zero
+  quantity, a price that is missing, zero, negative or not finite, or a
+  `total` that is zero, negative or not finite rejects the whole import.
 - Cash rows go through the classification rules. Trades do not.
 - Fields have no defaults, so a format with no counterparty data passes `None`
-  explicitly. Omitting a field is a `TypeError`.
+  explicitly. Omitting a field is a `TypeError`. The one exception is
+  `SecurityRow.total`, which defaults to `None`.
 
 ### Errors
 

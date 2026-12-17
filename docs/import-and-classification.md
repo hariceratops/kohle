@@ -20,6 +20,7 @@ installed, and [Plugins](plugins.md) says what each accepts:
 ```console
 $ kohle-cli plugin list
 kohle-deutsche-bank
+kohle-scalable-capital
 kohle-simple-broker
 ```
 

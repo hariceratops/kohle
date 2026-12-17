@@ -183,6 +183,7 @@ Set sampling rules to mid-month: day 15; salary: last workday
 $ plugin list
 [exit 0]
 kohle-deutsche-bank
+kohle-scalable-capital
 kohle-simple-broker
 
 $ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
@@ -785,6 +786,7 @@ Error: Invalid value for '--to': '2026-13-40' does not match the format '%Y-%m-%
 $ plugin list
 [exit 0]
 kohle-deutsche-bank
+kohle-scalable-capital
 kohle-simple-broker
 
 $ import kohle-deutsche-bank Checking deutsche_bank_statement.csv
