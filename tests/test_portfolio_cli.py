@@ -50,7 +50,7 @@ def test_realised_with_and_without_year(session_factory):
 
     assert everything.exit_code == 0, everything.output
     lines = everything.output.splitlines()
-    assert lines[0].split() == ["date", "account", "unit", "quantity", "proceeds", "FIFO", "cost", "gain"]
+    assert lines[0].split() == ["date", "account", "unit", "name", "quantity", "proceeds", "FIFO", "cost", "gain"]
     assert [row.split()[-1] for row in lines[2:4]] == ["150.00", "250.00"]
     assert lines[-1] == "Realised gain: 400.00"
     assert only_2026.exit_code == 0, only_2026.output
@@ -117,7 +117,7 @@ def test_positions_across_two_depots_with_a_move(session_factory):
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[2].split()[:2] == ["X1", "20.00"]
+    assert lines[2].split()[:3] == ["X1", "Thing", "20.00"]
     assert "FIFO cost: 2200.00" in lines
     assert not any("move" in line for line in lines)
 

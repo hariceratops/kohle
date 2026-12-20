@@ -70,7 +70,7 @@ def test_net_worth_columns_and_lines(session_factory: sessionmaker, mixed_ledger
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
 
-    assert lines[0].split() == ["section", "unit", "quantity", "price", "price", "date", "market", "value", "status", "at", "cost"]
+    assert lines[0].split() == ["section", "unit", "name", "quantity", "price", "price", "date", "market", "value", "status", "at", "cost"]
 
     stale_date = (date.today() - timedelta(days=30)).isoformat()  # noqa: DTZ011
     fresh_row = next(r for r in lines if " FRESH " in r)
@@ -81,7 +81,7 @@ def test_net_worth_columns_and_lines(session_factory: sessionmaker, mixed_ledger
     assert "no price (at cost)" in never_row and "20.00" in never_row and never_row.split()[-1] == "20.00"
     eur_row = next(r for r in lines if r.startswith("Own accounts") and " EUR " in r)
     assert eur_row.split()[-3:] == ["714.00", "-", "714.00"]
-    assert eur_row.split()[4:6] == ["-", "-"]
+    assert eur_row.split()[5:7] == ["-", "-"]
 
     # at cost: 714 + 100 + 150 + 20 + 16 = 1000; at market swaps 120/180 for 100/150.
     assert "Net worth (at cost): 1000.00" in lines
@@ -309,3 +309,30 @@ def test_balance_max_age_days(session_factory: sessionmaker, mixed_ledger: None)
     assert statuses(10) == (True, False)
     assert statuses(60) == (True, True)
     assert statuses(0) == (False, False)
+
+
+def test_holding_reports_show_the_stored_name_beside_the_identifier(session_factory: sessionmaker) -> None:
+    with session_factory() as session:
+        AddAccount(session).execute(PEOPLE_ROOT, AccountType.asset).unwrap()
+        ctx = DbTransactionContext(session)
+        broker = add_account_service(ctx, "Broker", AccountType.asset, None).unwrap()
+        cash = add_account_service(ctx, "Cash", AccountType.asset, None).unwrap()
+        eur = add_unit_service(ctx, "EUR", "Euro", UnitKind.currency).unwrap()
+        fund = add_unit_service(ctx, "IE00B4L5Y983", "iShares Core MSCI World", UnitKind.security).unwrap()
+        for day, quantity, is_debit in ((date(2026, 3, 2), "10", True), (date(2026, 3, 9), "4", False)):
+            add_journal_entry_service(
+                ctx, day, f"trade-{quantity}", "trade",
+                [
+                    LineSpec(broker.id, fund.id, Decimal(quantity), Decimal(100), is_debit=is_debit),
+                    LineSpec(cash.id, eur.id, Decimal(quantity) * 100, EUR, is_debit=not is_debit),
+                ],
+            ).unwrap()
+        session.commit()
+
+    for command in (["report", "net-worth"], ["report", "open-positions"], ["report", "realised-gains"]):
+        result = CliRunner().invoke(cli, command, obj=session_factory)
+        assert result.exit_code == 0, result.output
+        header = result.output.splitlines()[0].split()
+        assert header[header.index("unit") + 1] == "name", command
+        row = next(r for r in result.output.splitlines() if "IE00B4L5Y983" in r)
+        assert "iShares Core MSCI World" in row, command

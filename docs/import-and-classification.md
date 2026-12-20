@@ -455,9 +455,9 @@ $ kohle-cli remittance list-pending
 $ kohle-cli remittance complete 3 90000
 Completed remittance 3: 90000 INR for 1100.00 EUR
 $ kohle-cli report realised-gains
-date        account     unit      quantity    proceeds    FIFO cost    gain
-----------  ----------  ------  ----------  ----------  -----------  ------
-2026-06-20  IndianBank  INR       90000.00     1100.00      1012.00   88.00
+date        account     unit    name            quantity    proceeds    FIFO cost    gain
+----------  ----------  ------  ------------  ----------  ----------  -----------  ------
+2026-06-20  IndianBank  INR     Indian rupee    90000.00     1100.00      1012.00   88.00
 
 Realised gain: 88.00
 ```

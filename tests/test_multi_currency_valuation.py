@@ -348,12 +348,12 @@ def test_positions_label_the_quote_currency_and_list_inr_cash(session_factory) -
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0].split()[:5] == ["unit", "quantity", "price", "quoted", "in"]
+    assert lines[0].split()[:6] == ["unit", "name", "quantity", "price", "quoted", "in"]
     rows = {line.split()[0]: line.split() for line in lines[2:4]}
     # price in the quote currency; market value, FIFO cost and gain in euros
-    assert rows["INFY"][2:4] == ["1500.00", "INR"]
+    assert "1500.00 INR" in " ".join(rows["INFY"])
     assert {"1560.00", "1500.00", "60.00"} <= set(rows["INFY"])
-    assert rows["INR"][2:4] == ["0.01040000", "EUR"]
+    assert "0.01040000 EUR" in " ".join(rows["INR"])
     assert {"936.00", "1000.00", "-64.00"} <= set(rows["INR"])
 
 
