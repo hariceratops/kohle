@@ -76,6 +76,7 @@ it. Per-person balances are `kohle-cli report balance <person>` or `kohle-cli re
 
 The `name` column is the name stored with the unit by `kohle-cli unit add`.
 `kohle-cli report open-positions` and `kohle-cli report realised-gains` show it too.
+The holdings in `report net-worth` and `report open-positions` are listed by name, ignoring case.
 
 The `status` column says where each market value came from. The values, the
 `--max-age-days` option that moves the freshness limit, and the last line that

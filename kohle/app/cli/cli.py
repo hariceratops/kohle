@@ -1727,10 +1727,10 @@ def report_net_worth_cmd(make_session, max_age_days: int):
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()
     names = _unit_names(make_session)
-    rows = _net_worth_rows(OWN_ACCOUNTS, report.own, names) + _net_worth_rows(
-        RECEIVABLES, report.receivables, names
-    )
-    click.echo(_market_table(rows, [*report.own, *report.receivables]))
+    own = sorted(report.own, key=lambda r: names[r.balance.unit_identifier].casefold())
+    receivables = sorted(report.receivables, key=lambda r: names[r.balance.unit_identifier].casefold())
+    rows = _net_worth_rows(OWN_ACCOUNTS, own, names) + _net_worth_rows(RECEIVABLES, receivables, names)
+    click.echo(_market_table(rows, [*own, *receivables]))
     # The total folds receivables in rather than reporting them separately
     # (design §2.4) — the breakdown above is what makes that checkable
     # rather than a bare number the user has to trust.
@@ -1753,6 +1753,7 @@ def report_open_positions_cmd(make_session, max_age_days: int):
         click.echo("No positions")
     else:
         names = _unit_names(make_session)
+        positions = sorted(positions, key=lambda p: names[p.holding.unit_identifier].casefold())
         rows = [
             {
                 "unit": p.holding.unit_identifier,

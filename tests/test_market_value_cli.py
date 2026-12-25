@@ -336,3 +336,28 @@ def test_holding_reports_show_the_stored_name_beside_the_identifier(session_fact
         assert header[header.index("unit") + 1] == "name", command
         row = next(r for r in result.output.splitlines() if "IE00B4L5Y983" in r)
         assert "iShares Core MSCI World" in row, command
+
+
+def test_net_worth_and_open_positions_list_holdings_by_name(session_factory: sessionmaker) -> None:
+    with session_factory() as session:
+        AddAccount(session).execute(PEOPLE_ROOT, AccountType.asset).unwrap()
+        ctx = DbTransactionContext(session)
+        broker = add_account_service(ctx, "Broker", AccountType.asset, None).unwrap()
+        cash = add_account_service(ctx, "Cash", AccountType.asset, None).unwrap()
+        eur = add_unit_service(ctx, "EUR", "Euro", UnitKind.currency).unwrap()
+        # Identifier order (AAA, ZZZ) is the reverse of name order (apple, Zebra).
+        first = add_unit_service(ctx, "AAA", "Zebra fund", UnitKind.security).unwrap()
+        second = add_unit_service(ctx, "ZZZ", "apple fund", UnitKind.security).unwrap()
+        for index, fund in enumerate((first, second)):
+            add_journal_entry_service(
+                ctx, date(2026, 3, 2), f"buy-{index}", "buy",
+                [
+                    LineSpec(broker.id, fund.id, Decimal(1), Decimal(100), is_debit=True),
+                    LineSpec(cash.id, eur.id, Decimal(100), EUR, is_debit=False),
+                ],
+            ).unwrap()
+        session.commit()
+
+    for command in (["report", "net-worth"], ["report", "open-positions"]):
+        output = CliRunner().invoke(cli, command, obj=session_factory).output
+        assert output.index("apple fund") < output.index("Zebra fund"), command

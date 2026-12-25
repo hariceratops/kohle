@@ -391,11 +391,11 @@ $ report net-worth
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                  961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -406,11 +406,11 @@ $ report net-worth --max-age-days 1
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)     961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -421,10 +421,10 @@ $ report open-positions
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -435,10 +435,10 @@ $ report open-positions --max-age-days 1
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -661,11 +661,11 @@ $ report net-worth
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                  961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -676,11 +676,11 @@ $ report net-worth --max-age-days 1
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)     961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -714,10 +714,10 @@ $ report open-positions
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
