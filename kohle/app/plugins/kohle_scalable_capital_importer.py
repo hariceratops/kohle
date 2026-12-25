@@ -35,6 +35,8 @@ _AMOUNT = re.compile(r"^€(-?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)$")
 _SHARES = re.compile(r"^(\d+(?:\.\d+)?) Shr\.$")
 _ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 
+_QUANTITY_STEP = Decimal("0.000001")
+_QUANTITY_TOLERANCE = Decimal("0.01")
 _CASH_KINDS = ("Deposit", "Distribution", "Interest")
 _TRADE_KINDS = ("Buy", "Savings Plan")
 
@@ -80,6 +82,8 @@ def _entry(entry_date: date, block: list[tuple[int, str]]) -> Result[StatementRo
     amount = -magnitude if amount_match.group(1) else magnitude
 
     shares: Decimal | None = None
+    price: Decimal | None = None
+    price_line = 0
     isin: str | None = None
     names: list[str] = []
     for text_line, text in block[1:-2]:
@@ -87,6 +91,13 @@ def _entry(entry_date: date, block: list[tuple[int, str]]) -> Result[StatementRo
             if shares is not None:
                 return Result.err(MalformedEntry(text_line, "has two quantity lines"))
             shares = Decimal(share_match.group(1))
+        elif price_match := _AMOUNT.match(text):
+            if price is not None:
+                return Result.err(MalformedEntry(text_line, "has two price lines"))
+            if price_match.group(1) or Decimal(price_match.group(2).replace(",", "")) == 0:
+                return Result.err(MalformedEntry(text_line, f"price {text!r} must be positive"))
+            price = Decimal(price_match.group(2).replace(",", ""))
+            price_line = text_line
         elif _ISIN.match(text):
             if isin is not None:
                 return Result.err(MalformedEntry(text_line, "has two ISIN lines"))
@@ -96,8 +107,8 @@ def _entry(entry_date: date, block: list[tuple[int, str]]) -> Result[StatementRo
     name = " ".join(names)
 
     if kind in _CASH_KINDS:
-        if shares is not None:
-            return Result.err(MalformedEntry(line, f"{kind} cannot have a quantity"))
+        if shares is not None or price is not None:
+            return Result.err(MalformedEntry(line, f"{kind} cannot have a quantity or a price"))
         label = name or isin or ""
         # A deposit keeps the text as printed: it is what the matching line on
         # the paying account is compared against.
@@ -120,6 +131,18 @@ def _entry(entry_date: date, block: list[tuple[int, str]]) -> Result[StatementRo
     if amount >= 0:
         return Result.err(MalformedEntry(amount_line, f"{kind} amount must be negative, got {amount_text!r}"))
     total = -amount
+    if price is not None:
+        # The printed quantity has two decimals; the total divided by the
+        # execution price recovers the count far more precisely.
+        derived = (total / price).quantize(_QUANTITY_STEP)
+        if abs(derived - shares) > _QUANTITY_TOLERANCE:
+            return Result.err(
+                MalformedEntry(
+                    price_line,
+                    f"{total} at {price} is {derived} shares but the quantity line says {shares}",
+                )
+            )
+        shares = derived
     return Result.ok(
         SecurityRow(
             entry_date=entry_date,
@@ -141,8 +164,11 @@ class ScalableCapitalStatementImporter(StatementImporterPlugin):
     Each date line such as `Friday, 4 December 2026` is followed by entries
     separated by blank lines. An entry is its type (`Deposit`, `Distribution`,
     `Interest`, `Buy` or `Savings Plan`), a name, an ISIN line for a trade, a
-    quantity such as `0.77 Shr.` for a trade, the amount such as `€-100.00`
-    and the reference. Buys and savings plans become trades at the printed
+    quantity such as `0.77 Shr.` for a trade, an optional execution price such
+    as `€129.87` right after it, the amount such as `€-100.00` and the
+    reference. With a price the share count is the total divided by it,
+    which is far more precise than the printed quantity; the entry is
+    refused when the two differ by more than 0.01 shares. Buys and savings plans become trades at the printed
     amount; the other types become cash rows.
     """
 

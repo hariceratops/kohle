@@ -126,6 +126,35 @@ def _entry_error(tmp_path: Path, *entry: str) -> MalformedEntry:
     return error
 
 
+def _trade(tmp_path: Path, *entry: str) -> SecurityRow:
+    row = _import(_statement(tmp_path, "Friday, 4 December 2026", *entry)).unwrap()[0]
+    assert isinstance(row, SecurityRow)
+    return row
+
+
+@pytest.mark.parametrize(
+    "shares, price, total, held",
+    [
+        ("0.77", "€129.87", "€-100.00", Decimal("0.770001")),
+        ("0.03", "€312.45", "€-10.00", Decimal("0.032005")),
+        ("0.77", "€129.8712", "€-100.00", Decimal("0.769994")),
+    ],
+)
+def test_a_price_line_gives_the_share_count_total_over_price(
+    tmp_path: Path, shares: str, price: str, total: str, held: Decimal
+) -> None:
+    row = _trade(tmp_path, "Savings Plan", "X", "IE00B3XXRP09", f"{shares} Shr.", price, total, "R-1")
+
+    assert row.quantity == held
+    assert row.total == -Decimal(total.removeprefix("€"))
+
+
+def test_a_trade_without_a_price_line_keeps_the_printed_quantity(tmp_path: Path) -> None:
+    row = _trade(tmp_path, "Buy", "X", "IE00B3XXRP09", "0.77 Shr.", "€-100.00", "R-1")
+
+    assert row.quantity == Decimal("0.77")
+
+
 def test_an_unknown_entry_type_names_the_line(tmp_path: Path) -> None:
     error = _entry_error(tmp_path, "Sell", "Apple", "US0378331005", "1 Shr.", "€10.00", "R-1")
 
@@ -144,6 +173,10 @@ def test_an_unknown_entry_type_names_the_line(tmp_path: Path) -> None:
         (("Interest", "0.10", "R-1"), "not like €12.34"),
         (("Interest", "R-1"), "needs an amount and a reference"),
         (("Distribution", "Apple", "€0.22"), "no reference line after the amount '€0.22'"),
+        (("Interest", "€1.00", "€0.10", "R-1"), "cannot have a quantity or a price"),
+        (("Buy", "X", "IE00B4L5Y983", "0.77 Shr.", "€-129.87", "€-100.00", "R-1"), "must be positive"),
+        (("Buy", "X", "IE00B4L5Y983", "0.77 Shr.", "€129.87", "€129.90", "€-100.00", "R-1"), "two price lines"),
+        (("Buy", "X", "IE00B4L5Y983", "0.50 Shr.", "€129.87", "€-100.00", "R-1"), "is 0.770001 shares"),
     ],
 )
 def test_a_malformed_entry_says_what_is_wrong(tmp_path: Path, entry: tuple[str, ...], problem: str) -> None:
