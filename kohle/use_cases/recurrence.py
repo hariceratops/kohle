@@ -33,6 +33,11 @@ class NthWeekday:
 
 
 @dataclass(frozen=True, slots=True)
+class LastWeekday:
+    weekday: int
+
+
+@dataclass(frozen=True, slots=True)
 class LastWorkday:
     pass
 
@@ -55,13 +60,14 @@ class Yearly:
     day: int
 
 
-Monthly = Day | Workday | NthWeekday | LastWorkday | LastDay
+Monthly = Day | Workday | NthWeekday | LastWeekday | LastWorkday | LastDay
 Recurrence = Monthly | Every | Yearly
 
 KINDS = (
     "day N",
     "workday N",
     "<nth> <weekday>",
+    "last <weekday>",
     "last workday",
     "last day",
     "every N days|weeks|months from YYYY-MM-DD",
@@ -93,16 +99,21 @@ def parse_recurrence(text: str) -> Result[Recurrence, InvalidRecurrence]:
             return Result.ok(LastWorkday())
         case ["last", "day"]:
             return Result.ok(LastDay())
+        case ["last", weekday] if weekday in _WEEKDAYS:
+            return Result.ok(LastWeekday(_WEEKDAYS.index(weekday)))
         case ["last", *_]:
             return Result.err(
-                InvalidRecurrence(text, "last workday or last day; for a weekday use 1st, 2nd, 3rd or 4th")
+                InvalidRecurrence(
+                    text,
+                    "last workday, last day or last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun",
+                )
             )
         case [nth, weekday] if nth in _ORDINALS and weekday in _WEEKDAYS:
             return Result.ok(NthWeekday(_ORDINALS.index(nth) + 1, _WEEKDAYS.index(weekday)))
         case [nth, _] if nth in _ORDINALS:
             return Result.err(InvalidRecurrence(text, "a weekday mon, tue, wed, thu, fri, sat or sun"))
         case [_, weekday] if weekday in _WEEKDAYS:
-            return Result.err(InvalidRecurrence(text, "an ordinal 1st, 2nd, 3rd or 4th before the weekday"))
+            return Result.err(InvalidRecurrence(text, "an ordinal 1st, 2nd, 3rd, 4th or last before the weekday"))
         case _:
             return Result.err(InvalidRecurrence(text, f"one of: {', '.join(KINDS)}"))
 
@@ -146,6 +157,8 @@ def render_recurrence(rule: Recurrence) -> str:
             return f"workday {day}"
         case NthWeekday(nth, weekday):
             return f"{_ORDINALS[nth - 1]} {_WEEKDAYS[weekday]}"
+        case LastWeekday(weekday):
+            return f"last {_WEEKDAYS[weekday]}"
         case LastWorkday():
             return "last workday"
         case LastDay():
@@ -182,6 +195,8 @@ def _unshifted(rule: Monthly, year: int, month: int) -> date:
         case NthWeekday(nth, weekday):
             first_weekday = calendar.weekday(year, month, 1)
             return date(year, month, 1 + (weekday - first_weekday) % 7 + 7 * (nth - 1))
+        case LastWeekday(weekday):
+            return date(year, month, last - (calendar.weekday(year, month, last) - weekday) % 7)
         case LastWorkday() | LastDay():
             return date(year, month, last)
         case _:
@@ -192,7 +207,7 @@ def shifts(rule: Recurrence) -> bool:
     match rule:
         case Day() | LastDay() | Every() | Yearly():
             return False
-        case Workday() | NthWeekday() | LastWorkday():
+        case Workday() | NthWeekday() | LastWeekday() | LastWorkday():
             return True
         case _:
             assert_never(rule)
@@ -233,7 +248,7 @@ def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -
                 if found >= start:
                     yield found
                 year += 1
-        case Day() | Workday() | NthWeekday() | LastWorkday() | LastDay():
+        case Day() | Workday() | NthWeekday() | LastWeekday() | LastWorkday() | LastDay():
             year, month = start.year, start.month
             while True:
                 found = _unshifted(rule, year, month)

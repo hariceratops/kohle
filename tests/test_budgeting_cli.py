@@ -259,7 +259,7 @@ def test_budget_is_a_pure_read_and_calls_no_price_plugin(session_factory, monkey
     assert (_count(session_factory, Operation), _count(session_factory, OperationGroup)) == before
 
 
-@pytest.mark.parametrize("rule", ["workday 25", "1st fri", "last workday"])
+@pytest.mark.parametrize("rule", ["workday 25", "1st fri", "last fri", "last workday"])
 def test_budget_refuses_a_shifting_kind_without_a_bundesland(session_factory, monkeypatch, rule) -> None:
     _ledger(session_factory)
     _run(session_factory, "spending-cap", "set", "Food", "300", rule, "--from", "2026-01-01")
@@ -269,6 +269,24 @@ def test_budget_refuses_a_shifting_kind_without_a_bundesland(session_factory, mo
 
     assert result.exit_code == 1
     assert "workday-calendar set --from start" in result.output
+
+
+def test_budget_periods_follow_a_last_weekday_cap(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "last fri", "--from", "2026-01-01")
+    _pin_today(monkeypatch, date(2026, 3, 31))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 0, result.output
+    rows = [line.split()[:3] for line in result.output.splitlines()[2:-2]]
+    assert rows == [
+        ["Food", "2026-01-01", "2026-01-29"],
+        ["Food", "2026-01-30", "2026-02-26"],
+        ["Food", "2026-02-27", "2026-03-26"],
+        ["Food", "2026-03-27", "2026-04-23"],
+    ]
 
 
 @pytest.mark.parametrize(

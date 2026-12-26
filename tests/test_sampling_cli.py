@@ -135,6 +135,15 @@ def test_list_sampling_rules_prints_exactly_the_canonical_line_and_records_nothi
     assert _counts(session_factory) == before
 
 
+def test_set_accepts_last_weekday(session_factory) -> None:
+    runner = CliRunner()
+
+    result = _set(runner, session_factory, "mid-month: day 15; salary: last thu")
+
+    assert result.exit_code == 0, result.output
+    assert _list(runner, session_factory) == "mid-month: day 15; salary: last thu\n"
+
+
 @pytest.mark.parametrize(
     ("rules", "bad_part", "choice"),
     [
@@ -143,7 +152,7 @@ def test_list_sampling_rules_prints_exactly_the_canonical_line_and_records_nothi
         ("day 15", "'day 15'", "mid-month or salary"),
         ("", "no sampling rules", "mid-month, salary"),
         (";", "no sampling rules", "mid-month, salary"),
-        ("mid-month: day 15; salary: last friday", "last friday", "last workday or last day"),
+        ("mid-month: day 15; salary: last friday", "last friday", "last <weekday> with a weekday mon, tue"),
     ],
 )
 def test_a_failed_set_names_the_bad_part_and_changes_nothing(session_factory, rules, bad_part, choice) -> None:
