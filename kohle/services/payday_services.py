@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from kohle.core.result import Result
-from kohle.domain.domain_errors import PaydayError
+from kohle.domain.domain_errors import PaydayError, PaydayWriteError
 from kohle.domain.models import PaydayEntry
 from kohle.infrastructure.crud import crud_create, crud_retrieve, crud_update
 from kohle.infrastructure.transaction_context import DbTransactionContext
@@ -44,7 +44,7 @@ def _update_payday_entry_service(
 
 def put_payday_entry_service(
     ctx: DbTransactionContext, effective_from: date, rule: str, employer: str | None
-) -> Result[PaydayEntry, PaydayError]:
+) -> Result[PaydayEntry, PaydayWriteError]:
     """Create the entry for `effective_from`, or replace its rule and employer.
     The same pair writes nothing, so a replay leaves no OperationGroup."""
     listed = list_payday_entries_service(ctx)
