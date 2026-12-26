@@ -29,11 +29,12 @@ from kohle.use_cases.recurrence import (
 
 ROOT = Path(__file__).resolve().parent.parent
 ALL_KINDS = (
-    "one of: day N, workday N, <nth> <weekday>, last <weekday>, last workday, last day, "
+    "one of: day N, workday N, <nth> <weekday>, last <weekday>, 2nd last <weekday>, last workday, last day, "
     "every N days|weeks|months from YYYY-MM-DD, yearly MM-DD"
 )
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 LAST_KINDS = "last workday, last day or last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun"
+SECOND_LAST = "2nd last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun"
 ORDINAL = "an ordinal 1st, 2nd, 3rd, 4th or last before the weekday"
 EVERY_SHAPE = "every N days, weeks or months from YYYY-MM-DD"
 EVERY_N = "every N … with N from 1 to 999"
@@ -64,6 +65,8 @@ def _by(_: date) -> Calendar:
         ("last day", "last day"),
         *[(f"last {wd}", f"last {wd}") for wd in WEEKDAYS],
         ("  last   thu ", "last thu"),
+        *[(f"2nd last {wd}", f"2nd last {wd}") for wd in WEEKDAYS],
+        ("  2nd   last   thu ", "2nd last thu"),
         ("last   day", "last day"),
         ("every 2 weeks from 2026-01-02", "every 2 weeks from 2026-01-02"),
         ("every 1 months from 2026-01-31", "every 1 months from 2026-01-31"),
@@ -87,6 +90,7 @@ def test_parse_builds_the_kind() -> None:
     assert parse_recurrence("last workday").unwrap() == LastWorkday()
     assert parse_recurrence("last day").unwrap() == LastDay()
     assert parse_recurrence("last thu").unwrap() == LastWeekday(3)
+    assert parse_recurrence("2nd last thu").unwrap() == LastWeekday(3, 1)
 
 
 @pytest.mark.parametrize(
@@ -102,6 +106,9 @@ def test_parse_builds_the_kind() -> None:
         ("last friday", LAST_KINDS),
         ("last", LAST_KINDS),
         ("last 5", LAST_KINDS),
+        ("2nd last friday", SECOND_LAST),
+        ("2nd last", SECOND_LAST),
+        ("3rd last thu", ALL_KINDS),
         ("5th fri", ORDINAL),
         ("first fri", ORDINAL),
         ("3rd friday", "a weekday mon, tue, wed, thu, fri, sat or sun"),
@@ -397,6 +404,11 @@ def test_the_month_based_kinds_equal_the_pre_rewrite_oracle() -> None:
         ("last thu", 2025, 5, date(2025, 5, 28)),  # 29 May 2025 is Ascension Day
         ("last thu", 2026, 12, date(2026, 12, 30)),  # 31 December closing
         ("last sun", 2026, 3, date(2026, 3, 27)),  # a Sunday is closed, so it shifts back
+        ("2nd last thu", 2026, 10, date(2026, 10, 22)),
+        ("2nd last thu", 2026, 2, date(2026, 2, 19)),  # four Thursdays: it is the 3rd, where 4th thu is the last
+        ("4th thu", 2026, 2, date(2026, 2, 26)),
+        ("2nd last thu", 2026, 12, date(2026, 12, 23)),  # 24 December closing
+        ("2nd last sun", 2026, 3, date(2026, 3, 20)),  # a Sunday is closed, so it shifts back
     ],
 )
 def test_last_weekday_in_bavaria(rule: str, year: int, month: int, expected: date) -> None:
@@ -405,12 +417,13 @@ def test_last_weekday_in_bavaria(rule: str, year: int, month: int, expected: dat
     assert occurrences(parse_recurrence(rule).unwrap(), date(year, month, 1), last, _by) == [expected]
 
 
+@pytest.mark.parametrize("prefix", ["last", "2nd last"])
 @pytest.mark.parametrize("weekday", WEEKDAYS)
-def test_last_weekday_stays_strictly_ascending_under_a_state_change(weekday: str) -> None:
+def test_last_weekday_stays_strictly_ascending_under_a_state_change(prefix: str, weekday: str) -> None:
     def by_then_ni(day: date) -> Calendar:
         return _land("BY" if day < date(2020, 1, 1) else "NI")
 
-    rule = parse_recurrence(f"last {weekday}").unwrap()
+    rule = parse_recurrence(f"{prefix} {weekday}").unwrap()
     got = occurrences(rule, date(2000, 1, 1), date(2040, 12, 31), by_then_ni)
 
     assert len(got) >= 12 * 40

@@ -32,6 +32,7 @@ class NthWeekday:
 @dataclass(frozen=True, slots=True)
 class LastWeekday:
     weekday: int
+    weeks_back: int = 0  # 1 is the second last
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +66,7 @@ KINDS = (
     "workday N",
     "<nth> <weekday>",
     "last <weekday>",
+    "2nd last <weekday>",
     "last workday",
     "last day",
     "every N days|weeks|months from YYYY-MM-DD",
@@ -98,6 +100,12 @@ def parse_recurrence(text: str, kinds: Sequence[str] = KINDS) -> Result[Recurren
             return Result.ok(LastDay())
         case ["last", weekday] if weekday in _WEEKDAYS:
             return Result.ok(LastWeekday(_WEEKDAYS.index(weekday)))
+        case ["2nd", "last", weekday] if weekday in _WEEKDAYS:
+            return Result.ok(LastWeekday(_WEEKDAYS.index(weekday), 1))
+        case ["2nd", "last", *_]:
+            return Result.err(
+                InvalidRecurrence(text, "2nd last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun")
+            )
         case ["last", *_]:
             return Result.err(
                 InvalidRecurrence(
@@ -154,8 +162,8 @@ def render_recurrence(rule: Recurrence) -> str:
             return f"workday {day}"
         case NthWeekday(nth, weekday):
             return f"{_ORDINALS[nth - 1]} {_WEEKDAYS[weekday]}"
-        case LastWeekday(weekday):
-            return f"last {_WEEKDAYS[weekday]}"
+        case LastWeekday(weekday, weeks_back):
+            return f"{'2nd ' * weeks_back}last {_WEEKDAYS[weekday]}"
         case LastWorkday():
             return "last workday"
         case LastDay():
@@ -176,8 +184,8 @@ def _unshifted(rule: Monthly, year: int, month: int) -> date:
         case NthWeekday(nth, weekday):
             first_weekday = calendar.weekday(year, month, 1)
             return date(year, month, 1 + (weekday - first_weekday) % 7 + 7 * (nth - 1))
-        case LastWeekday(weekday):
-            return date(year, month, last - (calendar.weekday(year, month, last) - weekday) % 7)
+        case LastWeekday(weekday, weeks_back):
+            return date(year, month, last - (calendar.weekday(year, month, last) - weekday) % 7 - 7 * weeks_back)
         case LastWorkday() | LastDay():
             return date(year, month, last)
         case _:

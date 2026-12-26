@@ -136,7 +136,7 @@ Each write is an operation group labelled after the command, for example
 ## Periods
 
 A period runs from one occurrence of the cap's rule to the day before the next.
-The shifting kinds (`workday N`, `<nth> <weekday>`, `last <weekday>` and `last workday`) move
+The shifting kinds (`workday N`, `<nth> <weekday>`, `last <weekday>`, `2nd last <weekday>` and `last workday`) move
 under the workday calendar in force, see [Workday calendar](reports.md#workday-calendar).
 That calendar is your employer's (payroll) calendar, which decides when pay lands, and not
 the place you live in.

@@ -31,6 +31,13 @@ def test_set_with_a_date_and_an_employer_prints_both(session_factory) -> None:
     assert result.output == "Set payday from 2027-02-01: last thu, employer Acme GmbH\n"
 
 
+def test_set_accepts_the_second_last_weekday(session_factory) -> None:
+    result = _invoke(session_factory, "set", "--from", "start", "2nd last thu")
+
+    assert result.exit_code == 0, result.output
+    assert result.output == "Set payday from start: 2nd last thu\n"
+
+
 def test_list_shows_the_history_oldest_first_with_start_and_dashes(session_factory) -> None:
     _invoke(session_factory, "set", "--from", "2027-02-01", "last thu", "--employer", "Acme GmbH")
     _invoke(session_factory, "set", "--from", "start", "last workday")

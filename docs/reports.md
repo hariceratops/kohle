@@ -573,6 +573,7 @@ names the bad part and what is allowed. The rules are:
 | `workday N` | Day N, clamped the same way, or the last working day before it. |
 | `<nth> <weekday>` | `1st` to `4th` plus `mon` to `sun`, such as `3rd fri`: that weekday of the month, or the working day before it if it is not one. |
 | `last <weekday>` | `last mon` to `last sun`, such as `last thu`: the last such weekday of the month (in October 2026 `last thu` is the 29th, where `4th thu` is the 22nd), or the working day before it if it is not one. |
+| `2nd last <weekday>` | `2nd last mon` to `2nd last sun`, such as `2nd last thu`: the second to last such weekday of the month (in October 2026 it is the 22nd, and in February 2026, with four Thursdays, the 19th), or the working day before it if it is not one. |
 | `last workday` | The last working day of the month. |
 | `last day` | The last calendar day of the month. |
 | `every N days\|weeks\|months from YYYY-MM-DD` | Every N units in step with the date, which fixes only the phase, so it also lands before the date. N is 1 to 999 and the units are plural, with no `years`: write `every 24 months`. A month-based date keeps the start's day, clamped to each month without drifting. Never moves to a working day. |
