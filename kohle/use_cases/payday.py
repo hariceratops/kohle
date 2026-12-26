@@ -29,6 +29,11 @@ from kohle.use_cases.recurrence import (
 
 
 @dataclass(frozen=True, slots=True)
+class PaydayRule:
+    """The cap rule text `payday`: a period runs from one payday to the day before the next."""
+
+
+@dataclass(frozen=True, slots=True)
 class PaydayChange:
     effective_from: date
     rule: Recurrence

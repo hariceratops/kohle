@@ -1212,7 +1212,7 @@ class NoCapInForce(CapError):
 
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
-BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | CalendarError | LotError
+BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | CalendarError | PaydayError | LotError
 SpendingError = AccountError | JournalError | LotError
 
 

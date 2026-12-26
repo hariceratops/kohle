@@ -464,3 +464,101 @@ def test_net_worth_history_is_unchanged_by_caps_and_budget(session_factory, monk
     _run(session_factory, "report", "budget")
 
     assert _run(session_factory, *args).output == before.output
+
+
+def _budget_rows(output: str) -> list[list[str]]:
+    return [line.split()[:3] for line in output.splitlines()[2:-2]]
+
+
+def test_budget_refuses_a_payday_cap_without_a_start_payday(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
+    _run(session_factory, "payday", "set", "--from", "2026-02-01", "day 25")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-01")
+    _pin_today(monkeypatch, date(2026, 3, 12))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 1
+    assert 'kohle-cli payday set --from start "<rule>"' in result.output
+
+
+def test_a_payday_cap_budget_needs_no_calendar_when_payday_does_not_shift(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "payday", "set", "--from", "start", "day 25")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-25")
+    _pin_today(monkeypatch, date(2026, 3, 12))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 0, result.output
+    assert _budget_rows(result.output) == [
+        ["Food", "2026-01-25", "2026-02-24"],
+        ["Food", "2026-02-25", "2026-03-24"],
+    ]
+
+
+def test_a_shifting_payday_with_a_payday_cap_needs_the_calendar(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "payday", "set", "--from", "start", "last workday")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-01")
+    _pin_today(monkeypatch, date(2026, 3, 12))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 1
+    assert "workday-calendar set --from start" in result.output
+
+
+def test_a_payday_cap_is_set_without_a_payday_history_and_listed(session_factory) -> None:
+    _ledger(session_factory)
+
+    result = _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-01")
+    listed = _run(session_factory, "spending-cap", "list")
+
+    assert result.exit_code == 0, result.output
+    assert result.output == "Set cap on Food from 2026-01-01: 300.00, payday\n"
+    assert listed.output.splitlines()[2].split() == ["Food", "2026-01-01", "300.00", "payday"]
+
+
+def test_a_payday_cap_on_a_fresh_init_ledger_refuses_naming_payday_set(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-01")
+    _pin_today(monkeypatch, date(2026, 2, 12))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 1
+    assert "kohle-cli payday set --from start" in result.output
+
+
+def test_one_payday_set_redates_payday_caps_and_leaves_a_day_one_cap(session_factory, monkeypatch) -> None:
+    _ledger(session_factory)
+    _run(session_factory, "payday", "set", "--from", "start", "day 25")
+    _run(session_factory, "spending-cap", "set", "Food", "300", "payday", "--from", "2026-01-25")
+    _run(session_factory, "spending-cap", "set", "Groceries", "100", "day 1", "--from", "2026-01-01")
+    _pin_today(monkeypatch, date(2026, 4, 30))
+    before = _budget_rows(_run(session_factory, "report", "budget").output)
+
+    _run(session_factory, "payday", "set", "--from", "2026-03-01", "day 20")
+    after = _budget_rows(_run(session_factory, "report", "budget").output)
+
+    groceries = [r for r in before if r[0] == "Groceries"]
+    assert groceries and groceries == [r for r in after if r[0] == "Groceries"]
+    assert [r for r in before if r[0] == "Food"] != [r for r in after if r[0] == "Food"]
+    assert [r[1:] for r in after if r[0] == "Food"][:3] == [
+        ["2026-01-25", "2026-02-24"],
+        ["2026-02-25", "2026-03-19"],
+        ["2026-03-20", "2026-04-19"],
+    ]
+
+
+def test_a_bad_cap_rule_lists_payday_and_a_bad_sampling_rule_does_not(session_factory) -> None:
+    _ledger(session_factory)
+
+    cap = _run(session_factory, "spending-cap", "set", "Food", "300", "fortnightly", "--from", "2026-01-01")
+    sampling = _run(session_factory, "net-worth-sampling", "set", "mid-month: fortnightly")
+
+    assert cap.exit_code == 1 and "payday" in cap.output
+    assert sampling.exit_code != 0 and "payday" not in sampling.output

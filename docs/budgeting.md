@@ -17,10 +17,19 @@ is 17 June 2026 throughout.
 A cap is an amount in euros plus a recurrence. The recurrence is written in the
 same rule vocabulary as `kohle-cli net-worth-sampling set`, which is listed under
 [Sampling rules](reports.md#sampling-rules), and it defines the cap's period:
-`day 1` gives calendar months, and `workday 25` runs from payday to payday. An
+`day 1` gives calendar months. An
 `every N months from DATE` rule gives periods of N months in step with the date.
 `last day` is accepted but would start each period on the last day of a month,
 which is rarely what you want.
+
+The rule `payday` runs each period from one [payday](#payday) to the day before the next, so
+`kohle-cli spending-cap set Restaurants 150 payday --from 2026-01-25` follows whatever payday rule is
+in force. Changing employer is then one dated `payday set` entry, which moves the later periods of
+every `payday` cap and leaves a `day 1` cap alone. A payday change does not cut a running period;
+only the next boundary moves. `report budget` refuses a `payday` cap while no payday is recorded
+from `start`, naming `kohle-cli payday set --from start`. Explicit rules such as `day 1`,
+`workday 25` and `every 3 months from DATE` stay valid, and `workday 25` is a payday only if you
+say so with a rule of its own.
 
 Any expense account, leaf or parent, may be capped, and a cap on a parent
 covers its whole subtree. Caps on a parent and a child are checked

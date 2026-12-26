@@ -2,7 +2,7 @@
 they land on (design §3, §7.1). Pure: no storage, no roles, no prices."""
 
 import calendar
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import takewhile
@@ -78,7 +78,7 @@ _ORDINALS = ("1st", "2nd", "3rd", "4th")
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
-def parse_recurrence(text: str) -> Result[Recurrence, InvalidRecurrence]:
+def parse_recurrence(text: str, kinds: Sequence[str] = KINDS) -> Result[Recurrence, InvalidRecurrence]:
     match text.split():
         case ["every", *rest]:
             return _parse_every(text, rest)
@@ -112,7 +112,7 @@ def parse_recurrence(text: str) -> Result[Recurrence, InvalidRecurrence]:
         case [_, weekday] if weekday in _WEEKDAYS:
             return Result.err(InvalidRecurrence(text, "an ordinal 1st, 2nd, 3rd, 4th or last before the weekday"))
         case _:
-            return Result.err(InvalidRecurrence(text, f"one of: {', '.join(KINDS)}"))
+            return Result.err(InvalidRecurrence(text, f"one of: {', '.join(kinds)}"))
 
 
 def _parse_every(text: str, rest: list[str]) -> Result[Recurrence, InvalidRecurrence]:
