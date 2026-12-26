@@ -44,7 +44,9 @@ all of them still have to land before 2026-12-31 is not decided.
    spending report): the user ruled the graphs part of the TUI, ahead of naming.
 3. `savings-targets`
 4. `cli-command-naming` — the short Q&A, now after the TUI.
-5. `expected-payments`
+5. `recurrence-sweep` — moved ahead of `expected-payments` on 2026-12-26: the
+   calendar plugin and the payday rule decide how caps are cut. Due 2026-12-27.
+6. `expected-payments` — after `recurrence-sweep`. Due 2026-12-27.
 
 ## Early 2027
 
