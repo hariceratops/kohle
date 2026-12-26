@@ -29,7 +29,8 @@ environment variables. The workday calendar is not a setting: it is an
 effective-dated history of ISO codes in `calendar_entries`; the country part of
 the code in force picks a calendar plugin, a third kind in `kohle.plugins`,
 which the app layer loads and hands to use cases.
-`kohle/use_cases/recurrence.py` asks only `Calendar.is_closed`. Spending caps are an
+`kohle/use_cases/recurrence.py` asks only `Calendar.is_closed`. Payday is an
+effective-dated rule in `payday_entries`. Spending caps are an
 effective-dated history per expense account in `cap_entries`; and the
 net-worth-history sampling rules are a stored list in `sampling_rule_lists`. Device settings live in `$XDG_CONFIG_HOME/kohle/config.toml`, keyed
 by the separate registry in `kohle/infrastructure/device_config.py`; kohle

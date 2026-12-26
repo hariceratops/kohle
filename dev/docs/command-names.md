@@ -22,6 +22,7 @@ A command belongs to the group of the concept it acts on. A command is
 | `split-group` | Split groups, such as a trip |
 | `report` | Every report |
 | `spending-cap` | Caps on expense accounts |
+| `payday` | The dated rule your pay follows, with an optional employer label |
 | `workday-calendar` | The employer's (payroll) calendar that decides workdays, not where you live |
 | `net-worth-sampling` | The rules that choose which dates the net-worth history samples |
 | `config` | This device's config file, `config.toml` |

@@ -40,6 +40,7 @@ BEFORE_STATE_ENTRIES = "f6b2d4c8e013"
 BEFORE_CAP_ENTRIES = "a7c3e9d5b124"
 BEFORE_RULE_CONDITIONS = "b8d4f0a6c235"
 BEFORE_CALENDAR_CODES = "e6c1b8d4a357"
+BEFORE_PAYDAY_ENTRIES = "b4d7a2c9e156"
 
 
 @pytest.fixture
@@ -899,3 +900,43 @@ def test_calendar_codes_downgrade_refuses_a_foreign_code_only_the_trail_holds(mi
 
     with pytest.raises(RuntimeError, match="FR-75"):
         command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+
+def test_payday_entries_upgrade_adds_a_table_with_a_partial_unique_index(migrated_db) -> None:
+    _, db = migrated_db
+    assert "payday_entries" in _tables(db)
+    conn = sqlite3.connect(db)
+    (sql,) = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'uq_payday_entry_effective_from'").fetchone()
+    conn.close()
+    assert "UNIQUE" in sql.upper()
+    assert "WHERE deleted_at IS NULL" in sql
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule, employer, deleted_at) "
+              "VALUES ('2025-01-01', 'day 25', NULL, '2026-01-01 10:00:00')")
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2025-01-01', 'day 25')")
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2025-01-01', 'day 26')")
+
+
+def test_payday_entries_round_trip_an_empty_table(migrated_db) -> None:
+    config, db = migrated_db
+
+    command.downgrade(config, BEFORE_PAYDAY_ENTRIES)
+    assert "payday_entries" not in _tables(db)
+
+    command.upgrade(config, "head")
+    assert "payday_entries" in _tables(db)
+
+
+@pytest.mark.parametrize("deleted_at", ["NULL", "'2026-01-01 10:00:00'"])
+def test_payday_entries_downgrade_refuses_a_row_live_or_soft_deleted(migrated_db, deleted_at: str) -> None:
+    config, db = migrated_db
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, employer, deleted_at) "
+        f"VALUES ('0001-01-01', 'last workday', 'Acme GmbH', {deleted_at})",
+    )
+
+    with pytest.raises(RuntimeError, match="payday"):
+        command.downgrade(config, BEFORE_PAYDAY_ENTRIES)
+
+    assert "payday_entries" in _tables(db), "refusal must leave the table in place"

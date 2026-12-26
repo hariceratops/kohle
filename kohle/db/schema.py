@@ -41,7 +41,7 @@ SCRIPT_LOCATION = "kohle.db:migrations"
 # The packaged head, so the check on every command can compare without
 # importing Alembic. tests/test_schema_check.py pins it to Alembic's head; a
 # stale value only sends the check down the slow path, it never misclassifies.
-HEAD_REVISION = "b4d7a2c9e156"
+HEAD_REVISION = "c9e3a5f1b872"
 
 
 def alembic_config() -> "Config":

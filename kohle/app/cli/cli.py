@@ -107,6 +107,7 @@ from kohle.use_cases.operations import (
     Redo,
     Undo,
 )
+from kohle.use_cases.payday import ListPaydays, SetPayday
 from kohle.use_cases.prices import (
     AlreadyStored,
     AppendPrices,
@@ -493,6 +494,11 @@ def spending_cap_group() -> None:
     """Spending caps on expense accounts."""
 
 
+@cli.group(name="payday")
+def payday_group() -> None:
+    """Payday: the dated rule your pay follows."""
+
+
 @cli.group(name="workday-calendar")
 def workday_calendar_group() -> None:
     """The employer's payroll calendar that decides workdays."""
@@ -655,6 +661,49 @@ def workday_calendar_list_cmd(make_session):
         return
     rows = [
         {"from": "start" if e.effective_from == START else e.effective_from, "calendar": e.code}
+        for e in entries
+    ]
+    click.echo(tabulate(rows, headers="keys"))
+
+
+@payday_group.command(name="set", writes=True)
+@click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
+              help="start or YYYY-MM-DD: the first day the rule applies")
+@click.option("--employer", default=None, help="A label for the employer; it changes nothing")
+@click.argument("rule")
+@click.pass_obj
+def payday_set_cmd(make_session, effective_from: date, employer: str | None, rule: str):
+    """Set the rule payday follows from a given date.
+
+    RULE is a recurrence such as "last workday" or "last thu". Setting a date
+    that already has an entry replaces it, employer included.
+    """
+    res = SetPayday(make_session()).execute(effective_from, rule, employer)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    entry = res.unwrap()
+    label = "start" if effective_from == START else effective_from.isoformat()
+    suffix = f", employer {entry.employer}" if entry.employer is not None else ""
+    click.echo(f"Set payday from {label}: {entry.rule}{suffix}")
+
+
+@payday_group.command(name="list", writes=False)
+@click.pass_obj
+def payday_list_cmd(make_session):
+    """List the payday rules and the dates they take effect."""
+    res = ListPaydays(make_session()).execute()
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    entries = res.unwrap()
+    if not entries:
+        click.echo('No payday recorded; run `kohle-cli payday set --from start "<rule>"`')
+        return
+    rows = [
+        {
+            "from": "start" if e.effective_from == START else e.effective_from,
+            "rule": e.rule,
+            "employer": e.employer if e.employer is not None else "-",
+        }
         for e in entries
     ]
     click.echo(tabulate(rows, headers="keys"))

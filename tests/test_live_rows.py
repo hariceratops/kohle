@@ -51,6 +51,7 @@ _GHOSTS: dict[str, dict[str, object]] = {
     "settings": {"value": "ghost"},
     "sampling_rule_lists": {"rules": "mid-month: day 3; salary: day 4"},
     "calendar_entries": {"effective_from": date(2026, 2, 1), "code": "DE-HB"},
+    "payday_entries": {"effective_from": date(2026, 2, 1), "rule": "last thu", "employer": "Ghost GmbH"},
     "cap_entries": {"effective_from": date(2026, 6, 10), "amount": Decimal(1), "rule": "day 1"},
     "accounts": {"name": "Ghost Account", "iban": None},
     "units": {"identifier": "GHOST", "name": "Ghost unit"},
@@ -70,6 +71,7 @@ _READ_ARGV: list[list[str]] = [
     ["setting", "list"],
     ["net-worth-sampling", "list"],
     ["workday-calendar", "list"],
+    ["payday", "list"],
     ["spending-cap", "list"],
     ["report", "budget", "--from", "2026-01-01"],
     ["report", "spending", "--from", "2026-01-01", "--to", "2026-01-31"],
@@ -100,6 +102,9 @@ def built(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, pin_to
     # The registry is empty, and the script's setting set needs a key to store.
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
     run_script(session_factory)
+    # The oracle script has no payday write until 186, so the guard's ledger gets one here.
+    written = CliRunner().invoke(cli, ["payday", "set", "--from", "start", "last workday"], obj=session_factory)
+    assert written.exit_code == 0, written.output
     pin_today(TODAY)
     return session_factory
 

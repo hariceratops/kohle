@@ -39,6 +39,8 @@ _EDIT_SCRIPT: list[list[str]] = [
     ["split-group", "rename", "Trip", "Lisbon 2026"],
     # The script's `record` of "dinner".
     ["ledger-entries", "set-description", "9", "Dinner with friends"],
+    # The oracle script has no payday write until 186.
+    ["payday", "set", "--from", "start", "last workday"],
 ]
 
 

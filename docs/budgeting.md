@@ -92,6 +92,38 @@ that entry, which is how you correct a wrong amount or rule. A `kohle-cli spendi
 when the account has no cap in force on that date, as the `kohle-cli spending-cap end` error above
 shows.
 
+## Payday
+
+Payday is one stored, dated rule. `kohle-cli payday set --from start|YYYY-MM-DD "<rule>"` records
+the rule payday follows from a date, written in the same
+[rule vocabulary](reports.md#sampling-rules) as a cap, and `--employer NAME` adds a label that
+changes nothing. There is no `end`: an entry runs until the next entry starts, so changing employer
+is one more dated entry. Setting a date that already has an entry replaces it, employer included,
+so an omitted `--employer` clears the stored one. `kohle-cli payday list` shows the history,
+oldest first.
+
+A payday of an entry is a date its rule lands on from its own date up to the day before the next
+entry's date. A shifting rule moves back to a working day under the
+[workday calendar](reports.md#workday-calendar) in force on the unshifted date. With
+`last workday` from `start` and `last thu` from 1 February 2027, January 2027's payday is Friday
+29 January and February's is 25 February.
+
+```console
+$ kohle-cli payday set --from start "last workday"
+Set payday from start: last workday
+$ kohle-cli payday set --from 2027-02-01 "last thu" --employer "Acme GmbH"
+Set payday from 2027-02-01: last thu, employer Acme GmbH
+$ kohle-cli payday list
+from        rule          employer
+----------  ------------  ----------
+start       last workday  -
+2027-02-01  last thu      Acme GmbH
+```
+
+Each write is an operation group labelled after the command, for example
+`payday set start last workday`, and `undo` and `redo` revert and re-apply it (see
+[Undo and redo](undo.md)).
+
 ## Periods
 
 A period runs from one occurrence of the cap's rule to the day before the next.

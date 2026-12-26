@@ -531,6 +531,20 @@ class CalendarEntry(base, SoftDeletable):
     __table_args__ = (_live_unique("uq_calendar_entry_effective_from", "effective_from"),)
 
 
+class PaydayEntry(base, SoftDeletable):
+    """The rule payday follows from `effective_from` onward, until the next
+    entry. `rule` is canonical recurrence text; `employer` is only a label."""
+
+    __tablename__ = "payday_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    rule: Mapped[str] = mapped_column(String, nullable=False)
+    employer: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    __table_args__ = (_live_unique("uq_payday_entry_effective_from", "effective_from"),)
+
+
 class CapEntry(base, SoftDeletable):
     """A spending cap on an expense account from `effective_from` onward, until
     the account's next entry. `amount` and `rule` both NULL: no cap from that

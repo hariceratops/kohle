@@ -1118,6 +1118,21 @@ class StartCalendarDiffers(CalendarError):
         )
 
 
+class PaydayError(Exception):
+    pass
+
+
+class NoStartPayday(PaydayError):
+    def __str__(self) -> str:
+        return (
+            "no payday from the start of the ledger; "
+            'record it with `kohle-cli payday set --from start "<rule>"`'
+        )
+
+
+PaydayWriteError = PaydayError | InvalidRecurrence
+
+
 class InitFileError(Exception):
     pass
 

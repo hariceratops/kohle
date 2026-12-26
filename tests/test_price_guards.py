@@ -97,6 +97,8 @@ def _guarded_sources() -> dict[str, str]:
             "kohle/use_cases/recurrence.py",
             "kohle/use_cases/sampling.py",
             "kohle/use_cases/workday_calendar.py",
+            "kohle/use_cases/payday.py",
+            "kohle/services/payday_services.py",
             "kohle/services/sampling_services.py",
             "kohle/plugin/importer_plugin.py",
         )
