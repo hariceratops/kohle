@@ -19,6 +19,7 @@ from kohle.domain.domain_errors import (
 from kohle.domain.models import UnitKind
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.plugin.calendar_plugin import CalendarPlugin
 from kohle.services.account_services import (
     descendant_account_ids_service,
     get_account_by_name_service,
@@ -27,7 +28,7 @@ from kohle.services.journal_services import account_lines_service
 from kohle.services.price_services import price_bindings_service
 from kohle.services.state_services import list_state_entries_service
 from kohle.services.unit_services import get_unit_by_identifier_service
-from kohle.use_cases.bundesland import state_lookup
+from kohle.use_cases.bundesland import calendar_lookup
 from kohle.use_cases.journal import (
     BASE_CURRENCY,
     NetWorthReport,
@@ -449,6 +450,8 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
         end: date,
         max_age_days: int,
         role: Role | None = None,
+        *,
+        calendars: Mapping[str, CalendarPlugin],
     ) -> Result[list[HistoryRow], HistoryError]:
         def use_case(ctx: DbTransactionContext) -> Result[list[HistoryRow], HistoryError]:
             rules_res = current_sampling_rules(ctx)
@@ -458,7 +461,7 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
             entries_res = list_state_entries_service(ctx)
             if entries_res.is_err:
                 return Result.err(entries_res.unwrap_err())
-            lookup_res = state_lookup(entries_res.unwrap())
+            lookup_res = calendar_lookup(entries_res.unwrap(), calendars)
             if lookup_res.is_err:
                 return Result.err(lookup_res.unwrap_err())
 

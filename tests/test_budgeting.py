@@ -6,7 +6,9 @@ Design §16.2. Worked examples are the spec's Testable list, with its numbers.
 from datetime import date
 from decimal import Decimal
 
+from kohle.app.plugins.kohle_german_calendar import GermanCalendarPlugin
 from kohle.domain.models import JournalEntry, JournalLine, Unit, UnitKind
+from kohle.plugin.calendar_plugin import Calendar
 from kohle.use_cases.budgeting import (
     Cap,
     CapChange,
@@ -24,7 +26,7 @@ def _cap(amount: str, rule: str, effective_from: date) -> CapChange:
     return CapChange(effective_from, Cap(Decimal(amount), parse_recurrence(rule).unwrap()))
 
 
-def _state(_: date) -> str:
+def _state(_: date) -> Calendar:
     raise AssertionError("no shifting kind here")
 
 
@@ -124,7 +126,7 @@ def test_yearly_period_boundary_lands_on_28_february_in_a_common_year() -> None:
 def test_workday_25_runs_payday_to_payday_under_the_state_in_force() -> None:
     history = [_cap("10", "workday 25", date(2025, 9, 25))]
 
-    periods = cap_periods(history, lambda _: "BY", date(2025, 12, 31))
+    periods = cap_periods(history, lambda _: GermanCalendarPlugin().calendar("BY"), date(2025, 12, 31))
 
     assert [(p.start, p.end, p.short) for p in periods] == [
         (date(2025, 9, 25), date(2025, 10, 23), False),

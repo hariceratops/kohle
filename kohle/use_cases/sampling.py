@@ -15,6 +15,7 @@ from kohle.domain.domain_errors import (
 )
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.plugin.calendar_plugin import Calendar
 from kohle.services.sampling_services import (
     current_rule_list_service,
     set_rule_list_service,
@@ -70,7 +71,7 @@ def render_sampling_rules(rules: Sequence[SamplingRule]) -> str:
 
 
 def sample_dates(
-    rules: Sequence[SamplingRule], state_on: Callable[[date], str], start: date, end: date
+    rules: Sequence[SamplingRule], calendar_on: Callable[[date], Calendar], start: date, end: date
 ) -> list[Sample]:
     """Every date a rule lands on in [start, end], one Sample per date with
     every role that reached it, ascending; then `end` with no role unless it
@@ -78,7 +79,7 @@ def sample_dates(
     learn which dates need closes."""
     roles_by_date: dict[date, set[Role]] = {}
     for rule in rules:
-        for day in occurrences(rule.recurrence, start, end, state_on):
+        for day in occurrences(rule.recurrence, start, end, calendar_on):
             roles_by_date.setdefault(day, set()).add(rule.role)
     samples = [
         Sample(day, tuple(r for r in Role if r in roles_by_date[day])) for day in sorted(roles_by_date)

@@ -64,7 +64,7 @@ from kohle.infrastructure.device_config import (
     effective,
     load_device_config,
 )
-from kohle.plugin.plugin_manager import load_plugins, load_price_plugins
+from kohle.plugin.plugin_manager import load_calendar_plugins, load_plugins, load_price_plugins
 from kohle.use_cases.accounts import (
     PENDING_REMITTANCES,
     AddAccount,
@@ -1973,7 +1973,11 @@ def report_net_worth_history_cmd(make_session, start, end, role: str | None, max
         raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
     start_date, end_date = window.unwrap()
     res = NetWorthHistory(make_session()).execute(
-        start_date, end_date, max_age_days, Role(role) if role is not None else None
+        start_date,
+        end_date,
+        max_age_days,
+        Role(role) if role is not None else None,
+        calendars=load_calendar_plugins(),
     )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
@@ -2008,7 +2012,7 @@ def report_budget_cmd(make_session, start, end):
         err = window.unwrap_err()
         raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
     start_date, end_date = window.unwrap()
-    res = QueryBudget(make_session()).execute(start_date, end_date, today)
+    res = QueryBudget(make_session()).execute(start_date, end_date, today, calendars=load_calendar_plugins())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()

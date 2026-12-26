@@ -4,11 +4,13 @@ from datetime import date
 
 import pytest
 
+from kohle.app.plugins.kohle_german_calendar import GermanCalendarPlugin
 from kohle.domain.domain_errors import (
     EmptySamplingRules,
     InvalidRecurrence,
     InvalidRole,
 )
+from kohle.plugin.calendar_plugin import Calendar
 from kohle.use_cases.recurrence import Day, LastWorkday
 from kohle.use_cases.sampling import (
     Role,
@@ -22,8 +24,8 @@ from kohle.use_cases.sampling import (
 DEFAULT = "mid-month: day 15; salary: last workday"
 
 
-def _by(_: date) -> str:
-    return "BY"
+def _by(_: date) -> Calendar:
+    return GermanCalendarPlugin().calendar("BY")
 
 
 def _default():

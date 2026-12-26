@@ -99,9 +99,9 @@ def _reads(monkeypatch, header: Header) -> list[tuple]:
     reads: list[tuple] = []
     original = header.use_case.execute
 
-    def counted(self, *args):
+    def counted(self, *args, **kwargs):
         reads.append(args)
-        return original(self, *args)
+        return original(self, *args, **kwargs)
 
     monkeypatch.setattr(header.use_case, "execute", counted)
     return reads

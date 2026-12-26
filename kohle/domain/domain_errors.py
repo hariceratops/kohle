@@ -1090,6 +1090,17 @@ class NoStartState(StateError):
         )
 
 
+class UnknownCalendarCode(StateError):
+    def __init__(self, value: object, accepted: Sequence[str]) -> None:
+        super().__init__()
+        self.value = value
+        self.accepted = accepted
+
+    def __str__(self) -> str:
+        accepted = ", ".join(self.accepted) if self.accepted else "no calendar plugin is installed"
+        return f"unknown workday calendar {self.value!r}; accepted: {accepted}"
+
+
 class StartStateDiffers(StateError):
     def __init__(self, path: Path, stored: str | None, wanted: str) -> None:
         super().__init__()

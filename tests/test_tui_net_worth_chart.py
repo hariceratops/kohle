@@ -362,9 +362,9 @@ def test_only_the_visible_pane_is_read(session_factory, monkeypatch) -> None:
     calls: list[str] = []
     real = NetWorthHistory.execute
 
-    def counted(self, *args):
+    def counted(self, *args, **kwargs):
         calls.append("history")
-        return real(self, *args)
+        return real(self, *args, **kwargs)
 
     monkeypatch.setattr(NetWorthHistory, "execute", counted)
 
@@ -463,7 +463,7 @@ def test_a_failed_read_clears_the_chart_and_the_tui_runs_on(session_factory, mon
     async def scenario(pilot) -> None:
         await _open(pilot)
         assert _plotted(app)
-        monkeypatch.setattr(NetWorthHistory, "execute", lambda self, *a: Result.err(EmptySamplingRules()))
+        monkeypatch.setattr(NetWorthHistory, "execute", lambda self, *a, **kw: Result.err(EmptySamplingRules()))
         await pilot.press("r")
         await pilot.pause()
         assert status(app) == str(EmptySamplingRules())

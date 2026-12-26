@@ -304,7 +304,7 @@ def test_a_failed_read_clears_the_chart_and_totals_and_the_tui_runs_on(session_f
         await pilot.press("4", "v")
         await pilot.pause()
         assert _chart(app).rows
-        monkeypatch.setattr(QueryBudget, "execute", lambda self, *a: Result.err(CapError("the caps are gone")))
+        monkeypatch.setattr(QueryBudget, "execute", lambda self, *a, **kw: Result.err(CapError("the caps are gone")))
         await pilot.press("r")
         await pilot.pause()
         assert status(app) == "the caps are gone"

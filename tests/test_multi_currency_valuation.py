@@ -28,6 +28,7 @@ from kohle.use_cases.reporting import (
     summarise,
     valuation_status,
 )
+from tests.calendar_helpers import CALENDARS
 
 TODAY = date(2026, 3, 10)
 
@@ -289,7 +290,7 @@ def test_history_values_each_date_at_its_own_close_and_rate(ledger: Session, sta
     _add(ledger, "X1", date(2026, 3, 1), "5000", "INR")
     _add(ledger, "INR", date(2026, 3, 1), "0.011", "EUR")
 
-    rows = NetWorthHistory(ledger).execute(date(2026, 1, 10), TODAY, 30).unwrap()
+    rows = NetWorthHistory(ledger).execute(date(2026, 1, 10), TODAY, 30, calendars=CALENDARS).unwrap()
     by_date = {r.on: r.report for r in rows}
 
     # Jan 15 predates every close and rate: all three holdings fall back to cost (980 + 20 + 1000).

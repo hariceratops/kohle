@@ -306,7 +306,9 @@ class NetWorthView(View):
 
     def _query_history(self, start: date | None, end: date) -> bool:
         rows = self.kohle.read(
-            lambda: NetWorthHistory(self.make_session()).execute(start, end, DEFAULT_MAX_AGE_DAYS, self.role)
+            lambda: NetWorthHistory(self.make_session()).execute(
+                start, end, DEFAULT_MAX_AGE_DAYS, self.role, calendars=self.kohle.calendars
+            )
         )
         if rows is None:
             self.summary.update("")

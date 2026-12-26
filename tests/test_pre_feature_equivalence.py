@@ -15,9 +15,10 @@ from click.testing import CliRunner
 from sqlalchemy import select
 
 from kohle.app.cli.cli import cli
+from kohle.app.plugins.kohle_german_calendar import GermanCalendarPlugin
+from kohle.core.result import Result
 from kohle.db.connection import make_engine, make_session_factory
 from kohle.db.schema import alembic_config
-from kohle.core.result import Result
 from kohle.domain.models import Price, Unit
 from kohle.plugin.importer_plugin import CashRow, StatementImporterPlugin
 from kohle.use_cases.sampling import (
@@ -38,7 +39,7 @@ def test_default_list_dates_equal_the_captured_pre_feature_dates() -> None:
     ]
     rules = parse_sampling_rules(DEFAULT).unwrap()
 
-    got = [s.on for s in sample_dates(rules, lambda _: "BY", date(2000, 1, 1), date(2040, 12, 31))]
+    got = [s.on for s in sample_dates(rules, lambda _: GermanCalendarPlugin().calendar("BY"), date(2000, 1, 1), date(2040, 12, 31))]
 
     assert got == expected
 

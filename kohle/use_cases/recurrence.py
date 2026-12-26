@@ -2,18 +2,15 @@
 they land on (design §3, §7.1). Pure: no storage, no roles, no prices."""
 
 import calendar
-import functools
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import takewhile
-from typing import TYPE_CHECKING, Literal, assert_never
+from typing import Literal, assert_never
 
 from kohle.core.result import Result
 from kohle.domain.domain_errors import InvalidRecurrence
-
-if TYPE_CHECKING:
-    import holidays
+from kohle.plugin.calendar_plugin import Calendar
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,22 +168,6 @@ def render_recurrence(rule: Recurrence) -> str:
             assert_never(rule)
 
 
-@functools.cache
-def _public_holidays(state: str) -> "holidays.HolidayBase":
-    # Imported here: it costs ~0.19 s, which every other command would pay.
-    import holidays
-
-    return holidays.country_holidays("DE", subdiv=state)
-
-
-def is_working_day(day: date, state: str) -> bool:
-    return (
-        day.weekday() < 5
-        and day not in _public_holidays(state)
-        and (day.month, day.day) not in {(12, 24), (12, 31)}
-    )
-
-
 def _unshifted(rule: Monthly, year: int, month: int) -> date:
     last = calendar.monthrange(year, month)[1]
     match rule:
@@ -222,7 +203,7 @@ def _clamped(index: int, day: int) -> date:
     return date(year, month0 + 1, min(day, calendar.monthrange(year, month0 + 1)[1]))
 
 
-def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -> Iterator[date]:
+def _ascending(rule: Recurrence, start: date, calendar_on: Callable[[date], Calendar]) -> Iterator[date]:
     """Every date the rule lands on from `start` onward, ascending, without end.
     The month-based kinds are strictly ascending after their backward shift:
     unshifted dates are at least 28 days apart and a shift is at most 5 days."""
@@ -253,8 +234,8 @@ def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -
             while True:
                 found = _unshifted(rule, year, month)
                 if shifts(rule):
-                    state = state_on(found)
-                    while not is_working_day(found, state):
+                    day_calendar = calendar_on(found)
+                    while day_calendar.is_closed(found):
                         found -= timedelta(days=1)
                 if found >= start:
                     yield found
@@ -264,15 +245,15 @@ def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -
 
 
 def occurrences(
-    rule: Recurrence, start: date, end: date, state_on: Callable[[date], str]
+    rule: Recurrence, start: date, end: date, calendar_on: Callable[[date], Calendar]
 ) -> list[date]:
     """Every date the rule lands on in [start, end], ascending. The shifting
-    kinds move each unshifted date back to a working day under the state in
+    kinds move each unshifted date back to an open day under the calendar in
     force on that unshifted date. The shift loop has no guard: a real calendar
     has a working day within days."""
-    return list(takewhile(lambda day: day <= end, _ascending(rule, start, state_on)))
+    return list(takewhile(lambda day: day <= end, _ascending(rule, start, calendar_on)))
 
 
-def next_occurrence(rule: Recurrence, after: date, state_on: Callable[[date], str]) -> date:
+def next_occurrence(rule: Recurrence, after: date, calendar_on: Callable[[date], Calendar]) -> date:
     """The first date the rule lands on strictly after `after`."""
-    return next(_ascending(rule, after + timedelta(days=1), state_on))
+    return next(_ascending(rule, after + timedelta(days=1), calendar_on))
