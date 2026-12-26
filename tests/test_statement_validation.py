@@ -107,3 +107,21 @@ def test_a_security_row_without_a_price_does_not_construct() -> None:
             instrument_identifier="X1",
             quantity=Decimal(1),
         )
+
+
+@pytest.mark.parametrize("total", [Decimal(0), Decimal(-1), Decimal("NaN"), Decimal("Infinity")])
+def test_a_trade_total_must_be_positive_and_finite(total: Decimal) -> None:
+    trade = SecurityRow(
+        entry_date=date(2026, 3, 2),
+        reference="T-1",
+        description="Buy X1",
+        instrument_identifier="X1",
+        quantity=Decimal(10),
+        unit_price=Decimal("95.50"),
+        total=total,
+    )
+
+    error = validate_statement([trade])
+
+    assert isinstance(error, MalformedStatementRow)
+    assert (error.row_number, error.field) == (1, "total")

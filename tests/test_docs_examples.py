@@ -99,7 +99,7 @@ def test_a_wrong_block_fails_naming_its_page_and_block(run_in_scratch_home) -> N
 
 
 def test_a_right_block_passes(run_in_scratch_home) -> None:
-    page = "```console\n$ kohle-cli plugin list\nkohle-deutsche-bank\nkohle-simple-broker\n```\n"
+    page = "```console\n$ kohle-cli plugin list\nkohle-deutsche-bank\nkohle-scalable-capital\nkohle-simple-broker\n```\n"
     examples, _ = parse_page("docs/sample.md", page)
     assert run_in_scratch_home(examples[0]) is None
 

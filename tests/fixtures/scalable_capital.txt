@@ -1,0 +1,34 @@
+DE00 0000 0000 0000 0000 00
+1234567
+Friday, 4 December 2026
+    Savings Plan
+    Vanguard S&P 500 (Dist)
+    IE00B3XXRP09
+    0.77 Shr.
+    €-100.00
+    SCALnJq5kxJ2WRb
+
+Tuesday, 20 November 2021
+
+    Deposit
+    Scalable Capital Broker 2x savings plans
+    €200.00
+    4KISNF5CC1YGNSJB3I22KK
+
+    Distribution
+    Apple
+    €0.24
+    999198_qmjJAvoPsYyMtUUEBPjuad
+
+Wednesday, 18 April 2020
+
+    Interest
+    €0.91
+    e86248f4-837f-4f15-afaf-d94b0e9c200
+
+    Buy
+    iShares Core MSCI World UCITS ETF
+    IE00B4L5Y983
+    1 Shr.
+    €-80.18
+    SCALTpH6RsnpadE

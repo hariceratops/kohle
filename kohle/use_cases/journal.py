@@ -401,6 +401,8 @@ def _security_row_problem(row: SecurityRow) -> tuple[str, str] | None:
         return "unit_price", f"must be a positive number, got {row.unit_price}"
     if row.quantity is None or not row.quantity.is_finite() or row.quantity == 0:
         return "quantity", f"must be a non-zero number, got {row.quantity}"
+    if row.total is not None and (not row.total.is_finite() or row.total <= 0):
+        return "total", f"must be a positive number, got {row.total}"
     return None
 
 
@@ -602,7 +604,7 @@ class ImportStatement(UnitOfWork[int, ImportStatementError]):
                             holding_account_id=instrument_account.id,
                             holding_unit_id=units[row.instrument_identifier],
                             quantity=abs(row.quantity),
-                            unit_price=row.unit_price,
+                            unit_price=row.unit_price if row.total is None else Total(row.total),
                             cash_account_id=account.id,
                             cash_unit_id=unit_id,
                             into_holding=row.quantity > 0,

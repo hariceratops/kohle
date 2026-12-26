@@ -18,5 +18,6 @@ to a unit with `kohle-cli price set-source`. The importers installed here are:
 ```console
 $ kohle-cli plugin list
 kohle-deutsche-bank
+kohle-scalable-capital
 kohle-simple-broker
 ```

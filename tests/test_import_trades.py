@@ -215,3 +215,12 @@ def test_trade_references_are_scoped_by_the_cash_account(ledger: Session) -> Non
     cash_id = ledger.scalars(select(Account.id).where(Account.name == "Broker Cash")).one()
     assert ledger.scalars(select(JournalEntry.reference)).first() == f"{cash_id}:T-1"
     assert _count(ledger, JournalEntry) == 2
+
+
+def test_a_stated_total_is_the_cash_leg_exactly(ledger: Session) -> None:
+    row = replace(_BUY, quantity=Decimal("0.77"), unit_price=Decimal("129.87"), total=Decimal("100.00"))
+
+    ImportStatement(ledger).execute("Broker Cash", [row], "Depot").unwrap()
+
+    cash = next(line for line in _entry(ledger, "T-1").lines if line.unit.identifier == "EUR")
+    assert (cash.quantity, cash.is_debit) == (Decimal("100.00"), False)
