@@ -185,6 +185,11 @@ def unrealised_gain(positions: Iterable[Position]) -> Decimal:
     return sum((p.unrealised_gain for p in positions), Decimal(0))
 
 
+def gain_percent(gain: Decimal, cost: Decimal) -> Decimal | None:
+    """None when there was no cost to measure the gain against."""
+    return None if cost == 0 else gain / cost * 100
+
+
 def _row_unit(row: ValuedRow) -> tuple[int, str, Decimal]:
     if isinstance(row, Position):
         return row.holding.unit_id, row.holding.unit_identifier, row.holding.quantity

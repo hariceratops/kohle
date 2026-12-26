@@ -56,13 +56,13 @@ def test_realised_with_and_without_year(session_factory):
 
     assert everything.exit_code == 0, everything.output
     lines = everything.output.splitlines()
-    assert lines[0].split() == ["date", "account", "unit", "name", "quantity", "proceeds", "FIFO", "cost", "gain"]
-    assert [row.split()[-1] for row in lines[2:4]] == ["150.00", "250.00"]
-    assert lines[-1] == "Realised gain: 400.00"
+    assert lines[0].split() == ["date", "account", "unit", "name", "quantity", "proceeds", "FIFO", "cost", "gain", "gain", "%"]
+    assert [row.split()[-2] for row in lines[2:4]] == ["150.00", "250.00"]
+    assert lines[-1].startswith("Realised gain: 400.00 (")
     assert only_2026.exit_code == 0, only_2026.output
     rows = only_2026.output.splitlines()
-    assert [row.split()[-1] for row in rows[2:3]] == ["250.00"]
-    assert rows[-1] == "Realised gain: 250.00"
+    assert [row.split()[-2] for row in rows[2:3]] == ["250.00"]
+    assert rows[-1].startswith("Realised gain: 250.00 (")
     assert "2025-09-01" not in only_2026.output
 
 

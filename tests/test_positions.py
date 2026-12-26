@@ -42,15 +42,15 @@ def test_totals_equal_row_sums_and_gain_is_market_value_minus_fifo_cost(session_
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0].split()[-2:] == ["unrealised", "gain"]
+    assert lines[0].split()[-4:] == ["unrealised", "gain", "gain", "%"]
     # FIFO sells 4 of the 10@5, leaving 6@5 and 10@7 = 100.
     fresh = lines[2].split()
     assert fresh[:3] == ["FRESH", "Fresh", "16.00"] and "fresh" in fresh
-    assert fresh[-2:] == ["100.00", "60.00"]
+    assert fresh[-3:] == ["100.00", "60.00", "60.00"]  # cost 100, gain 60, so 60%
     assert lines[-4:] == [
         "Market value: 360.00",
         "FIFO cost: 300.00",
-        "Unrealised gain: 60.00",
+        "Unrealised gain: 60.00 (20.00%)",
         "1 of 2 holdings estimated (0 stale, 1 at cost)",
     ]
 
@@ -62,7 +62,7 @@ def test_no_close_row_has_zero_gain_and_is_marked(session_factory):
 
     (row,) = [line for line in result.output.splitlines() if line.startswith("NOPRICE")]
     assert "no price (at cost)" in row
-    assert row.split()[-2:] == ["200.00", "0.00"]
+    assert row.split()[-3:] == ["200.00", "0.00", "0.00"]
 
 
 def test_empty_positions_prints_message_with_zero_totals(session_factory):

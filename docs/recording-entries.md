@@ -313,11 +313,11 @@ Recorded 100000 INR for 1100 EUR: credited Checking, debited IndianBank
 $ kohle-cli record 2026-04-02 "Back to euros" 70000 --from IndianBank --to Checking --from-unit INR --total 800
 Recorded 70000 INR for 800 EUR: credited IndianBank, debited Checking
 $ kohle-cli report realised-gains
-date        account     unit    name            quantity    proceeds    FIFO cost    gain
-----------  ----------  ------  ------------  ----------  ----------  -----------  ------
-2026-04-02  IndianBank  INR     Indian rupee    70000.00      800.00       777.78   22.22
+date        account     unit    name            quantity    proceeds    FIFO cost    gain    gain %
+----------  ----------  ------  ------------  ----------  ----------  -----------  ------  --------
+2026-04-02  IndianBank  INR     Indian rupee    70000.00      800.00       777.78   22.22      2.86
 
-Realised gain: 22.22
+Realised gain: 22.22 (2.86%)
 ```
 
 The rupees leave oldest lot first, so these 70,000 come out of the first
@@ -394,11 +394,11 @@ Recorded 50 INFY @ 12: credited Checking, debited Demat
 $ kohle-cli record 2026-03-10 "Sell INFY" 50 --from Demat --to DematCash --from-unit INFY --from-price 1300 --currency INR --rate 0.0104
 Recorded 50 INFY @ 1300 INR at 0.0104 EUR: credited Demat, debited DematCash
 $ kohle-cli report realised-gains
-date        account    unit    name       quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  -------  ----------  ----------  -----------  ------
-2026-03-10  Demat      INFY    Infosys       50.00      676.00       600.00   76.00
+date        account    unit    name       quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------  -------  ----------  ----------  -----------  ------  --------
+2026-03-10  Demat      INFY    Infosys       50.00      676.00       600.00   76.00     12.67
 
-Realised gain: 76.00
+Realised gain: 76.00 (12.67%)
 ```
 
 A dividend or interest payment has no shares to name. Credit the income

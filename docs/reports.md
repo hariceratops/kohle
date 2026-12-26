@@ -215,11 +215,11 @@ unit    source       outcome    date          close  detail
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
 $ kohle-cli report realised-gains
-date        account    unit    name                  quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  ------------------  ----------  ----------  -----------  ------
-2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00
+date        account    unit    name                  quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------  ------------------  ----------  ----------  -----------  ------  --------
+2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00     11.26
 
-Realised gain: 136.00
+Realised gain: 136.00 (11.26%)
 $ kohle-cli report realised-gains --year 2025
 No sales
 
@@ -233,14 +233,14 @@ GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)   
 Market value: 553.00
 1 of 2 holdings estimated (1 stale, 0 at cost)
 $ kohle-cli report open-positions
-unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-ACME    Acme Global Equity        3.00   110.50  2026-06-16            331.50  fresh                    312.00              19.50
-GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
+unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain    gain %
+------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------  --------
+ACME    Acme Global Equity        3.00   110.50  2026-06-16            331.50  fresh                    312.00              19.50      6.25
+GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50     10.75
 
 Market value: 553.00
 FIFO cost: 512.00
-Unrealised gain: 41.00
+Unrealised gain: 41.00 (8.01%)
 1 of 2 holdings estimated (1 stale, 0 at cost)
 ```
 
@@ -261,6 +261,10 @@ same 3 `ACME`, so the two can disagree about what a lot cost. `kohle-cli report 
 - `unrealised gain` is `market value` minus `FIFO cost`. A security with no
   stored close is valued at its FIFO cost, so its gain is 0 and the row reads
   `no price (at cost)`.
+- `gain %` is the gain as a percentage of the FIFO cost, on every row and on the
+  `Unrealised gain` and `Realised gain` totals, which divide the total gain by the
+  total cost. A row or total with no cost, such as a gifted holding, shows `-` (a
+  total shows no percentage).
 - With nothing sold or held, `No sales` or `No positions` takes the place of
   the table.
 - The `People` branch is excluded from both reports. `kohle-cli report open-positions` never fetches
@@ -316,11 +320,11 @@ Recorded 50 INFY @ 1200 INR: credited IndianBank, debited Demat
 $ kohle-cli record 2026-05-10 "Sell INFY" 50 --from Demat --to DematCash --from-unit INFY --from-price 1300 --currency INR --rate 0.0104
 Recorded 50 INFY @ 1300 INR at 0.0104 EUR: credited Demat, debited DematCash
 $ kohle-cli report realised-gains
-date        account    unit    name       quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  -------  ----------  ----------  -----------  ------
-2026-05-10  Demat      INFY    Infosys       50.00      676.00       666.67    9.33
+date        account    unit    name       quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------  -------  ----------  ----------  -----------  ------  --------
+2026-05-10  Demat      INFY    Infosys       50.00      676.00       666.67    9.33      1.40
 
-Realised gain: 9.33
+Realised gain: 9.33 (1.40%)
 ```
 
 The 60,000 rupees spent on the shares cost 1000 × 60000 / 90000 = 666.67 euros
@@ -367,21 +371,21 @@ Recorded entry with 2 lines
 $ kohle-cli record 2026-06-10 "Sell ACME" 1 --from Depot2 --to Checking --from-unit ACME --from-price 120
 Recorded 1 ACME @ 120: credited Depot2, debited Checking
 $ kohle-cli report realised-gains
-date        account    unit    name                  quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  ------------------  ----------  ----------  -----------  ------
-2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00
-2026-06-10  Depot2     ACME    Acme Global Equity        1.00      120.00       104.00   16.00
+date        account    unit    name                  quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------  ------------------  ----------  ----------  -----------  ------  --------
+2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00     11.26
+2026-06-10  Depot2     ACME    Acme Global Equity        1.00      120.00       104.00   16.00     15.38
 
-Realised gain: 152.00
+Realised gain: 152.00 (11.59%)
 $ kohle-cli report open-positions
-unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-ACME    Acme Global Equity        2.00   110.50  2026-06-16            221.00  fresh                    208.00              13.00
-GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
+unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain    gain %
+------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------  --------
+ACME    Acme Global Equity        2.00   110.50  2026-06-16            221.00  fresh                    208.00              13.00      6.25
+GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50     10.75
 
 Market value: 442.50
 FIFO cost: 408.00
-Unrealised gain: 34.50
+Unrealised gain: 34.50 (8.46%)
 1 of 2 holdings estimated (1 stale, 0 at cost)
 $ kohle-cli report balance Depot2
 unit      quantity    price  price date      market value  status      average cost
