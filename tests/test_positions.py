@@ -45,7 +45,7 @@ def test_totals_equal_row_sums_and_gain_is_market_value_minus_fifo_cost(session_
     assert lines[0].split()[-2:] == ["unrealised", "gain"]
     # FIFO sells 4 of the 10@5, leaving 6@5 and 10@7 = 100.
     fresh = lines[2].split()
-    assert fresh[:2] == ["FRESH", "16.00"] and "fresh" in fresh
+    assert fresh[:3] == ["FRESH", "Fresh", "16.00"] and "fresh" in fresh
     assert fresh[-2:] == ["100.00", "60.00"]
     assert lines[-4:] == [
         "Market value: 360.00",

@@ -1696,11 +1696,19 @@ def _echo_subtotals(subtotals: list[Subtotal]) -> None:
     click.echo("\n" + tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
-def _net_worth_rows(section: str, rows: list[ValuedBalance]) -> list[dict]:
+def _unit_names(make_session) -> dict[str, str]:
+    res = ListUnits(make_session()).execute()
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    return {u.identifier: u.name for u in res.unwrap()}
+
+
+def _net_worth_rows(section: str, rows: list[ValuedBalance], names: dict[str, str]) -> list[dict]:
     return [
         {
             "section": section,
             "unit": r.balance.unit_identifier,
+            "name": names[r.balance.unit_identifier],
             "quantity": r.balance.quantity,
             **_market_columns(r),
             "at cost": r.balance.at_cost,
@@ -1718,10 +1726,11 @@ def report_net_worth_cmd(make_session, max_age_days: int):
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()
-    rows = _net_worth_rows(OWN_ACCOUNTS, report.own) + _net_worth_rows(
-        RECEIVABLES, report.receivables
-    )
-    click.echo(_market_table(rows, [*report.own, *report.receivables]))
+    names = _unit_names(make_session)
+    own = sorted(report.own, key=lambda r: names[r.balance.unit_identifier].casefold())
+    receivables = sorted(report.receivables, key=lambda r: names[r.balance.unit_identifier].casefold())
+    rows = _net_worth_rows(OWN_ACCOUNTS, own, names) + _net_worth_rows(RECEIVABLES, receivables, names)
+    click.echo(_market_table(rows, [*own, *receivables]))
     # The total folds receivables in rather than reporting them separately
     # (design §2.4) — the breakdown above is what makes that checkable
     # rather than a bare number the user has to trust.
@@ -1743,9 +1752,12 @@ def report_open_positions_cmd(make_session, max_age_days: int):
     if not positions:
         click.echo("No positions")
     else:
+        names = _unit_names(make_session)
+        positions = sorted(positions, key=lambda p: names[p.holding.unit_identifier].casefold())
         rows = [
             {
                 "unit": p.holding.unit_identifier,
+                "name": names[p.holding.unit_identifier],
                 "quantity": p.holding.quantity,
                 **_market_columns(p),
                 "FIFO cost": p.holding.fifo_cost,
@@ -1776,11 +1788,13 @@ def report_realised_gains_cmd(make_session, year: int | None):
     if not sales:
         click.echo("No sales")
     else:
+        names = _unit_names(make_session)
         rows = [
             {
                 "date": s.entry_date,
                 "account": s.account_name,
                 "unit": s.unit_identifier,
+                "name": names[s.unit_identifier],
                 "quantity": s.quantity,
                 "proceeds": s.proceeds,
                 "FIFO cost": s.fifo_cost,

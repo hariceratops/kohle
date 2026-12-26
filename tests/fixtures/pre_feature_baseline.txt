@@ -390,14 +390,14 @@ $ ledger-entries list Depot --from 2026-01-01 --to 2026-12-31
 
 $ report net-worth
 [exit 0]
-section               unit            quantity    price  price date      market value  status                at cost
---------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
-Own accounts          EUR              1763.70     -     -                    1763.70  -                     1763.70
-Own accounts          X1                  9.00   130.50  2026-06-12           1174.50  fresh                  961.50
-Own accounts          X2                  8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
-Own accounts          X3                  3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003        6.00     -     -                     573.00  no price (at cost)     573.00
-Receivables (People)  EUR                 0.00     -     -                       0.00  -                        0.00
+section               unit          name            quantity    price  price date      market value  status                at cost
+--------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
+Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
+Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                  961.50
+Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
+Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
+Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
@@ -405,14 +405,14 @@ Net worth (at market): 3887.70
 
 $ report net-worth --max-age-days 1
 [exit 0]
-section               unit            quantity    price  price date      market value  status                at cost
---------------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
-Own accounts          EUR              1763.70     -     -                    1763.70  -                     1763.70
-Own accounts          X1                  9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)     961.50
-Own accounts          X2                  8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
-Own accounts          X3                  3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003        6.00     -     -                     573.00  no price (at cost)     573.00
-Receivables (People)  EUR                 0.00     -     -                       0.00  -                        0.00
+section               unit          name            quantity    price  price date      market value  status                at cost
+--------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
+Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
+Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)     961.50
+Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
+Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
+Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
 Net worth (at market): 3887.70
@@ -420,12 +420,12 @@ Net worth (at market): 3887.70
 
 $ report open-positions
 [exit 0]
-unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-X1                  9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
-X2                  8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
-X3                  3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
+unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
+------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
+X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
+X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
+X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -434,12 +434,12 @@ Unrealised gain: 206.00
 
 $ report open-positions --max-age-days 1
 [exit 0]
-unit            quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-X1                  9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00
-X2                  8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
-X3                  3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
+unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
+------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
+X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00
+X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
+X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -448,19 +448,19 @@ Unrealised gain: 206.00
 
 $ report realised-gains
 [exit 0]
-date        account    unit            quantity    proceeds    FIFO cost    gain
-----------  ---------  ------------  ----------  ----------  -----------  ------
-2026-03-20  Depot      DE0005190003        4.00      405.00       382.00   23.00
-2026-04-01  Depot      X1                  6.00      750.00       600.00  150.00
+date        account    unit          name            quantity    proceeds    FIFO cost    gain
+----------  ---------  ------------  ------------  ----------  ----------  -----------  ------
+2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00
+2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00
 
 Realised gain: 173.00
 
 $ report realised-gains --year 2026
 [exit 0]
-date        account    unit            quantity    proceeds    FIFO cost    gain
-----------  ---------  ------------  ----------  ----------  -----------  ------
-2026-03-20  Depot      DE0005190003        4.00      405.00       382.00   23.00
-2026-04-01  Depot      X1                  6.00      750.00       600.00  150.00
+date        account    unit          name            quantity    proceeds    FIFO cost    gain
+----------  ---------  ------------  ------------  ----------  ----------  -----------  ------
+2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00
+2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00
 
 Realised gain: 173.00
 

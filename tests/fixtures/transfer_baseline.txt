@@ -233,9 +233,9 @@ $ ledger-entries list Transfers --from 2026-01-01 --to 2026-12-31
 
 $ report net-worth
 [exit 0]
-section       unit      quantity  price    price date      market value  status      at cost
-------------  ------  ----------  -------  ------------  --------------  --------  ---------
-Own accounts  EUR        4438.40  -        -                    4438.40  -           4438.40
+section       unit    name      quantity  price    price date      market value  status      at cost
+------------  ------  ------  ----------  -------  ------------  --------------  --------  ---------
+Own accounts  EUR     Euro       4438.40  -        -                    4438.40  -           4438.40
 
 Net worth (at cost): 4438.40
 Net worth (at market): 4438.40

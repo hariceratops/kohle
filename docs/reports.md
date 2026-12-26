@@ -55,12 +55,12 @@ unit    source       outcome    date          close  detail
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
 $ kohle-cli report net-worth
-section               unit      quantity    price  price date      market value  status                at cost
---------------------  ------  ----------  -------  ------------  --------------  ------------------  ---------
-Own accounts          ACME          3.00   110.50  2026-06-16            331.50  fresh                  304.00
-Own accounts          EUR        -388.50     -     -                    -388.50  -                     -388.50
-Own accounts          GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)     200.00
-Receivables (People)  EUR          16.00     -     -                      16.00  -                       16.00
+section               unit    name                  quantity    price  price date      market value  status                at cost
+--------------------  ------  ------------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          ACME    Acme Global Equity        3.00   110.50  2026-06-16            331.50  fresh                  304.00
+Own accounts          EUR     Euro                   -388.50     -     -                    -388.50  -                     -388.50
+Own accounts          GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)     200.00
+Receivables (People)  EUR     Euro                     16.00     -     -                      16.00  -                       16.00
 
 Net worth (at cost): 131.50
 Net worth (at market): 180.50
@@ -73,6 +73,10 @@ own section, `Receivables (People)`, at face value. A person who is owed money
 by you has a negative balance and lowers the total, and one who owes you raises
 it. Per-person balances are `kohle-cli report balance <person>` or `kohle-cli report owed`, which
 [People and splitting](people-and-splitting.md) covers.
+
+The `name` column is the name stored with the unit by `kohle-cli unit add`.
+`kohle-cli report open-positions` and `kohle-cli report realised-gains` show it too.
+The holdings in `report net-worth` and `report open-positions` are listed by name, ignoring case.
 
 The `status` column says where each market value came from. The values, the
 `--max-age-days` option that moves the freshness limit, and the last line that
@@ -211,9 +215,9 @@ unit    source       outcome    date          close  detail
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
 $ kohle-cli report realised-gains
-date        account    unit      quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  ----------  ----------  -----------  ------
-2026-04-20  Broker     ACME         12.00     1344.00      1208.00  136.00
+date        account    unit    name                  quantity    proceeds    FIFO cost    gain
+----------  ---------  ------  ------------------  ----------  ----------  -----------  ------
+2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00
 
 Realised gain: 136.00
 $ kohle-cli report realised-gains --year 2025
@@ -229,10 +233,10 @@ GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)   
 Market value: 553.00
 1 of 2 holdings estimated (1 stale, 0 at cost)
 $ kohle-cli report open-positions
-unit      quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-ACME          3.00   110.50  2026-06-16            331.50  fresh                    312.00              19.50
-GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
+unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain
+------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+ACME    Acme Global Equity        3.00   110.50  2026-06-16            331.50  fresh                    312.00              19.50
+GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
 
 Market value: 553.00
 FIFO cost: 512.00
@@ -312,9 +316,9 @@ Recorded 50 INFY @ 1200 INR: credited IndianBank, debited Demat
 $ kohle-cli record 2026-05-10 "Sell INFY" 50 --from Demat --to DematCash --from-unit INFY --from-price 1300 --currency INR --rate 0.0104
 Recorded 50 INFY @ 1300 INR at 0.0104 EUR: credited Demat, debited DematCash
 $ kohle-cli report realised-gains
-date        account    unit      quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  ----------  ----------  -----------  ------
-2026-05-10  Demat      INFY         50.00      676.00       666.67    9.33
+date        account    unit    name       quantity    proceeds    FIFO cost    gain
+----------  ---------  ------  -------  ----------  ----------  -----------  ------
+2026-05-10  Demat      INFY    Infosys       50.00      676.00       666.67    9.33
 
 Realised gain: 9.33
 ```
@@ -363,17 +367,17 @@ Recorded entry with 2 lines
 $ kohle-cli record 2026-06-10 "Sell ACME" 1 --from Depot2 --to Checking --from-unit ACME --from-price 120
 Recorded 1 ACME @ 120: credited Depot2, debited Checking
 $ kohle-cli report realised-gains
-date        account    unit      quantity    proceeds    FIFO cost    gain
-----------  ---------  ------  ----------  ----------  -----------  ------
-2026-04-20  Broker     ACME         12.00     1344.00      1208.00  136.00
-2026-06-10  Depot2     ACME          1.00      120.00       104.00   16.00
+date        account    unit    name                  quantity    proceeds    FIFO cost    gain
+----------  ---------  ------  ------------------  ----------  ----------  -----------  ------
+2026-04-20  Broker     ACME    Acme Global Equity       12.00     1344.00      1208.00  136.00
+2026-06-10  Depot2     ACME    Acme Global Equity        1.00      120.00       104.00   16.00
 
 Realised gain: 152.00
 $ kohle-cli report open-positions
-unit      quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-ACME          2.00   110.50  2026-06-16            221.00  fresh                    208.00              13.00
-GLOBEX        5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
+unit    name                  quantity    price  price date      market value  status                FIFO cost    unrealised gain
+------  ------------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+ACME    Acme Global Equity        2.00   110.50  2026-06-16            221.00  fresh                    208.00              13.00
+GLOBEX  Globex Industrial         5.00    44.30  2026-06-02            221.50  stale (2026-06-02)       200.00              21.50
 
 Market value: 442.50
 FIFO cost: 408.00
