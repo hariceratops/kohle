@@ -16,11 +16,11 @@ from kohle.db.connection import base
 from kohle.domain.models import (
     START,
     AccountType,
+    CalendarEntry,
     JournalLine,
     Operation,
     OperationGroup,
     SamplingRuleList,
-    StateEntry,
 )
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
@@ -244,10 +244,10 @@ def session_factory():
 
 
 @pytest.fixture
-def start_state(session: Session) -> StateEntry:
+def start_state(session: Session) -> CalendarEntry:
     """Opt-in: a ledger with no `start` entry is legitimate, and its refusal
     must be testable (design §18.1)."""
-    entry = StateEntry(effective_from=START, state="BY")
+    entry = CalendarEntry(effective_from=START, code="DE-BY")
     session.add(entry)
     session.commit()
     return entry

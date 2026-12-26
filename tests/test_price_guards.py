@@ -27,10 +27,10 @@ from kohle.core.result import Result
 from kohle.db.connection import base
 from kohle.domain.models import (
     START,
+    CalendarEntry,
     Operation,
     OperationGroup,
     Price,
-    StateEntry,
     Unit,
 )
 from kohle.plugin.price_plugin import (
@@ -96,6 +96,7 @@ def _guarded_sources() -> dict[str, str]:
             "kohle/use_cases/lots.py",
             "kohle/use_cases/recurrence.py",
             "kohle/use_cases/sampling.py",
+            "kohle/use_cases/workday_calendar.py",
             "kohle/services/sampling_services.py",
             "kohle/plugin/importer_plugin.py",
         )
@@ -300,7 +301,7 @@ def test_new_reports_leave_prices_operations_and_groups_untouched(session_factor
         result = runner.invoke(cli, args, obj=session_factory)
         assert result.exit_code == 0, result.output
     with session_factory() as session:
-        session.add(StateEntry(effective_from=START, state="BY"))
+        session.add(CalendarEntry(effective_from=START, code="DE-BY"))
         session.commit()
     with session_factory() as session:
         unit_id = session.scalars(select(Unit.id).where(Unit.identifier == "X1")).one()

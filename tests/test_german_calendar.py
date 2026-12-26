@@ -51,6 +51,17 @@ def test_dec_24_and_31_are_closed_under_every_land(land: str) -> None:
     assert calendar.is_closed(date(2027, 12, 31))  # a Friday
 
 
+@pytest.mark.parametrize("land", LAENDER)
+def test_holidays_package_accepts_all_sixteen_land_codes(land: str) -> None:
+    import holidays
+
+    holidays.country_holidays("DE", subdiv=land)
+
+
+def test_augsburg_is_not_a_land() -> None:
+    assert "Augsburg" not in GermanCalendarPlugin().subdivisions and len(GermanCalendarPlugin().subdivisions) == 16
+
+
 def test_the_plugin_names_the_country_and_the_sixteen_laender() -> None:
     plugin = GermanCalendarPlugin()
 

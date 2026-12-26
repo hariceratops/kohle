@@ -83,20 +83,20 @@ account     type    iban
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ workday-calendar set --from start BY
+$ workday-calendar set --from start DE-BY
 [exit 0]
-Set state from start to BY
+Set workday calendar from start to DE-BY
 
-$ workday-calendar set --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 DE-NW
 [exit 0]
-Set state from 2026-03-01 to NW
+Set workday calendar from 2026-03-01 to DE-NW
 
 $ workday-calendar list
 [exit 0]
-from        state
-----------  -------
-start       BY
-2026-03-01  NW
+from        calendar
+----------  ----------
+start       DE-BY
+2026-03-01  DE-NW
 
 $ setting list
 [exit 0]

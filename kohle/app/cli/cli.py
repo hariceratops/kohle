@@ -64,7 +64,11 @@ from kohle.infrastructure.device_config import (
     effective,
     load_device_config,
 )
-from kohle.plugin.plugin_manager import load_calendar_plugins, load_plugins, load_price_plugins
+from kohle.plugin.plugin_manager import (
+    load_calendar_plugins,
+    load_plugins,
+    load_price_plugins,
+)
 from kohle.use_cases.accounts import (
     PENDING_REMITTANCES,
     AddAccount,
@@ -75,7 +79,6 @@ from kohle.use_cases.accounts import (
     SetAccountIban,
 )
 from kohle.use_cases.budgeting import EndCap, ListCaps, QueryBudget, SetCap
-from kohle.use_cases.bundesland import ListStates, MoveState
 from kohle.use_cases.classification import (
     ApplyClassifyRules,
     ListUnclassified,
@@ -163,6 +166,7 @@ from kohle.use_cases.transfers import (
     UnjoinTransfer,
 )
 from kohle.use_cases.units import AddUnit, FindUnitId, ListUnits, RenameUnit
+from kohle.use_cases.workday_calendar import ListWorkdayCalendar, SetWorkdayCalendar
 
 
 class DecimalParamType(click.ParamType):
@@ -491,7 +495,7 @@ def spending_cap_group() -> None:
 
 @cli.group(name="workday-calendar")
 def workday_calendar_group() -> None:
-    """The state whose public holidays count as non-workdays."""
+    """The employer's payroll calendar that decides workdays."""
 
 
 @cli.group(name="net-worth-sampling")
@@ -509,7 +513,7 @@ def _read_init_file(path: Path) -> dict[str, object]:
             return tomllib.load(f)
     except FileNotFoundError:
         raise click.ClickException(
-            f'no init file at {path}; create it with a line such as state = "BW"'
+            f'no init file at {path}; create it with a line such as workday-calendar = "DE-BW"'
         ) from None
     except tomllib.TOMLDecodeError as e:
         raise click.ClickException(f"{path}: {e}") from None
@@ -521,7 +525,7 @@ def init_cmd(config: DeviceConfig) -> None:
     """Create the ledger and its settings from the init file."""
     rc = _init_file_path()
     raw = _read_init_file(rc)
-    validated = validate_init_file(raw)
+    validated = validate_init_file(raw, load_calendar_plugins())
     if validated.is_err:
         raise click.ClickException(f"{rc}: {validated.unwrap_err()}")
     res = init_ledger(ledger_path(config), validated.unwrap())
@@ -622,31 +626,35 @@ def setting_set_cmd(make_session, config: DeviceConfig, key: str, value: str):
 
 @workday_calendar_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
-              help="start or YYYY-MM-DD: the first day the state applies")
-@click.argument("state")
+              help="start or YYYY-MM-DD: the first day the calendar applies")
+@click.argument("code")
 @click.pass_obj
-def workday_calendar_set_cmd(make_session, effective_from: date, state: str):
-    """Change the state the ledger applies, from a given date."""
-    res = MoveState(make_session()).execute(effective_from, state)
+def workday_calendar_set_cmd(make_session, effective_from: date, code: str):
+    """Set the employer's (payroll) calendar from a given date.
+
+    CODE is a country (DE) or an ISO 3166-2 subdivision (DE-BY). It is the
+    calendar of the employer that pays you, not of where you live.
+    """
+    res = SetWorkdayCalendar(make_session()).execute(effective_from, code, calendars=load_calendar_plugins())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     label = "start" if effective_from == START else effective_from.isoformat()
-    click.echo(f"Set state from {label} to {res.unwrap().state}")
+    click.echo(f"Set workday calendar from {label} to {res.unwrap().code}")
 
 
 @workday_calendar_group.command(name="list", writes=False)
 @click.pass_obj
 def workday_calendar_list_cmd(make_session):
-    """List the states and the dates they take effect."""
-    res = ListStates(make_session()).execute()
+    """List the workday calendars and the dates they take effect."""
+    res = ListWorkdayCalendar(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo("No state recorded; run `kohle-cli workday-calendar set --from start <code>`")
+        click.echo("No workday calendar recorded; run `kohle-cli workday-calendar set --from start <code>`")
         return
     rows = [
-        {"from": "start" if e.effective_from == START else e.effective_from, "state": e.state}
+        {"from": "start" if e.effective_from == START else e.effective_from, "calendar": e.code}
         for e in entries
     ]
     click.echo(tabulate(rows, headers="keys"))

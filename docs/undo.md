@@ -77,7 +77,7 @@ $ kohle-cli history
       4  2026-06-17 09:00  spending-cap set Groceries 250 from 2026-01-01                        cap_entries 1: amount 200 → 250
       3  2026-06-17 09:00  spending-cap set Groceries 200 from 2026-01-01                        cap_entries 1 created
       2  2026-06-17 09:00  account add Groceries                                                 accounts 2 created
-      1  2026-06-17 09:00  init                                                    not undoable  state_entries 1 created
+      1  2026-06-17 09:00  init                                                    not undoable  calendar_entries 1 created
 ```
 
 An undo or a redo is a group of its own, so nothing is erased from the trail.

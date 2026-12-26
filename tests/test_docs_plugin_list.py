@@ -12,7 +12,11 @@ from kohle.plugin.importer_plugin import (
     StatementImporterPlugin,
     StatementRow,
 )
-from kohle.plugin.plugin_manager import load_plugins, load_price_plugins
+from kohle.plugin.plugin_manager import (
+    load_calendar_plugins,
+    load_plugins,
+    load_price_plugins,
+)
 from kohle.plugin.price_plugin import PriceFetcherPlugin, PriceFetchError, PriceResult
 
 HOOK = Path(__file__).resolve().parent.parent / "docs" / "hooks" / "plugin_list.py"
@@ -79,7 +83,17 @@ def test_the_table_lists_the_bundled_plugins_by_kind_then_name() -> None:
     table = _load_hook().plugin_table()
 
     names = [line.strip("|").split("|")[0].strip() for line in table.splitlines()[2:]]
-    assert names == ["kohle-deutsche-bank", "kohle-scalable-capital", "kohle-simple-broker", "alphavantage", "ecb", "file", "nse"]
+    assert names == [
+        "DE", "kohle-deutsche-bank", "kohle-scalable-capital", "kohle-simple-broker", "alphavantage", "ecb", "file", "nse",
+    ]
+
+
+def test_the_table_has_a_calendar_row_for_the_german_plugin() -> None:
+    table = _load_hook().plugin_table()
+
+    (cell, kind, accepts) = _row(table, "DE")
+    assert (cell, kind) == ("DE", "calendar")
+    assert accepts.startswith("The workday-calendar codes DE and DE-BB")
 
 
 def test_the_hook_replaces_the_placeholder() -> None:
@@ -91,6 +105,10 @@ def test_the_hook_replaces_the_placeholder() -> None:
     assert "| kohle-deutsche-bank |" in page
 
 
-@pytest.mark.parametrize("plugin", [*load_plugins().values(), *load_price_plugins().values()], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "plugin",
+    [*load_plugins().values(), *load_price_plugins().values(), *load_calendar_plugins().values()],
+    ids=lambda p: p.name,
+)
 def test_every_bundled_plugin_states_what_it_accepts(plugin: object) -> None:
     assert (type(plugin).__doc__ or "").strip()

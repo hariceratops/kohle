@@ -4,10 +4,10 @@ import os
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -35,7 +35,7 @@ INSERT_ACCOUNT = "INSERT INTO accounts (name, type, created_at) VALUES ('Held', 
 
 @pytest.fixture
 def ledger(write_init_toml, run_init) -> Path:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     assert run_init().exit_code == 0
     return Path(os.environ["KOHLE_DB"])
 

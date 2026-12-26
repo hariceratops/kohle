@@ -18,7 +18,7 @@ from kohle.services.setting_services import (
 
 Validator = Callable[[object], Result[str, InvalidSettingValue]]
 
-# Ledger settings, in listing order. `init.toml` accepts `state` (bundesland.py)
+# Ledger settings, in listing order. `init.toml` accepts `workday-calendar` (workday_calendar.py)
 # plus these.
 SETTINGS: dict[str, Validator] = {}
 

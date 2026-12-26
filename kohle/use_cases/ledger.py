@@ -8,24 +8,26 @@ from kohle.core.result import Result
 from kohle.db.connection import ledger_url, make_engine, make_session_factory
 from kohle.db.schema import build_ledger, check_schema
 from kohle.domain.domain_errors import (
+    CalendarError,
     InitFileError,
     InvalidSettingValue,
-    InvalidState,
     MissingInitKeys,
     SettingDiffers,
     SettingError,
-    StartStateDiffers,
-    StateError,
+    StartCalendarDiffers,
+    UnknownCalendarCode,
     UnknownInitKey,
+    UnqualifiedCalendarCode,
 )
 from kohle.domain.models import START
 from kohle.infrastructure.infra_errors import LedgerError
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.plugin.calendar_plugin import CalendarPlugin
+from kohle.services.calendar_services import put_calendar_entry_service
 from kohle.services.setting_services import set_setting_service
-from kohle.services.state_services import put_state_entry_service
-from kohle.use_cases.bundesland import ListStates, validate_state
 from kohle.use_cases.settings import SETTINGS, ListSettings
+from kohle.use_cases.workday_calendar import ListWorkdayCalendar, validate_calendar_code
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,33 +37,39 @@ class Initialized:
     created: bool
 
 
-InitError = LedgerError | SettingError | StateError
+CALENDAR_KEY = "workday-calendar"
+
+InitError = LedgerError | SettingError | CalendarError
 
 
 @dataclass(frozen=True, slots=True)
 class InitFile:
-    state: str
+    calendar: str
     settings: dict[str, str]
 
 
-def validate_init_file(raw: Mapping[str, object]) -> Result[InitFile, InitFileError | StateError | SettingError]:
-    # Unknown keys are reported before missing ones so a typo (`stat`) says
-    # "unknown key" rather than "missing state".
+def validate_init_file(
+    raw: Mapping[str, object], calendars: Mapping[str, CalendarPlugin]
+) -> Result[InitFile, InitFileError | CalendarError | SettingError]:
+    # Unknown keys are reported before missing ones so a typo (`workday-calender`)
+    # says "unknown key" rather than "missing workday-calendar".
     validated: dict[str, str] = {}
     for key, value in raw.items():
-        if key == "state":
-            checked: Result[str, InvalidState] | Result[str, InvalidSettingValue] = validate_state(value)
+        if key == CALENDAR_KEY:
+            checked: (
+                Result[str, UnknownCalendarCode | UnqualifiedCalendarCode] | Result[str, InvalidSettingValue]
+            ) = validate_calendar_code(value, calendars)
         elif key in SETTINGS:
             checked = SETTINGS[key](value)
         else:
-            return Result.err(UnknownInitKey(key, ["state", *SETTINGS]))
+            return Result.err(UnknownInitKey(key, [CALENDAR_KEY, *SETTINGS]))
         if checked.is_err:
             return Result.err(checked.unwrap_err())
         validated[key] = checked.unwrap()
-    missing = [key for key in ["state", *SETTINGS] if key not in raw]
+    missing = [key for key in [CALENDAR_KEY, *SETTINGS] if key not in raw]
     if missing:
         return Result.err(MissingInitKeys(missing))
-    return Result.ok(InitFile(validated.pop("state"), validated))
+    return Result.ok(InitFile(validated.pop(CALENDAR_KEY), validated))
 
 
 class PopulateLedger(UnitOfWork[None, InitError]):
@@ -69,7 +77,7 @@ class PopulateLedger(UnitOfWork[None, InitError]):
         def use_case(ctx: DbTransactionContext) -> Result[None, InitError]:
             ctx.label = "init"
             ctx.undoable = False
-            put = put_state_entry_service(ctx, START, init.state)
+            put = put_calendar_entry_service(ctx, START, init.calendar)
             if put.is_err:
                 return Result.err(put.unwrap_err())
             for key, value in init.settings.items():
@@ -82,20 +90,20 @@ class PopulateLedger(UnitOfWork[None, InitError]):
 
 
 def _compare_existing(path: Path, init: InitFile) -> Result[Initialized, InitError]:
-    """Reads only: init never changes an existing ledger. The state is compared
-    with the `start` entry, never with the state in force today."""
+    """Reads only: init never changes an existing ledger. The calendar is compared
+    with the `start` entry, never with the calendar in force today."""
     engine = make_engine(ledger_url(path, "writer"))
     try:
         checked = check_schema(path, engine)
         if checked.is_err:
             return Result.err(checked.unwrap_err())
         make_session = make_session_factory(engine)
-        states = ListStates(make_session()).execute()
-        if states.is_err:
-            return Result.err(states.unwrap_err())
-        start = next((e for e in states.unwrap() if e.effective_from == START), None)
-        if start is None or start.state != init.state:
-            return Result.err(StartStateDiffers(path, start.state if start else None, init.state))
+        entries = ListWorkdayCalendar(make_session()).execute()
+        if entries.is_err:
+            return Result.err(entries.unwrap_err())
+        start = next((e for e in entries.unwrap() if e.effective_from == START), None)
+        if start is None or start.code != init.calendar:
+            return Result.err(StartCalendarDiffers(path, start.code if start else None, init.calendar))
         listed = ListSettings(make_session()).execute()
         if listed.is_err:
             return Result.err(listed.unwrap_err())

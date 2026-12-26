@@ -101,7 +101,7 @@ TOUCHED = [
     ["history"],
     ["account", "list"],
     ["spending-cap", "set", "--from", "yesterday", "Groceries", "50", "day 1"],
-    ["workday-calendar", "set", "--from", "yesterday", "BY"],
+    ["workday-calendar", "set", "--from", "yesterday", "DE-BY"],
     ["record", "2026-02-01", "bad", "twelve", "--from", "Checking", "--to", "Groceries"],
 ]
 

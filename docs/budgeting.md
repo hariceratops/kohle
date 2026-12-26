@@ -96,7 +96,9 @@ shows.
 
 A period runs from one occurrence of the cap's rule to the day before the next.
 The shifting kinds (`workday N`, `<nth> <weekday>`, `last <weekday>` and `last workday`) move
-under the Bundesland in force, see [Bundesland history](reports.md#bundesland-history).
+under the workday calendar in force, see [Workday calendar](reports.md#workday-calendar).
+That calendar is your employer's (payroll) calendar, which decides when pay lands, and not
+the place you live in.
 `kohle-cli report budget` refuses and points to `kohle-cli workday-calendar set --from start <code>` when a cap uses
 one and the ledger has no `start` entry. A ledger made with `init` always has
 one, and caps using only the other kinds work without it.

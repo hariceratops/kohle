@@ -94,16 +94,20 @@ file. Only `--help` still works.
 only input is the init file, `$XDG_CONFIG_HOME/kohle/init.toml`, or
 `~/.config/kohle/init.toml` when `XDG_CONFIG_HOME` is unset.
 
-The file is TOML. The only key is `state`, your Bundesland, whose public
-holidays are not working days:
+The file is TOML. The only key is `workday-calendar`, your employer's (payroll)
+calendar, whose public holidays and closing days are not working days. It is
+not where you live:
 
 <!-- docs: file ~/.config/kohle/init.toml -->
 ```toml
-state = "BW"
+workday-calendar = "DE-BW"
 ```
 
-The valid codes are `BB BE BW BY HB HE HH MV NI NW RP SH SL SN ST TH`. An
-unknown key, an invalid `state`, a missing file or a file without `state` makes
+The code is an ISO 3166-2 code or a country alone. Germany's calendar ships with
+kohle, so the valid codes are `DE` and `DE-BB DE-BE DE-BW DE-BY DE-HB DE-HE DE-HH
+DE-MV DE-NI DE-NW DE-RP DE-SH DE-SL DE-SN DE-ST DE-TH`. A bare `BW` is refused
+with a hint to write `DE-BW`. An unknown key (the old `state` is one), an invalid
+`workday-calendar`, a missing file or a file without `workday-calendar` makes
 `init` exit non-zero and create nothing.
 
 Before the first `init`, no ledger exists and every other command says so:
@@ -119,11 +123,11 @@ Now create it and look at the settings:
 <!-- docs: first-run uses ~/.config/kohle/init.toml -->
 ```console
 $ kohle-cli init
-Initialized ledger at ~/.local/share/kohle/kohle.db, revision e6c1b8d4a357
+Initialized ledger at ~/.local/share/kohle/kohle.db, revision b4d7a2c9e156
 $ kohle-cli setting list
 
 ledger:   ~/.local/share/kohle/kohle.db  (default)
-revision: e6c1b8d4a357
+revision: b4d7a2c9e156
 $ kohle-cli config list
 ledger.path = ~/.local/share/kohle/kohle.db  (default)
 ledger.mode = writer  (default)
@@ -132,7 +136,7 @@ file: ~/.config/kohle/config.toml (not found)
 ```
 
 `init` creates the ledger's directory, runs the packaged migrations and
-records the file's `state` as the ledger's `start` Bundesland. It reads the
+records the file's `workday-calendar` as the ledger's `start` calendar. It reads the
 file once, so editing it afterwards changes nothing. `kohle-cli setting list` shows
 every setting (a fresh ledger has none), then the ledger path with how it was
 chosen, and its schema revision. The revision changes whenever kohle gains a
@@ -140,10 +144,10 @@ migration, so yours may differ from the one shown here.
 
 Run against an existing ledger, `init` never writes:
 
-- at the current revision, with the file's `state` equal to the `start`
+- at the current revision, with the file's `workday-calendar` equal to the `start`
   entry, it says `already initialized` and exits 0;
 - behind, it exits non-zero and points to `migrate`;
-- with a `start` state that differs or is missing, it exits non-zero and
+- with a `start` calendar that differs or is missing, it exits non-zero and
   points to `kohle-cli workday-calendar set --from start <code>`.
 
 A failed or interrupted first `init` leaves no ledger.
@@ -196,7 +200,7 @@ behind. On a ledger that is already current it only says so:
 
 ```console
 $ kohle-cli migrate
-ledger at ~/.local/share/kohle/kohle.db is already at revision e6c1b8d4a357
+ledger at ~/.local/share/kohle/kohle.db is already at revision b4d7a2c9e156
 ```
 
 The other outcomes cannot be shown from a fresh ledger:
@@ -205,6 +209,6 @@ The other outcomes cannot be shown from a fresh ledger:
   exits 1;
 - revision ahead of this kohle: it says to upgrade kohle and exits 1.
 
-A ledger migrated from before settings existed has no `start` Bundesland, and
+A ledger migrated from before settings existed has no `start` workday calendar, and
 `kohle-cli report net-worth-history` refuses without one. Record it with
 `kohle-cli workday-calendar set --from start <code>`.

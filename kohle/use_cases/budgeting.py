@@ -29,11 +29,10 @@ from kohle.services.account_services import (
     get_account_by_name_service,
     list_accounts_service,
 )
+from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.cap_services import list_cap_entries_service, put_cap_entry_service
 from kohle.services.journal_services import account_lines_service
-from kohle.services.state_services import list_state_entries_service
 from kohle.use_cases.accounts import PEOPLE_ROOT
-from kohle.use_cases.bundesland import calendar_lookup
 from kohle.use_cases.journal import UNCLASSIFIED_EXPENSE
 from kohle.use_cases.lots import line_costs
 from kohle.use_cases.recurrence import (
@@ -43,6 +42,7 @@ from kohle.use_cases.recurrence import (
     render_recurrence,
     shifts,
 )
+from kohle.use_cases.workday_calendar import calendar_lookup
 
 _NO_COSTS: Mapping[int, Decimal] = MappingProxyType({})
 
@@ -356,10 +356,10 @@ class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
                     return Result.err(ids_res.unwrap_err())
                 capped.append(CappedAccount(by_id[account_id], histories[account_id], frozenset(ids_res.unwrap()) - partition.unclassified))
 
-            states_res = list_state_entries_service(ctx)
-            if states_res.is_err:
-                return Result.err(states_res.unwrap_err())
-            lookup_res = calendar_lookup(states_res.unwrap(), calendars)
+            entries_res = list_calendar_entries_service(ctx)
+            if entries_res.is_err:
+                return Result.err(entries_res.unwrap_err())
+            lookup_res = calendar_lookup(entries_res.unwrap(), calendars)
             if lookup_res.is_err and any(
                 c.cap is not None and shifts(c.cap.recurrence) for h in histories.values() for c in h
             ):

@@ -1068,29 +1068,19 @@ class InvalidRole(SamplingError):
 SamplingRulesError = SamplingError | InvalidRecurrence
 
 
-class StateError(Exception):
+class CalendarError(Exception):
     pass
 
 
-class InvalidState(StateError):
-    def __init__(self, value: object, valid: Sequence[str]) -> None:
-        super().__init__()
-        self.value = value
-        self.valid = valid
-
-    def __str__(self) -> str:
-        return f"invalid state {self.value!r}; expected one of {', '.join(self.valid)}"
-
-
-class NoStartState(StateError):
+class NoStartCalendar(CalendarError):
     def __str__(self) -> str:
         return (
-            "no state from the start of the ledger; "
+            "no workday calendar from the start of the ledger; "
             "record it with `kohle-cli workday-calendar set --from start <code>`"
         )
 
 
-class UnknownCalendarCode(StateError):
+class UnknownCalendarCode(CalendarError):
     def __init__(self, value: object, accepted: Sequence[str]) -> None:
         super().__init__()
         self.value = value
@@ -1101,7 +1091,17 @@ class UnknownCalendarCode(StateError):
         return f"unknown workday calendar {self.value!r}; accepted: {accepted}"
 
 
-class StartStateDiffers(StateError):
+class UnqualifiedCalendarCode(CalendarError):
+    def __init__(self, value: str, qualified: Sequence[str]) -> None:
+        super().__init__()
+        self.value = value
+        self.qualified = qualified
+
+    def __str__(self) -> str:
+        return f"workday calendar {self.value!r} has no country; write {' or '.join(self.qualified)}"
+
+
+class StartCalendarDiffers(CalendarError):
     def __init__(self, path: Path, stored: str | None, wanted: str) -> None:
         super().__init__()
         self.path = path
@@ -1111,9 +1111,9 @@ class StartStateDiffers(StateError):
     def __str__(self) -> str:
         mover = f"`kohle-cli workday-calendar set --from start {self.wanted}`"
         if self.stored is None:
-            return f"ledger at {self.path} has no state from the start; record it with {mover}"
+            return f"ledger at {self.path} has no workday calendar from the start; record it with {mover}"
         return (
-            f"ledger at {self.path} has state {self.stored} from the start but init.toml says "
+            f"ledger at {self.path} has workday calendar {self.stored} from the start but init.toml says "
             f"{self.wanted}; init never changes an existing ledger, {mover} does"
         )
 
@@ -1141,7 +1141,7 @@ class MissingInitKeys(InitFileError):
         return f"missing {', '.join(self.keys)}"
 
 
-HistoryError = ValuationError | SamplingRulesError | StateError
+HistoryError = ValuationError | SamplingRulesError | CalendarError
 
 
 class CapError(Exception):
@@ -1185,7 +1185,7 @@ class NoCapInForce(CapError):
 
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
-BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | StateError | LotError
+BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | CalendarError | LotError
 SpendingError = AccountError | JournalError | LotError
 
 

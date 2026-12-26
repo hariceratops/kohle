@@ -178,7 +178,7 @@ def _count(session_factory, model) -> int:
 
 def test_budget_compares_spending_with_the_cap_per_period(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _run(session_factory, "account", "add", "Bakery", "--parent", "Food")
     _run(session_factory, "account", "add", "Dairy", "--parent", "Food")
     _run(session_factory, "spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01")
@@ -205,7 +205,7 @@ def test_budget_compares_spending_with_the_cap_per_period(session_factory, monke
 
 def test_budget_range_defaults_and_future_periods(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _run(session_factory, "spending-cap", "set", "Food", "300", "day 1", "--from", "2025-11-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
 
@@ -218,7 +218,7 @@ def test_budget_range_defaults_and_future_periods(session_factory, monkeypatch) 
 
 def test_a_future_cap_is_listed_but_not_in_budget_until_it_starts(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _run(session_factory, "spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01")
     _run(session_factory, "spending-cap", "set", "Food", "500", "day 1", "--from", "2026-06-01")
     _pin_today(monkeypatch, date(2026, 2, 12))
@@ -242,7 +242,7 @@ def test_budget_rejects_a_future_to_and_a_reversed_range(session_factory, monkey
 
 def test_budget_is_a_pure_read_and_calls_no_price_plugin(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _run(session_factory, "spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01")
     _spend(session_factory, "2026-01-05", "100", "Groceries")
     _pin_today(monkeypatch, date(2026, 2, 12))
@@ -273,7 +273,7 @@ def test_budget_refuses_a_shifting_kind_without_a_bundesland(session_factory, mo
 
 def test_budget_periods_follow_a_last_weekday_cap(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _run(session_factory, "spending-cap", "set", "Food", "300", "last fri", "--from", "2026-01-01")
     _pin_today(monkeypatch, date(2026, 3, 31))
 
@@ -452,7 +452,7 @@ def test_summary_rows_cover_only_the_requested_range(session_factory, monkeypatc
 
 def test_net_worth_history_is_unchanged_by_caps_and_budget(session_factory, monkeypatch) -> None:
     _ledger(session_factory)
-    _run(session_factory, "workday-calendar", "set", "--from", "start", "BY")
+    _run(session_factory, "workday-calendar", "set", "--from", "start", "DE-BY")
     _spend(session_factory, "2026-01-05", "40")
     _pin_today(monkeypatch, date(2026, 2, 12))
     args = ("report", "net-worth-history", "--from", "2026-01-01", "--to", "2026-02-12")

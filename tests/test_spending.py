@@ -206,7 +206,7 @@ def ledger(session_factory):
         ["account", "add", "IndianBank", "--type", "asset"],
         ["account", "add", "Anna", "--parent", "People"],
         ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
-        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "DE-BY"],
         ["record", "2026-01-01", "Remit", "90000", "--from", "Cash", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
     ):
         run(*args)

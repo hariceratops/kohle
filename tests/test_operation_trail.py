@@ -15,11 +15,11 @@ from kohle.app.cli.cli import cli
 from kohle.core.result import Result
 from kohle.domain.models import (
     AccountType,
+    CalendarEntry,
     JournalEntry,
     JournalLine,
     Operation,
     OperationGroup,
-    StateEntry,
     UnitKind,
 )
 from kohle.infrastructure.crud import crud_delete, crud_update
@@ -53,8 +53,8 @@ SCRIPT_LABELS = [
     "unit add X2",
     "unit add X3",
     "unit add DE0005190003",
-    "workday-calendar set start BY",
-    "workday-calendar set 2026-03-01 NW",
+    "workday-calendar set start DE-BY",
+    "workday-calendar set 2026-03-01 DE-NW",
     "record 2026-01-02 salary 3000",
     "record 2026-01-03 rent 900",
     "record 2026-01-10 buy X1 10",
@@ -143,13 +143,13 @@ def test_record_journal_entry_labels_its_group_on_one_line(session: Session) -> 
 
 
 def test_init_is_labelled_and_not_undoable(write_init_toml, run_init) -> None:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     assert run_init().exit_code == 0
 
     listed = CliRunner().invoke(cli, ["history"])
 
     (row,) = [line.split() for line in listed.output.splitlines()[2:]]
-    assert row[3:] == ["init", "not", "undoable", "state_entries", "1", "created"]
+    assert row[3:] == ["init", "not", "undoable", "calendar_entries", "1", "created"]
 
 
 def test_list_operations_shows_each_groups_columns_once_with_local_time_and_undo_status(
@@ -204,11 +204,11 @@ def test_a_group_committed_now_carries_the_time_it_was_written(session_factory: 
 
 
 @crud_update
-def _write_states(ctx: DbTransactionContext, entry_id: int, *states: str) -> Result[StateEntry, InfrastructureError | LedgerBusy]:
-    def op(session: Session) -> StateEntry:
-        entry = session.get_one(StateEntry, entry_id)
+def _write_states(ctx: DbTransactionContext, entry_id: int, *states: str) -> Result[CalendarEntry, InfrastructureError | LedgerBusy]:
+    def op(session: Session) -> CalendarEntry:
+        entry = session.get_one(CalendarEntry, entry_id)
         for state in states:
-            entry.state = state
+            entry.code = state
             session.flush()
         return entry
 
@@ -218,26 +218,26 @@ def _write_states(ctx: DbTransactionContext, entry_id: int, *states: str) -> Res
 @pytest.mark.parametrize(
     ("states", "recorded"),
     [
-        (["BY"], []),
-        (["NW"], [("state", "BY", "NW")]),
-        (["NW", "NI"], [("state", "BY", "NI")]),
-        (["NW", "BY"], []),
+        (["DE-BY"], []),
+        (["DE-NW"], [("code", "DE-BY", "DE-NW")]),
+        (["DE-NW", "DE-NI"], [("code", "DE-BY", "DE-NI")]),
+        (["DE-NW", "DE-BY"], []),
     ],
     ids=["unchanged", "changed", "set-twice", "set-and-back"],
 )
 def test_an_update_records_one_operation_per_column_that_ends_up_changed(
     session: Session, states: list[str], recorded: list[tuple[str, str, str]]
 ) -> None:
-    entry = StateEntry(effective_from=date(2026, 1, 1), state="BY")
+    entry = CalendarEntry(effective_from=date(2026, 1, 1), code="DE-BY")
     session.add(entry)
     session.commit()
     entry_id = entry.id
 
-    def use_case(ctx: DbTransactionContext) -> Result[StateEntry, InfrastructureError | LedgerBusy]:
+    def use_case(ctx: DbTransactionContext) -> Result[CalendarEntry, InfrastructureError | LedgerBusy]:
         ctx.label = "test"
         return _write_states(ctx, entry_id, *states)
 
-    DbTransaction[StateEntry, InfrastructureError | LedgerBusy](session).execute(use_case).unwrap()
+    DbTransaction[CalendarEntry, InfrastructureError | LedgerBusy](session).execute(use_case).unwrap()
 
     assert [(op.field, op.state, op.after_state) for op in session.scalars(select(Operation))] == recorded
     assert len(list(session.scalars(select(OperationGroup)))) == (1 if recorded else 0)

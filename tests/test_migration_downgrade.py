@@ -11,13 +11,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from alembic import command
 from kohle.db.schema import alembic_config
-from kohle.domain.models import START, StateEntry
+from kohle.domain.models import START, CalendarEntry
+from kohle.use_cases.operations import Redo, Undo
 
 # The revision each migration under test replaced. Downgrading *to* one is what
 # undoes the migration above it, and unlike "-1" it keeps meaning that as newer
@@ -38,6 +39,7 @@ BEFORE_SAMPLING_RULES = "e5a1c3b7d902"
 BEFORE_STATE_ENTRIES = "f6b2d4c8e013"
 BEFORE_CAP_ENTRIES = "a7c3e9d5b124"
 BEFORE_RULE_CONDITIONS = "b8d4f0a6c235"
+BEFORE_CALENDAR_CODES = "e6c1b8d4a357"
 
 
 @pytest.fixture
@@ -480,9 +482,9 @@ def before_state_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tup
     return config, db
 
 
-def _state_entries(db: Path) -> list[tuple[str, str]]:
+def _calendar_entries(db: Path) -> list[tuple[str, str]]:
     conn = sqlite3.connect(db)
-    rows = conn.execute("SELECT effective_from, state FROM state_entries ORDER BY effective_from").fetchall()
+    rows = conn.execute("SELECT effective_from, code FROM calendar_entries ORDER BY effective_from").fetchall()
     conn.close()
     return rows
 
@@ -493,7 +495,7 @@ def test_state_setting_becomes_the_start_entry_and_leaves_settings(before_state_
 
     command.upgrade(config, "head")
 
-    assert _state_entries(db) == [("0001-01-01", "BY")]
+    assert _calendar_entries(db) == [("0001-01-01", "DE-BY")]
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT COUNT(*) FROM settings WHERE key = 'state'").fetchone() == (0,)
     conn.close()
@@ -506,8 +508,8 @@ def test_start_entry_reads_back_as_the_start_sentinel_through_the_model(before_s
 
     engine = create_engine(f"sqlite:///{db}")
     with Session(engine) as session:
-        entry = session.query(StateEntry).one()
-        assert (entry.effective_from, entry.state) == (START, "BY")
+        entry = session.query(CalendarEntry).one()
+        assert (entry.effective_from, entry.code) == (START, "DE-BY")
     engine.dispose()
 
 
@@ -516,34 +518,35 @@ def test_an_unset_state_creates_no_entry(before_state_entries) -> None:
 
     command.upgrade(config, "head")
 
-    assert _state_entries(db) == []
+    assert _calendar_entries(db) == []
 
 
-def test_state_entries_round_trip_a_start_only_history(migrated_db) -> None:
+def test_calendar_entries_round_trip_a_start_only_history(migrated_db) -> None:
     config, db = migrated_db
-    _exec(db, "INSERT INTO state_entries (effective_from, state) VALUES ('0001-01-01', 'BW')")
+    _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', 'DE-BW')")
 
     command.downgrade(config, BEFORE_STATE_ENTRIES)
-    assert "state_entries" not in _tables(db)
+    assert {"calendar_entries", "state_entries"}.isdisjoint(_tables(db))
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT value FROM settings WHERE key = 'state'").fetchone() == ("BW",)
     conn.close()
 
     command.upgrade(config, "head")
-    assert _state_entries(db) == [("0001-01-01", "BW")]
+    assert _calendar_entries(db) == [("0001-01-01", "DE-BW")]
 
 
 def test_downgrade_refuses_rather_than_dropping_a_move(migrated_db) -> None:
     config, db = migrated_db
     _exec(
         db,
-        "INSERT INTO state_entries (effective_from, state) VALUES ('0001-01-01', 'BY')",
-        "INSERT INTO state_entries (effective_from, state) VALUES ('2026-01-01', 'NI')",
+        "INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', 'DE-BY')",
+        "INSERT INTO calendar_entries (effective_from, code) VALUES ('2026-01-01', 'DE-NI')",
     )
 
     with pytest.raises(RuntimeError, match="state history"):
         command.downgrade(config, BEFORE_STATE_ENTRIES)
-    assert "state_entries" in _tables(db), "refusal must leave the schema untouched"
+    # The downgrades above the refusing one are already stamped, so the rows sit in the old table.
+    assert "state_entries" in _tables(db), "refusal must not drop the history"
 
 
 def test_cap_entries_upgrade_adds_an_empty_table_and_downgrade_drops_it(migrated_db) -> None:
@@ -738,3 +741,161 @@ def test_downgrade_refuses_rather_than_dropping_a_rerun_rule(migrated_db) -> Non
 
     assert "moved by `kohle-cli classification-rules run`" in str(exc_info.value)
     assert "rerun_rule_id" in {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(classifications)")}
+
+
+# 184: calendar codes.
+
+
+@pytest.fixture
+def before_calendar_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    """A ledger one revision before the codes became ISO, holding a live start
+    entry, a live move, a soft-deleted entry and the groups that wrote them."""
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_CALENDAR_CODES)
+    _exec(
+        db,
+        "INSERT INTO state_entries (id, effective_from, state) VALUES (1, '0001-01-01', 'BY')",
+        "INSERT INTO state_entries (id, effective_from, state) VALUES (2, '2026-01-01', 'NI')",
+        "INSERT INTO state_entries (id, effective_from, state, deleted_at) "
+        "VALUES (3, '2025-01-01', 'BW', '2026-01-01 10:00:00')",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (1, '2026-01-01 10:00:00', 'workday-calendar set start BY', 1)",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (2, '2026-01-02 10:00:00', 'workday-calendar set 2026-01-01 NI', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action) VALUES (1, 'state_entries', 1, 'create')",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field, state, after_state) "
+        "VALUES (2, 'state_entries', 2, 'update', 'state', 'NW', 'NI')",
+    )
+    return config, db
+
+
+def _stored_codes(db: Path) -> list[tuple[int, str]]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute("SELECT id, code FROM calendar_entries ORDER BY id").fetchall()
+    conn.close()
+    return rows
+
+
+def _state_trail(db: Path) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT entity_type, entity_id, field, state, after_state FROM operations ORDER BY id"
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def test_calendar_codes_upgrade_renames_and_prefixes_live_and_deleted_rows(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    assert "state_entries" not in _tables(db)
+    assert _stored_codes(db) == [(1, "DE-BY"), (2, "DE-NI"), (3, "DE-BW")]
+
+
+def test_calendar_codes_upgrade_rewrites_the_trail_and_keeps_labels(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    assert _state_trail(db) == [
+        ("calendar_entries", 1, None, None, None),
+        ("calendar_entries", 2, "code", "DE-NW", "DE-NI"),
+    ]
+    conn = sqlite3.connect(db)
+    labels = [r[0] for r in conn.execute("SELECT label FROM operation_groups ORDER BY id")]
+    conn.close()
+    assert labels == ["workday-calendar set start BY", "workday-calendar set 2026-01-01 NI"]
+
+
+def test_the_partial_index_is_recreated_with_its_where_under_the_new_name(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    conn = sqlite3.connect(db)
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    (sql,) = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'uq_calendar_entry_effective_from'"
+    ).fetchone()
+    conn.close()
+    assert "uq_state_entry_effective_from" not in names
+    assert "UNIQUE" in sql.upper()
+    assert "WHERE deleted_at IS NULL" in sql
+    # A soft-deleted row shares its date with a live one: the index is partial.
+    _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('2025-01-01', 'DE')")
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('2025-01-01', 'DE-BY')")
+
+
+def test_a_group_recorded_before_the_upgrade_is_undone_after_it_and_restores_a_de_code(
+    before_calendar_codes,
+) -> None:
+    config, db = before_calendar_codes
+    command.upgrade(config, "head")
+
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with Session(engine) as session:
+            Undo(session).execute(2).unwrap()
+        with Session(engine) as session:
+            assert session.scalars(select(CalendarEntry.code).where(CalendarEntry.id == 2)).one() == "DE-NW"
+        with Session(engine) as session:
+            Redo(session).execute().unwrap()
+        with Session(engine) as session:
+            assert session.scalars(select(CalendarEntry.code).where(CalendarEntry.id == 2)).one() == "DE-NI"
+    finally:
+        engine.dispose()
+
+
+def test_calendar_codes_downgrade_round_trips_rows_trail_and_index(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+    assert "calendar_entries" not in _tables(db)
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT id, state FROM state_entries ORDER BY id").fetchall() == [
+        (1, "BY"), (2, "NI"), (3, "BW"),
+    ]  # fmt: skip
+    (sql,) = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'uq_state_entry_effective_from'"
+    ).fetchone()
+    conn.close()
+    assert "WHERE deleted_at IS NULL" in sql
+    assert _state_trail(db) == [
+        ("state_entries", 1, None, None, None),
+        ("state_entries", 2, "state", "NW", "NI"),
+    ]
+    command.upgrade(config, "head")
+    assert _stored_codes(db) == [(1, "DE-BY"), (2, "DE-NI"), (3, "DE-BW")]
+
+
+@pytest.mark.parametrize("code", ["DE", "FR-75"])
+def test_calendar_codes_downgrade_refuses_a_code_the_old_schema_cannot_hold(migrated_db, code: str) -> None:
+    config, db = migrated_db
+    _exec(db, f"INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', '{code}')")
+
+    with pytest.raises(RuntimeError, match=f"workday calendar history holds {code}"):
+        command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+    assert "calendar_entries" in _tables(db), "refusal must leave the schema untouched"
+
+
+def test_calendar_codes_downgrade_refuses_a_foreign_code_only_the_trail_holds(migrated_db) -> None:
+    config, db = migrated_db
+    _exec(
+        db,
+        "INSERT INTO calendar_entries (id, effective_from, code) VALUES (1, '0001-01-01', 'DE-BY')",
+        "INSERT INTO operation_groups (id, created_at, undoable) VALUES (1, '2026-01-01 10:00:00', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field, state, after_state) "
+        "VALUES (1, 'calendar_entries', 1, 'update', 'code', 'FR-75', 'DE-BY')",
+    )
+
+    with pytest.raises(RuntimeError, match="FR-75"):
+        command.downgrade(config, BEFORE_CALENDAR_CODES)

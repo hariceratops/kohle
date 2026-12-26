@@ -50,7 +50,7 @@ _GHOSTS: dict[str, dict[str, object]] = {
     "price_bindings": {"symbol": "GHOST"},
     "settings": {"value": "ghost"},
     "sampling_rule_lists": {"rules": "mid-month: day 3; salary: day 4"},
-    "state_entries": {"effective_from": date(2026, 2, 1), "state": "HB"},
+    "calendar_entries": {"effective_from": date(2026, 2, 1), "code": "DE-HB"},
     "cap_entries": {"effective_from": date(2026, 6, 10), "amount": Decimal(1), "rule": "day 1"},
     "accounts": {"name": "Ghost Account", "iban": None},
     "units": {"identifier": "GHOST", "name": "Ghost unit"},

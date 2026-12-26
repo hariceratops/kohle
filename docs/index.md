@@ -40,6 +40,6 @@ uv run --with-requirements docs/requirements.txt mkdocs serve -f docs/mkdocs.yml
 ## About the examples
 
 Every console session on these pages is run by the test suite against a fresh
-ledger that `kohle-cli init` created with `state = "BW"`, on 17 June 2026.
+ledger that `kohle-cli init` created with `workday-calendar = "DE-BW"`, on 17 June 2026.
 Sample files are in `examples/`. That is why reports here show the same
 figures from day to day.

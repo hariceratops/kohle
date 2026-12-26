@@ -24,11 +24,10 @@ from kohle.services.account_services import (
     descendant_account_ids_service,
     get_account_by_name_service,
 )
+from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.journal_services import account_lines_service
 from kohle.services.price_services import price_bindings_service
-from kohle.services.state_services import list_state_entries_service
 from kohle.services.unit_services import get_unit_by_identifier_service
-from kohle.use_cases.bundesland import calendar_lookup
 from kohle.use_cases.journal import (
     BASE_CURRENCY,
     NetWorthReport,
@@ -41,6 +40,7 @@ from kohle.use_cases.journal import (
 from kohle.use_cases.lots import FifoHolding, line_costs, replay_ledger
 from kohle.use_cases.prices import Fresh, LatestClose, NoClose, Stale, latest_close
 from kohle.use_cases.sampling import Role, current_sampling_rules, sample_dates
+from kohle.use_cases.workday_calendar import calendar_lookup
 
 
 def _market_value(
@@ -458,7 +458,7 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
             if rules_res.is_err:
                 return Result.err(rules_res.unwrap_err())
 
-            entries_res = list_state_entries_service(ctx)
+            entries_res = list_calendar_entries_service(ctx)
             if entries_res.is_err:
                 return Result.err(entries_res.unwrap_err())
             lookup_res = calendar_lookup(entries_res.unwrap(), calendars)

@@ -70,7 +70,7 @@ from markdown_it import MarkdownIt
 from kohle.app.cli.cli import cli
 
 DOCS_TODAY = date(2026, 6, 17)
-INIT_TOML = 'state = "BW"\n'
+INIT_TOML = 'workday-calendar = "DE-BW"\n'
 
 
 def pinned_clock() -> time_machine.travel:

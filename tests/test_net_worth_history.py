@@ -9,8 +9,8 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.orm import Session
 
-from kohle.domain.domain_errors import NoStartState
-from kohle.domain.models import AccountType, Price, StateEntry, UnitKind
+from kohle.domain.domain_errors import NoStartCalendar
+from kohle.domain.models import AccountType, CalendarEntry, Price, UnitKind
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.services.account_services import add_account_service
 from kohle.services.journal_services import LineSpec, add_journal_entry_service
@@ -200,20 +200,20 @@ def test_a_row_listing_both_roles_matches_either(session: Session, ledger: dict)
 def test_a_ledger_with_no_state_entry_is_refused(session: Session, people_root) -> None:
     err = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap_err()
 
-    assert isinstance(err, NoStartState)
+    assert isinstance(err, NoStartCalendar)
 
 
 def test_a_history_with_only_dated_entries_is_refused(session: Session, people_root) -> None:
-    session.add(StateEntry(effective_from=date(2026, 1, 1), state="NI"))
+    session.add(CalendarEntry(effective_from=date(2026, 1, 1), code="DE-NI"))
     session.commit()
 
     err = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap_err()
 
-    assert isinstance(err, NoStartState)
+    assert isinstance(err, NoStartCalendar)
 
 
 def test_holiday_shifts_use_the_state_in_force_on_each_rules_date(session: Session, people_root, start_state) -> None:
-    session.add(StateEntry(effective_from=date(2026, 1, 1), state="NI"))
+    session.add(CalendarEntry(effective_from=date(2026, 1, 1), code="DE-NI"))
     session.commit()
 
     rows = NetWorthHistory(session).execute(date(2025, 10, 1), date(2025, 10, 31), 7, Role.salary, calendars=CALENDARS).unwrap()
