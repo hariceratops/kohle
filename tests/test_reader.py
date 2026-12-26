@@ -46,7 +46,7 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "remittance uncomplete": ["remittance", "uncomplete", "1"],
     "price set-source": ["price", "set-source", "IE00B4L5Y983", "alphavantage", "IWDA"],
     "price fetch": ["price", "fetch"],
-    "net-worth-sampling set": ["net-worth-sampling", "set", "salary: last day"],
+    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: last day"],
     "workday-calendar set": ["workday-calendar", "set", "--from", "start", "DE-BY"],
     "payday set": ["payday", "set", "--from", "start", "last workday"],
     "spending-cap set": ["spending-cap", "set", "Groceries", "300", "day 1", "--from", "2026-01-01"],

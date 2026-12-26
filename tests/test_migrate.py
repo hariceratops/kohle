@@ -116,7 +116,7 @@ def test_failure_leaves_ledger_bytes_and_revision_unchanged(db: Path, monkeypatc
     _build(db, BEHIND)
     before = db.read_bytes()
 
-    def boom(staged: Path) -> str:
+    def boom(staged: Path, new_ledger: bool) -> str:
         raise RuntimeError("boom")
 
     monkeypatch.setattr(schema, "_upgrade_to_head", boom)

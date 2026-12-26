@@ -49,7 +49,7 @@ _GHOSTS: dict[str, dict[str, object]] = {
     "prices": {"price_date": TODAY, "price": Decimal(999)},
     "price_bindings": {"symbol": "GHOST"},
     "settings": {"value": "ghost"},
-    "sampling_rule_lists": {"rules": "mid-month: day 3; salary: day 4"},
+    "sampling_rule_lists": {"rules": "mid-month: day 3; mid-month: day 4"},
     "calendar_entries": {"effective_from": date(2026, 2, 1), "code": "DE-HB"},
     "payday_entries": {"effective_from": date(2026, 2, 1), "rule": "last thu", "employer": "Ghost GmbH"},
     "cap_entries": {"effective_from": date(2026, 6, 10), "amount": Decimal(1), "rule": "day 1"},

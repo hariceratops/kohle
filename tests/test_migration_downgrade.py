@@ -6,6 +6,7 @@ thing under test is the migration script — the one piece of the schema that
 review found it broken in two ways at once.
 """
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,12 +14,17 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from click.testing import CliRunner
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from kohle.app.cli.cli import cli
+from kohle.db.connection import make_engine, make_session_factory
 from kohle.db.schema import alembic_config
 from kohle.domain.models import START, CalendarEntry
+from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.use_cases.operations import Redo, Undo
+from kohle.use_cases.sampling import Role, current_sampling_rules
 
 # The revision each migration under test replaced. Downgrading *to* one is what
 # undoes the migration above it, and unlike "-1" it keeps meaning that as newer
@@ -50,6 +56,14 @@ def migrated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tup
     monkeypatch.setenv("KOHLE_DB", str(db))
     config = alembic_config()
     command.upgrade(config, "head")
+    # Head is the end of the chain, but most tests here walk back down it: undo
+    # what 186 added (the converted payday entry and the stripped salary item),
+    # so that older downgrades see the ledger they were written for.
+    _exec(
+        db,
+        "DELETE FROM payday_entries",
+        f"UPDATE sampling_rule_lists SET rules = '{_DEFAULT_RULES}'",
+    )
     yield config, db
 
 
@@ -440,8 +454,11 @@ def _rule_lists(db: Path) -> list[tuple[str]]:
     return rows
 
 
-def test_sampling_rule_lists_upgrade_seeds_the_default(migrated_db) -> None:
-    _, db = migrated_db
+def test_sampling_rule_lists_upgrade_seeds_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    command.upgrade(alembic_config(), "f6b2d4c8e013")
 
     assert _rule_lists(db) == [(_DEFAULT_RULES,)]
 
@@ -453,7 +470,7 @@ def test_sampling_rule_lists_round_trips_with_only_the_default(migrated_db) -> N
     assert "sampling_rule_lists" not in _tables(db)
 
     command.upgrade(config, "head")
-    assert _rule_lists(db) == [(_DEFAULT_RULES,)]
+    assert _rule_lists(db) == [("mid-month: day 15",)]
 
 
 @pytest.mark.parametrize(
@@ -653,6 +670,7 @@ def test_rule_conditions_round_trip_when_every_rule_is_a_plain_pattern(before_ru
     config, db = before_rule_conditions
     _seed_old_rules(db)
     command.upgrade(config, "head")
+    _exec(db, "DELETE FROM payday_entries")
 
     command.downgrade(config, BEFORE_RULE_CONDITIONS)
 
@@ -856,6 +874,7 @@ def test_a_group_recorded_before_the_upgrade_is_undone_after_it_and_restores_a_d
 def test_calendar_codes_downgrade_round_trips_rows_trail_and_index(before_calendar_codes) -> None:
     config, db = before_calendar_codes
     command.upgrade(config, "head")
+    _exec(db, "DELETE FROM payday_entries")
 
     command.downgrade(config, BEFORE_CALENDAR_CODES)
 
@@ -940,3 +959,236 @@ def test_payday_entries_downgrade_refuses_a_row_live_or_soft_deleted(migrated_db
         command.downgrade(config, BEFORE_PAYDAY_ENTRIES)
 
     assert "payday_entries" in _tables(db), "refusal must leave the table in place"
+
+
+# 186: the salary rule becomes the start payday entry.
+
+BEFORE_SAMPLING_WITHOUT_SALARY = "c9e3a5f1b872"
+_ONLY_MID_MONTH = "mid-month: day 15"
+
+
+@pytest.fixture
+def before_salary_strip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+    return config, db
+
+
+def _set_list(db: Path, rules: str) -> None:
+    _exec(db, f"UPDATE sampling_rule_lists SET rules = '{rules}'")
+
+
+def _payday_rows(db: Path) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT effective_from, rule, employer, deleted_at FROM payday_entries ORDER BY id"
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def test_a_salary_rule_becomes_the_start_payday_and_leaves_the_list(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_the_converted_rule_is_the_canonical_text(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary:   last   workday ")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+
+
+def test_an_unreadable_salary_rule_is_dropped_with_no_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: fortnightly")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == []
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_two_salary_items_are_both_dropped_with_no_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: last workday; salary: day 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == []
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_a_live_start_payday_is_kept_and_no_second_entry_is_made(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule, employer) VALUES ('0001-01-01', 'day 28', 'Acme')")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "day 28", "Acme", None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_a_dated_only_payday_history_gains_the_start_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-02-01', 'last thu')")
+
+    command.upgrade(config, "head")
+
+    assert sorted(_payday_rows(db)) == [
+        ("0001-01-01", "last workday", None, None),
+        ("2027-02-01", "last thu", None, None),
+    ]
+
+
+def test_a_soft_deleted_start_payday_does_not_block_the_conversion(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, deleted_at) "
+        "VALUES ('0001-01-01', 'day 28', '2026-01-01 10:00:00')",
+    )
+
+    command.upgrade(config, "head")
+
+    assert [r[:2] for r in _payday_rows(db) if r[3] is None] == [("0001-01-01", "last workday")]
+
+
+def test_a_salary_only_list_becomes_the_payday_and_the_mid_month_list(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "salary: workday 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_every_row_is_stripped_and_an_old_sampling_group_undone_exposes_a_salary_free_list(
+    before_salary_strip,
+) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: last workday")
+    _exec(
+        db,
+        "INSERT INTO sampling_rule_lists (id, rules) VALUES (2, 'salary: day 25; mid-month: day 10')",
+        "INSERT INTO sampling_rule_lists (id, rules, deleted_at) VALUES (3, 'salary: day 26', '2026-01-01 10:00:00')",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (1, '2026-01-01 10:00:00', 'net-worth-sampling set salary: day 25; mid-month: day 10', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action) "
+        "VALUES (1, 'sampling_rule_lists', 2, 'create')",
+    )
+
+    command.upgrade(config, "head")
+
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,), ("mid-month: day 10",), (_ONLY_MID_MONTH,)]
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with Session(engine) as session:
+            Undo(session).execute(1).unwrap()
+        with Session(engine) as session:
+            ctx = DbTransactionContext(session)
+            current = current_sampling_rules(ctx).unwrap()
+            assert [r.role for r in current] == [Role.mid_month]
+    finally:
+        engine.dispose()
+
+
+def test_a_new_ledger_built_by_init_holds_the_mid_month_list_and_no_payday(
+    write_init_toml, run_init
+) -> None:
+    write_init_toml('workday-calendar = "DE-BY"\n')
+
+    assert run_init().exit_code == 0
+
+    db = Path(os.environ["KOHLE_DB"])
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+    assert _payday_rows(db) == []
+    result = CliRunner().invoke(
+        cli, ["report", "net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"]
+    )
+    assert result.exit_code == 0, result.output
+    assert [ln.split()[0] for ln in result.output.splitlines()[2:-1]] == ["2026-10-15", "2026-10-31"]
+    assert result.output.splitlines()[-1].endswith('`kohle-cli payday set --from start "<rule>"`')
+
+
+def test_plain_upgrade_without_the_attribute_converts_the_seeded_default(before_salary_strip) -> None:
+    config, db = before_salary_strip
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_the_converted_entry_has_no_group_and_a_replacing_set_is_one_update_group_undone_to_it(
+    before_salary_strip, tmp_path: Path
+) -> None:
+    config, db = before_salary_strip
+    command.upgrade(config, "head")
+    conn = sqlite3.connect(db)
+    groups_before = conn.execute("SELECT COUNT(*) FROM operation_groups").fetchone()[0]
+    conn.close()
+    session_factory = make_session_factory(make_engine(f"sqlite:///{db}"))
+
+    result = CliRunner().invoke(cli, ["payday", "set", "--from", "start", "last thu"], obj=session_factory)
+
+    assert result.exit_code == 0, result.output
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT o.action, o.field, o.state, o.after_state FROM operations o "
+        "JOIN operation_groups g ON g.id = o.group_id WHERE g.label LIKE 'payday set%'"
+    ).fetchall()
+    groups_after = conn.execute("SELECT COUNT(*) FROM operation_groups").fetchone()[0]
+    conn.close()
+    assert groups_before == 0
+    assert groups_after == 1
+    assert rows == [("update", "rule", "last workday", "last thu")]
+    undone = CliRunner().invoke(cli, ["undo"], obj=session_factory)
+    assert undone.exit_code == 0, undone.output
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+
+
+def test_downgrade_appends_the_start_rule_to_the_current_list_and_keeps_the_payday_entries(
+    before_salary_strip,
+) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+
+    assert _rule_lists(db) == [("mid-month: day 15; salary: workday 25",)]
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+
+
+def test_upgrade_downgrade_upgrade_ends_where_the_first_upgrade_did(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+    command.upgrade(config, "head")
+    first = (_rule_lists(db), _payday_rows(db))
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+    command.upgrade(config, "head")
+
+    assert (_rule_lists(db), _payday_rows(db)) == first
+
+
+def test_downgrade_with_no_start_payday_appends_nothing(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: fortnightly")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]

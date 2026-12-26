@@ -263,6 +263,7 @@ def test_one_ledger_carries_on_across_a_move_abroad_by_a_dated_entry(session_fac
     runner = _unset_state_ledger(session_factory)
     assert _invoke(session_factory, "set", "--from", "start", "DE-BY").exit_code == 0
     assert _invoke(session_factory, "set", "--from", "2027-01-01", "FR-75").exit_code == 0
+    assert runner.invoke(cli, ["payday", "set", "--from", "start", "last workday"], obj=session_factory).exit_code == 0
 
     def salary_days(year: int) -> list[str]:
         result = runner.invoke(

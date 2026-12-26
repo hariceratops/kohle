@@ -123,11 +123,11 @@ Now create it and look at the settings:
 <!-- docs: first-run uses ~/.config/kohle/init.toml -->
 ```console
 $ kohle-cli init
-Initialized ledger at ~/.local/share/kohle/kohle.db, revision c9e3a5f1b872
+Initialized ledger at ~/.local/share/kohle/kohle.db, revision d2f8b6a4c391
 $ kohle-cli setting list
 
 ledger:   ~/.local/share/kohle/kohle.db  (default)
-revision: c9e3a5f1b872
+revision: d2f8b6a4c391
 $ kohle-cli config list
 ledger.path = ~/.local/share/kohle/kohle.db  (default)
 ledger.mode = writer  (default)
@@ -137,7 +137,10 @@ file: ~/.config/kohle/config.toml (not found)
 
 `init` creates the ledger's directory, runs the packaged migrations and
 records the file's `workday-calendar` as the ledger's `start` calendar. It reads the
-file once, so editing it afterwards changes nothing. `kohle-cli setting list` shows
+file once, so editing it afterwards changes nothing. A new ledger has no payday: record it with
+`kohle-cli payday set --from start "<rule>"` (see [Budgeting](budgeting.md#payday)),
+and until then `kohle-cli report net-worth-history` shows its `mid-month` rows only
+and says so. `kohle-cli setting list` shows
 every setting (a fresh ledger has none), then the ledger path with how it was
 chosen, and its schema revision. The revision changes whenever kohle gains a
 migration, so yours may differ from the one shown here.
@@ -200,7 +203,7 @@ behind. On a ledger that is already current it only says so:
 
 ```console
 $ kohle-cli migrate
-ledger at ~/.local/share/kohle/kohle.db is already at revision c9e3a5f1b872
+ledger at ~/.local/share/kohle/kohle.db is already at revision d2f8b6a4c391
 ```
 
 The other outcomes cannot be shown from a fresh ledger:

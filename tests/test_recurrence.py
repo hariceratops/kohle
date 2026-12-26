@@ -194,11 +194,15 @@ def test_day_rules_never_import_the_holidays_package() -> None:
     code = (
         "import sys\n"
         "from datetime import date\n"
+        "from kohle.domain.models import START\n"
+        "from kohle.use_cases.payday import PaydayChange\n"
+        "from kohle.use_cases.recurrence import parse_recurrence\n"
         "from kohle.use_cases.sampling import parse_sampling_rules, sample_dates\n"
-        "rules = parse_sampling_rules('mid-month: day 15; salary: day 31').unwrap()\n"
+        "rules = parse_sampling_rules('mid-month: day 15').unwrap()\n"
+        "payday = [PaydayChange(START, parse_recurrence('day 31').unwrap())]\n"
         "def no_state(_):\n"
         "    raise AssertionError\n"
-        "sample_dates(rules, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
+        "sample_dates(rules, payday, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
         "print('holidays' in sys.modules)\n"
     )
 
@@ -351,10 +355,10 @@ def test_every_and_yearly_never_import_the_holidays_package() -> None:
         "from datetime import date\n"
         "from kohle.use_cases.sampling import parse_sampling_rules, sample_dates\n"
         "rules = parse_sampling_rules("
-        "'mid-month: every 2 weeks from 2026-01-02; salary: yearly 02-29').unwrap()\n"
+        "'mid-month: every 2 weeks from 2026-01-02; mid-month: yearly 02-29').unwrap()\n"
         "def no_state(_):\n"
         "    raise AssertionError\n"
-        "sample_dates(rules, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
+        "sample_dates(rules, [], no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
         "print('holidays' in sys.modules)\n"
     )
 

@@ -307,7 +307,7 @@ _COMMANDS: dict[str, list[str]] = {
     "spending-cap set": ["spending-cap", "set", "Groceries", "250", "day 1", "--from", "2026-03-01"],
     "spending-cap end": ["spending-cap", "end", "Groceries", "--from", "2026-05-01"],
     "workday-calendar set": ["workday-calendar", "set", "--from", "2026-03-01", "DE-NW"],
-    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: day 4; salary: workday 4"],
+    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: day 4; mid-month: workday 4"],
     "setting set": ["setting", "set", "shape", "round"],
     "price set-source": ["price", "set-source", "X2", "file", "X2"],
     "price fetch": ["price", "fetch"],

@@ -12,6 +12,7 @@ from typing import assert_never, overload
 from kohle.core.result import Result
 from kohle.domain.domain_errors import (
     HistoryError,
+    NoStartPayday,
     PositionsError,
     PriceError,
     ValuationError,
@@ -26,6 +27,7 @@ from kohle.services.account_services import (
 )
 from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.journal_services import account_lines_service
+from kohle.services.payday_services import list_payday_entries_service
 from kohle.services.price_services import price_bindings_service
 from kohle.services.unit_services import get_unit_by_identifier_service
 from kohle.use_cases.journal import (
@@ -38,6 +40,7 @@ from kohle.use_cases.journal import (
     net_worth_lines,
 )
 from kohle.use_cases.lots import FifoHolding, line_costs, replay_ledger
+from kohle.use_cases.payday import payday_history
 from kohle.use_cases.prices import Fresh, LatestClose, NoClose, Stale, latest_close
 from kohle.use_cases.sampling import Role, current_sampling_rules, sample_dates
 from kohle.use_cases.workday_calendar import calendar_lookup
@@ -439,7 +442,14 @@ class HistoryRow:
     report: ValuedNetWorthReport
 
 
-class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
+@dataclass(frozen=True, slots=True)
+class HistoryReport:
+    rows: list[HistoryRow]
+    # No payday entry starts at `start`: the rows hold no salary samples.
+    payday_missing: bool
+
+
+class NetWorthHistory(UnitOfWork[HistoryReport, HistoryError]):
     """Net worth at each sample date, valued by `valued_net_worth`'s rule as
     of that date. The lines load once, the fold runs once, and every close
     read shares the transaction."""
@@ -452,11 +462,20 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
         role: Role | None = None,
         *,
         calendars: Mapping[str, CalendarPlugin],
-    ) -> Result[list[HistoryRow], HistoryError]:
-        def use_case(ctx: DbTransactionContext) -> Result[list[HistoryRow], HistoryError]:
+    ) -> Result[HistoryReport, HistoryError]:
+        def use_case(ctx: DbTransactionContext) -> Result[HistoryReport, HistoryError]:
             rules_res = current_sampling_rules(ctx)
             if rules_res.is_err:
                 return Result.err(rules_res.unwrap_err())
+
+            payday_entries_res = list_payday_entries_service(ctx)
+            if payday_entries_res.is_err:
+                return Result.err(payday_entries_res.unwrap_err())
+            payday_res = payday_history(payday_entries_res.unwrap())
+            payday_missing = payday_res.is_err and isinstance(payday_res.unwrap_err(), NoStartPayday)
+            if payday_res.is_err and not payday_missing:
+                return Result.err(payday_res.unwrap_err())
+            history = [] if payday_missing else payday_res.unwrap()
 
             entries_res = list_calendar_entries_service(ctx)
             if entries_res.is_err:
@@ -475,7 +494,7 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
                 first_day = min(first, end)
             else:
                 first_day = start
-            samples = sample_dates(rules_res.unwrap(), lookup_res.unwrap(), first_day, end)
+            samples = sample_dates(rules_res.unwrap(), history, lookup_res.unwrap(), first_day, end)
             if role is not None:
                 # Filtering before the fold and valuation is safe: the fold is over a prefix.
                 samples = [s for s in samples if role in s.roles or s.on == end]
@@ -490,6 +509,6 @@ class NetWorthHistory(UnitOfWork[list[HistoryRow], HistoryError]):
                 if valued_res.is_err:
                     return Result.err(valued_res.unwrap_err())
                 rows.append(HistoryRow(sample.on, sample.roles, valued_res.unwrap()))
-            return Result.ok(rows)
+            return Result.ok(HistoryReport(rows, payday_missing))
 
         return self._run(use_case)

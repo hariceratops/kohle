@@ -30,7 +30,7 @@ def _close(session: Session, unit_id: int, on: date, price: str) -> None:
 
 
 @pytest.fixture
-def ledger(session: Session, people_root, start_state) -> dict:
+def ledger(session: Session, people_root, start_state, start_payday) -> dict:
     ctx = DbTransactionContext(session)
     checking = add_account_service(ctx, "Checking", AccountType.asset, "DE1").unwrap()
     depot = add_account_service(ctx, "Depot", AccountType.asset, "DE2").unwrap()
@@ -66,7 +66,7 @@ def _by_date(rows: list[HistoryRow]) -> dict[date, HistoryRow]:
 
 
 def test_a_line_on_a_sample_date_is_included_and_the_next_days_is_excluded(session: Session, ledger: dict) -> None:
-    rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap())
+    rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap().rows)
 
     # 2 X1 bought on the 15th: 1000 - 20 cash plus 2 * 12 at the 02-10 close.
     assert rows[date(2026, 2, 15)].report.at_cost.net_worth_at_cost == Decimal(1000)
@@ -79,7 +79,7 @@ def test_a_line_on_a_sample_date_is_included_and_the_next_days_is_excluded(sessi
 def test_a_close_is_never_a_later_one_and_is_marked_stale_relative_to_the_sample_date(
     session: Session, ledger: dict
 ) -> None:
-    rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 3, 10), 7, calendars=CALENDARS).unwrap())
+    rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 3, 10), 7, calendars=CALENDARS).unwrap().rows)
 
     # 02-27 (28 is a Saturday) is 17 days after the 02-10 close (stale), and the 03-05 close is later.
     feb_end = rows[date(2026, 2, 27)].report
@@ -104,7 +104,7 @@ def test_a_date_before_any_close_is_valued_at_cost_and_marked(session: Session, 
     session.commit()
     _close(session, sec.id, date(2026, 2, 1), "50")
 
-    jan = _by_date(NetWorthHistory(session).execute(None, date(2026, 1, 31), 7, calendars=CALENDARS).unwrap())[date(2026, 1, 15)]
+    jan = _by_date(NetWorthHistory(session).execute(None, date(2026, 1, 31), 7, calendars=CALENDARS).unwrap().rows)[date(2026, 1, 15)]
 
     assert [v.close for v in jan.report.own if v.balance.unit_identifier == "X1"] == [NoClose()]
     assert jan.report.net_worth_at_market == jan.report.at_cost.net_worth_at_cost == Decimal(0)
@@ -112,7 +112,7 @@ def test_a_date_before_any_close_is_valued_at_cost_and_marked(session: Session, 
 
 
 def test_the_default_start_is_the_earliest_entry(session: Session, ledger: dict) -> None:
-    rows = NetWorthHistory(session).execute(None, date(2026, 2, 28), 7, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(None, date(2026, 2, 28), 7, calendars=CALENDARS).unwrap().rows
 
     assert [r.on for r in rows] == [
         date(2026, 1, 15), date(2026, 1, 30), date(2026, 2, 15), date(2026, 2, 27), date(2026, 2, 28),
@@ -120,21 +120,21 @@ def test_the_default_start_is_the_earliest_entry(session: Session, ledger: dict)
 
 
 def test_a_past_to_ends_with_a_row_dated_to(session: Session, ledger: dict) -> None:
-    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 20), 7, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 20), 7, calendars=CALENDARS).unwrap().rows
 
     assert rows[-1].on == date(2026, 2, 20)
     assert rows[-1].report.net_worth_at_market == Decimal(970 + 3 * 12)
 
 
 def test_an_empty_ledger_gives_one_row_dated_to(session: Session, people_root, start_state) -> None:
-    rows = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap().rows
 
     assert [r.on for r in rows] == [TODAY]
     assert rows[0].report.net_worth_at_market == 0
 
 
 def test_the_last_row_at_today_equals_valued_net_worth(session: Session, ledger: dict) -> None:
-    last = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap()[-1]
+    last = NetWorthHistory(session).execute(None, TODAY, 7, calendars=CALENDARS).unwrap().rows[-1]
     now = ValuedNetWorth(session).execute(TODAY, 7).unwrap()
 
     assert last.on == TODAY
@@ -156,7 +156,7 @@ def test_the_salary_day_row_is_dated_the_working_day_and_includes_that_days_line
     ]).unwrap()
     session.commit()
 
-    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap().rows
     by_date = _by_date(rows)
 
     assert [r.on for r in rows] == [date(2026, 2, 15), date(2026, 2, 27), date(2026, 2, 28)]
@@ -165,32 +165,30 @@ def test_the_salary_day_row_is_dated_the_working_day_and_includes_that_days_line
 
 
 def test_role_keeps_only_that_roles_rows_and_the_to_row(session: Session, ledger: dict) -> None:
-    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, Role.salary, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, Role.salary, calendars=CALENDARS).unwrap().rows
 
     assert [r.on for r in rows] == [date(2026, 2, 27), date(2026, 2, 28)]
 
 
 def test_role_keeps_the_to_row_when_it_is_a_sample_date_of_the_other_role(session: Session, ledger: dict) -> None:
-    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 15), 7, Role.salary, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 15), 7, Role.salary, calendars=CALENDARS).unwrap().rows
 
     assert [(r.on, r.roles) for r in rows] == [(date(2026, 2, 15), (Role.mid_month,))]
 
 
 def test_a_filtered_row_has_the_same_figures_as_unfiltered(session: Session, ledger: dict) -> None:
-    all_rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap())
-    kept = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, Role.salary, calendars=CALENDARS).unwrap()
+    all_rows = _by_date(NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, calendars=CALENDARS).unwrap().rows)
+    kept = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 28), 7, Role.salary, calendars=CALENDARS).unwrap().rows
 
     assert all(r == all_rows[r.on] for r in kept)
 
 
-def test_a_row_listing_both_roles_matches_either(session: Session, ledger: dict) -> None:
-    from kohle.domain.models import SamplingRuleList
-
-    session.add(SamplingRuleList(rules="mid-month: day 15; salary: day 15"))
+def test_a_row_listing_both_roles_matches_either(session: Session, ledger: dict, start_payday) -> None:
+    start_payday.rule = "day 15"
     session.commit()
 
     for role in Role:
-        rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 20), 7, role, calendars=CALENDARS).unwrap()
+        rows = NetWorthHistory(session).execute(date(2026, 2, 1), date(2026, 2, 20), 7, role, calendars=CALENDARS).unwrap().rows
         assert [(r.on, r.roles) for r in rows] == [
             (date(2026, 2, 15), (Role.mid_month, Role.salary)),
             (date(2026, 2, 20), ()),
@@ -212,12 +210,14 @@ def test_a_history_with_only_dated_entries_is_refused(session: Session, people_r
     assert isinstance(err, NoStartCalendar)
 
 
-def test_holiday_shifts_use_the_state_in_force_on_each_rules_date(session: Session, people_root, start_state) -> None:
+def test_holiday_shifts_use_the_state_in_force_on_each_rules_date(
+    session: Session, people_root, start_state, start_payday
+) -> None:
     session.add(CalendarEntry(effective_from=date(2026, 1, 1), code="DE-NI"))
     session.commit()
 
-    rows = NetWorthHistory(session).execute(date(2025, 10, 1), date(2025, 10, 31), 7, Role.salary, calendars=CALENDARS).unwrap()
-    later = NetWorthHistory(session).execute(date(2028, 10, 1), date(2028, 10, 31), 7, Role.salary, calendars=CALENDARS).unwrap()
+    rows = NetWorthHistory(session).execute(date(2025, 10, 1), date(2025, 10, 31), 7, Role.salary, calendars=CALENDARS).unwrap().rows
+    later = NetWorthHistory(session).execute(date(2028, 10, 1), date(2028, 10, 31), 7, Role.salary, calendars=CALENDARS).unwrap().rows
 
     assert [r.on for r in rows] == [date(2025, 10, 31)]
     assert [r.on for r in later] == [date(2028, 10, 30), date(2028, 10, 31)]

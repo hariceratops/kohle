@@ -22,9 +22,17 @@ def _history(runner: CliRunner, session_factory, *args: str):
     return runner.invoke(cli, ["report", "net-worth-history", *args], obj=session_factory)
 
 
+def _paid_ledger(session_factory, rule: str = "last workday") -> CliRunner:
+    """A new ledger has no payday, so a test that expects salary rows records one."""
+    runner = _ledger(session_factory)
+    result = runner.invoke(cli, ["payday", "set", "--from", "start", rule], obj=session_factory)
+    assert result.exit_code == 0, result.output
+    return runner
+
+
 def test_the_role_column_lists_roles_and_leaves_the_non_sample_to_row_empty(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 11, 20))
-    runner = _ledger(session_factory)
+    runner = _paid_ledger(session_factory)
 
     result = _history(runner, session_factory, "--from", "2026-10-01", "--to", "2026-11-10")
 
@@ -37,9 +45,9 @@ def test_the_role_column_lists_roles_and_leaves_the_non_sample_to_row_empty(sess
 
 def test_a_date_reached_by_several_roles_is_one_row_listing_every_role(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 11, 20))
-    runner = _ledger(session_factory)
+    runner = _paid_ledger(session_factory, "day 15")
     with session_factory() as session:
-        session.add(SamplingRuleList(rules="salary: day 15; mid-month: day 15"))
+        session.add(SamplingRuleList(rules="mid-month: day 15"))
         session.commit()
 
     result = _history(runner, session_factory, "--from", "2026-10-01", "--to", "2026-10-15")
@@ -53,9 +61,9 @@ def test_a_date_reached_by_several_roles_is_one_row_listing_every_role(session_f
 
 def test_the_highest_id_rule_list_is_the_one_in_force(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 11, 20))
-    runner = _ledger(session_factory)
+    runner = _paid_ledger(session_factory, "last day")
     with session_factory() as session:
-        session.add(SamplingRuleList(rules="salary: day 25"))
+        session.add(SamplingRuleList(rules="mid-month: day 25"))
         session.commit()
 
     result = _history(runner, session_factory, "--from", "2026-10-01", "--to", "2026-10-31")
@@ -65,7 +73,7 @@ def test_the_highest_id_rule_list_is_the_one_in_force(session_factory, monkeypat
 
 def test_role_filters_rows_and_always_shows_the_to_row(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2026, 11, 20))
-    runner = _ledger(session_factory)
+    runner = _paid_ledger(session_factory)
 
     result = _history(runner, session_factory, "--from", "2026-10-01", "--to", "2026-10-15", "--role", "salary")
 
@@ -131,28 +139,29 @@ def test_list_sampling_rules_prints_exactly_the_canonical_line_and_records_nothi
     runner = CliRunner()
     before = _counts(session_factory)
 
-    assert _list(runner, session_factory) == "mid-month: day 15; salary: last workday\n"
+    assert _list(runner, session_factory) == "mid-month: day 15\n"
     assert _counts(session_factory) == before
 
 
 def test_set_accepts_last_weekday(session_factory) -> None:
     runner = CliRunner()
 
-    result = _set(runner, session_factory, "mid-month: day 15; salary: last thu")
+    result = _set(runner, session_factory, "mid-month: day 15; mid-month: last thu")
 
     assert result.exit_code == 0, result.output
-    assert _list(runner, session_factory) == "mid-month: day 15; salary: last thu\n"
+    assert _list(runner, session_factory) == "mid-month: day 15; mid-month: last thu\n"
 
 
 @pytest.mark.parametrize(
     ("rules", "bad_part", "choice"),
     [
-        ("salary: day 32", "day 32'", "day N with N from 1 to 31"),
-        ("pay: day 15", "'pay'", "mid-month, salary"),
-        ("day 15", "'day 15'", "mid-month or salary"),
-        ("", "no sampling rules", "mid-month, salary"),
-        (";", "no sampling rules", "mid-month, salary"),
-        ("mid-month: day 15; salary: last friday", "last friday", "last <weekday> with a weekday mon, tue"),
+        ("mid-month: day 32", "day 32'", "day N with N from 1 to 31"),
+        ("pay: day 15", "'pay'", "roles: mid-month"),
+        ("day 15", "'day 15'", "role mid-month"),
+        ("", "no sampling rules", "role mid-month"),
+        (";", "no sampling rules", "role mid-month"),
+        ("mid-month: day 15; mid-month: last friday", "last friday", "last <weekday> with a weekday mon, tue"),
+        ("mid-month: day 15; salary: last workday", "salary rows", "kohle-cli payday set --from"),
     ],
 )
 def test_a_failed_set_names_the_bad_part_and_changes_nothing(session_factory, rules, bad_part, choice) -> None:
@@ -172,11 +181,11 @@ def test_set_replaces_the_list_in_canonical_form_as_one_audited_create(session_f
     runner = CliRunner()
     before = _counts(session_factory)
 
-    result = _set(runner, session_factory, "salary:last  day ; mid-month: day 05;")
+    result = _set(runner, session_factory, "mid-month:last  day ; mid-month: day 05;")
 
     assert result.exit_code == 0, result.output
-    assert result.output == "Set sampling rules to salary: last day; mid-month: day 5\n"
-    assert _list(runner, session_factory) == "salary: last day; mid-month: day 5\n"
+    assert result.output == "Set sampling rules to mid-month: last day; mid-month: day 5\n"
+    assert _list(runner, session_factory) == "mid-month: last day; mid-month: day 5\n"
     with session_factory() as session:
         row = session.scalars(select(SamplingRuleList).order_by(SamplingRuleList.id.desc())).first()
         op = session.scalars(select(Operation).order_by(Operation.id.desc())).first()
@@ -186,10 +195,10 @@ def test_set_replaces_the_list_in_canonical_form_as_one_audited_create(session_f
 
 def test_an_identical_set_adds_no_group(session_factory) -> None:
     runner = CliRunner()
-    assert _set(runner, session_factory, "salary: last day").exit_code == 0
+    assert _set(runner, session_factory, "mid-month: last day").exit_code == 0
     before = _counts(session_factory)
 
-    result = _set(runner, session_factory, "salary: last day")
+    result = _set(runner, session_factory, "mid-month: last day")
 
     assert result.exit_code == 0
     assert _counts(session_factory) == before
@@ -198,13 +207,13 @@ def test_an_identical_set_adds_no_group(session_factory) -> None:
 def test_a_role_may_repeat(session_factory) -> None:
     runner = CliRunner()
 
-    assert _set(runner, session_factory, "salary: last workday; salary: day 15").exit_code == 0
-    assert _list(runner, session_factory) == "salary: last workday; salary: day 15\n"
+    assert _set(runner, session_factory, "mid-month: last workday; mid-month: day 15").exit_code == 0
+    assert _list(runner, session_factory) == "mid-month: last workday; mid-month: day 15\n"
 
 
 def test_listing_leaves_no_group_after_a_set(session_factory) -> None:
     runner = CliRunner()
-    assert _set(runner, session_factory, "salary: last day").exit_code == 0
+    assert _set(runner, session_factory, "mid-month: last day").exit_code == 0
     before = _counts(session_factory)
 
     _list(runner, session_factory)
@@ -213,15 +222,15 @@ def test_listing_leaves_no_group_after_a_set(session_factory) -> None:
 
 
 def _sample_months(output: str) -> list[str]:
-    return [ln.split()[0][:7] for ln in output.splitlines()[2:]]
+    return [ln.split()[0][:7] for ln in output.splitlines()[2:] if ln[:1].isdigit()]
 
 
 @pytest.mark.parametrize(
     ("rules", "to", "last_row_is_to"),
     [
-        ("salary: day 25", "2026-10-31", True),
-        ("salary: workday 25", "2026-10-31", True),
-        ("salary: last day", "2026-10-31", False),
+        ("mid-month: day 25", "2026-10-31", True),
+        ("mid-month: workday 25", "2026-10-31", True),
+        ("mid-month: last day", "2026-10-31", False),
     ],
 )
 def test_one_sample_row_per_month_plus_the_to_row(session_factory, monkeypatch, rules, to, last_row_is_to) -> None:
@@ -236,8 +245,9 @@ def test_one_sample_row_per_month_plus_the_to_row(session_factory, monkeypatch, 
     samples = months[:-1] if last_row_is_to else months
     assert samples == [f"2026-{m:02d}" for m in range(1, 11)]
     if last_row_is_to:
-        assert result.output.splitlines()[-1].split()[0] == to
-        assert result.output.splitlines()[-1].split()[-1] == "-"
+        last = [ln for ln in result.output.splitlines() if ln[:1].isdigit()][-1]
+        assert last.split()[0] == to
+        assert last.split()[-1] == "-"
 
 
 def test_set_and_list_never_touch_prices_or_plugins(session_factory, monkeypatch) -> None:
@@ -248,7 +258,7 @@ def test_set_and_list_never_touch_prices_or_plugins(session_factory, monkeypatch
     runner = CliRunner()
     before = _counts(session_factory)[2]
 
-    assert _set(runner, session_factory, "salary: last day").exit_code == 0
+    assert _set(runner, session_factory, "mid-month: last day").exit_code == 0
     _list(runner, session_factory)
 
     assert _counts(session_factory)[2] == before
@@ -368,7 +378,7 @@ def test_from_is_required(session_factory) -> None:
 
 def test_a_dated_move_alters_only_samples_from_its_date(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2028, 11, 20))
-    runner = _ledger(session_factory)
+    runner = _paid_ledger(session_factory)
     args = ["--from", "2025-10-01", "--to", "2028-10-31", "--role", "salary"]
 
     def salary_days() -> list[str]:

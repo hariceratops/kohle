@@ -2038,6 +2038,7 @@ def report_net_worth_history_cmd(make_session, start, end, role: str | None, max
     )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
+    report = res.unwrap()
     rows = [
         {
             "date": r.on,
@@ -2046,9 +2047,14 @@ def report_net_worth_history_cmd(make_session, start, end, role: str | None, max
             "estimated": f"{r.report.estimates.estimated} of {r.report.estimates.holdings}",
             "role": ", ".join(role.value for role in r.roles) or None,
         }
-        for r in res.unwrap()
+        for r in report.rows
     ]
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
+    if report.payday_missing:
+        click.echo(
+            "No salary rows: no payday is recorded from the start; "
+            'add one with `kohle-cli payday set --from start "<rule>"`'
+        )
 
 
 @report_group.command(name="budget", writes=False)

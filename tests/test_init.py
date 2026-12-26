@@ -322,7 +322,7 @@ def test_migration_refusal_is_reported_cleanly(write_init_toml, run_init, monkey
     write_init_toml('workday-calendar = "DE-BW"\n')
     db = Path(os.environ["KOHLE_DB"])
 
-    def refuse(staged: Path) -> str:
+    def refuse(staged: Path, new_ledger: bool) -> str:
         raise RuntimeError("refused")
 
     monkeypatch.setattr(schema, "_upgrade_to_head", refuse)

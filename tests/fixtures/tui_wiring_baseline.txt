@@ -98,6 +98,10 @@ from        calendar
 start       DE-BY
 2026-03-01  DE-NW
 
+$ payday set --from start last workday
+[exit 0]
+Set payday from start: last workday
+
 $ setting list
 [exit 0]
 
@@ -166,19 +170,19 @@ Rent       2026-05-01    -     no cap
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 15; salary: last workday
+mid-month: day 15
 
-$ net-worth-sampling set mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10
 [exit 0]
-Set sampling rules to mid-month: day 10; salary: last workday
+Set sampling rules to mid-month: day 10
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 10; salary: last workday
+mid-month: day 10
 
-$ net-worth-sampling set mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15
 [exit 0]
-Set sampling rules to mid-month: day 15; salary: last workday
+Set sampling rules to mid-month: day 15
 
 $ plugin list
 [exit 0]
@@ -1045,7 +1049,7 @@ $ history
 
 $ undo
 [exit 0]
-Undid group 47: ledger-entries set-description 1: salary → pay day
+Undid group 48: ledger-entries set-description 1: salary → pay day
 
 $ undo 9999
 [exit 1]
@@ -1053,7 +1057,7 @@ Error: No group 9999
 
 $ redo
 [exit 0]
-Redid group 47: ledger-entries set-description 1: salary → pay day
+Redid group 48: ledger-entries set-description 1: salary → pay day
 
 $ redo
 [exit 1]
@@ -1061,55 +1065,55 @@ Error: Nothing to redo
 
 $ undo
 [exit 0]
-Undid group 47: ledger-entries set-description 1: salary → pay day
+Undid group 48: ledger-entries set-description 1: salary → pay day
 
 $ undo
 [exit 0]
-Undid group 46: account move Holiday: Savings → -
+Undid group 47: account move Holiday: Savings → -
 
 $ undo
 [exit 0]
-Undid group 45: account set-iban Depot: - → not-an-iban
+Undid group 46: account set-iban Depot: - → not-an-iban
 
 $ undo
 [exit 0]
-Undid group 44: account set-iban Depot: DE44500105175407324931 → -
+Undid group 45: account set-iban Depot: DE44500105175407324931 → -
 
 $ undo
 [exit 0]
-Undid group 43: account set-iban Depot: - → DE44500105175407324931
+Undid group 44: account set-iban Depot: - → DE44500105175407324931
 
 $ undo
 [exit 0]
-Undid group 42: account rename Rent → Housing
+Undid group 43: account rename Rent → Housing
 
 $ undo
 [exit 0]
-Undid group 41: price fetch (2 closes)
+Undid group 42: price fetch (2 closes)
 
 $ undo
 [exit 0]
-Undid group 40: price set-source X2 file X2
+Undid group 41: price set-source X2 file X2
 
 $ undo
 [exit 0]
-Undid group 39: price set-source X1 file X1
+Undid group 40: price set-source X1 file X1
 
 $ undo
 [exit 0]
-Undid group 38: ledger-entries unsplit 11
+Undid group 39: ledger-entries unsplit 11
 
 $ undo
 [exit 0]
-Undid group 37: ledger-entries split 11 (1 shares)
+Undid group 38: ledger-entries split 11 (1 shares)
 
 $ undo
 [exit 0]
-Undid group 36: ledger-entries reclassify 10 → Rent
+Undid group 37: ledger-entries reclassify 10 → Rent
 
 $ redo
 [exit 0]
-Redid group 36: ledger-entries reclassify 10 → Rent
+Redid group 37: ledger-entries reclassify 10 → Rent
 
 $ history
 [exit 0]

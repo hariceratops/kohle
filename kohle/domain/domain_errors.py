@@ -1050,7 +1050,7 @@ class SamplingError(Exception):
 
 class EmptySamplingRules(SamplingError):
     def __str__(self) -> str:
-        return 'no sampling rules given; write "<role>: <rule>; …" with roles mid-month, salary'
+        return 'no sampling rules given; write "<role>: <rule>; …" with role mid-month'
 
 
 class InvalidRole(SamplingError):
@@ -1061,8 +1061,20 @@ class InvalidRole(SamplingError):
 
     def __str__(self) -> str:
         if self.role is None:
-            return f'{self.item!r} has no role; write "<role>: <rule>" with role mid-month or salary'
-        return f"unknown role {self.role!r} in {self.item!r}; roles: mid-month, salary"
+            return f'{self.item!r} has no role; write "<role>: <rule>" with role mid-month'
+        return f"unknown role {self.role!r} in {self.item!r}; roles: mid-month"
+
+
+class SalaryIsPayday(SamplingError):
+    def __init__(self, item: str) -> None:
+        super().__init__()
+        self.item = item
+
+    def __str__(self) -> str:
+        return (
+            "the salary rows are taken on each payday, not from the sampling list; "
+            'set payday with `kohle-cli payday set --from <start|YYYY-MM-DD> "<rule>"`'
+        )
 
 
 SamplingRulesError = SamplingError | InvalidRecurrence
@@ -1156,7 +1168,7 @@ class MissingInitKeys(InitFileError):
         return f"missing {', '.join(self.keys)}"
 
 
-HistoryError = ValuationError | SamplingRulesError | CalendarError
+HistoryError = ValuationError | SamplingRulesError | CalendarError | PaydayError
 
 
 class CapError(Exception):

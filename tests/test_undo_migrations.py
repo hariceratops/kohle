@@ -18,7 +18,7 @@ BEFORE_LABELS = "a9d3c7e1b406"
 OPERATION_LABELS = "c4f8a2d19e73"
 LIVE_UNIQUENESS = "d9b3f6a1c824"
 LIVE_LEDGER = "e6c1b8d4a357"
-PAYDAY_ENTRIES = "c9e3a5f1b872"
+SAMPLING_WITHOUT_SALARY = "d2f8b6a4c391"
 
 # One row per table migration b touches, and each unique key it holds. The
 # values avoid what the earlier migrations seed.
@@ -123,7 +123,7 @@ def old_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, objec
 
 
 def test_head_is_pinned() -> None:
-    assert HEAD_REVISION == PAYDAY_ENTRIES
+    assert HEAD_REVISION == SAMPLING_WITHOUT_SALARY
 
 
 def test_existing_groups_come_out_unlabelled_and_not_undoable_and_the_columns_round_trip(old_db) -> None:

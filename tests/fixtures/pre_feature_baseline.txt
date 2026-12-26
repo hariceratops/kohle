@@ -98,6 +98,10 @@ from        calendar
 start       DE-BY
 2026-03-01  DE-NW
 
+$ payday set --from start last workday
+[exit 0]
+Set payday from start: last workday
+
 $ setting list
 [exit 0]
 
@@ -166,19 +170,19 @@ Rent       2026-05-01    -     no cap
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 15; salary: last workday
+mid-month: day 15
 
-$ net-worth-sampling set mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10
 [exit 0]
-Set sampling rules to mid-month: day 10; salary: last workday
+Set sampling rules to mid-month: day 10
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 10; salary: last workday
+mid-month: day 10
 
-$ net-worth-sampling set mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15
 [exit 0]
-Set sampling rules to mid-month: day 15; salary: last workday
+Set sampling rules to mid-month: day 15
 
 $ plugin list
 [exit 0]
