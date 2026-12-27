@@ -1192,3 +1192,111 @@ def test_downgrade_with_no_start_payday_appends_nothing(before_salary_strip) -> 
     command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
 
     assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+# 188: the salary account on a payday entry.
+
+BEFORE_PAYDAY_ACCOUNT = "d2f8b6a4c391"
+_INCOME_ACCOUNT = (
+    "INSERT INTO accounts (id, name, type, iban, parent_id, created_at) "
+    "VALUES (2, 'Salary', 'income', NULL, NULL, '2026-01-01')"
+)
+
+
+@pytest.fixture
+def before_payday_account(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_PAYDAY_ACCOUNT)
+    return config, db
+
+
+def _payday_index_sql(db: Path) -> str:
+    conn = sqlite3.connect(db)
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'uq_payday_entry_effective_from'").fetchone()[0]
+    conn.close()
+    return sql
+
+
+def test_payday_account_upgrade_keeps_rows_rule_only_with_a_foreign_key_and_the_partial_index(
+    before_payday_account,
+) -> None:
+    config, db = before_payday_account
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, employer) VALUES ('2026-03-01', 'last workday', 'Acme')",
+    )
+
+    command.upgrade(config, "head")
+
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT effective_from, rule, employer, account_id FROM payday_entries ORDER BY id").fetchall() == [
+        ("0001-01-01", "last workday", None, None), ("2026-03-01", "last workday", "Acme", None),
+    ]
+    fks = conn.execute("PRAGMA foreign_key_list(payday_entries)").fetchall()
+    conn.close()
+    assert [(r[2], r[3], r[4]) for r in fks] == [("accounts", "account_id", "id")]
+    assert "deleted_at IS NULL" in _payday_index_sql(db)
+
+
+def test_payday_account_index_stays_unique_among_live_rows_only(before_payday_account) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, deleted_at) VALUES ('2027-01-01', 'day 1', '2026-01-01')",
+        "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 2')",
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 3')")
+
+
+def test_payday_account_downgrade_round_trips_when_no_account_was_ever_set(before_payday_account) -> None:
+    config, db = before_payday_account
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 1')")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)
+
+    conn = sqlite3.connect(db)
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(payday_entries)")}
+    conn.close()
+    assert "account_id" not in columns
+    assert _payday_rows(db)[-1] == ("2027-01-01", "day 1", None, None)
+    assert "deleted_at IS NULL" in _payday_index_sql(db)
+
+
+@pytest.mark.parametrize("deleted_at", ["NULL", "'2026-01-01 10:00:00'"])
+def test_payday_account_downgrade_refuses_while_an_entry_holds_an_account(before_payday_account, deleted_at) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        _INCOME_ACCOUNT,
+        "INSERT INTO payday_entries (effective_from, rule, account_id, deleted_at) "
+        f"VALUES ('2026-03-01', 'day 1', 2, {deleted_at})",
+    )
+
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)
+
+    conn = sqlite3.connect(db)
+    assert "account_id" in {r[1] for r in conn.execute("PRAGMA table_info(payday_entries)")}
+    conn.close()
+
+
+def test_payday_account_downgrade_refuses_on_an_account_id_trail_operation_alone(before_payday_account) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        "INSERT INTO operation_groups (id, created_at) VALUES (1, '2026-01-01 10:00:00')",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field) "
+        "VALUES (1, 'payday_entries', 1, 'update', 'account_id')",
+    )
+
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)

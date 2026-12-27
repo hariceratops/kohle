@@ -65,6 +65,7 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
         "net-worth-sampling list": ["net-worth-sampling", "list"],
         "workday-calendar list": ["workday-calendar", "list"],
         "payday list": ["payday", "list"],
+        "payday dates": ["payday", "dates"],
         "spending-cap list": ["spending-cap", "list"],
         "report budget": ["report", "budget"],
         "report spending": ["report", "spending"],
@@ -107,6 +108,7 @@ def live(write_init_toml, run_init) -> Path:
     for args in (
         ["account", "add", "Cash", "--type", "asset"],
         ["account", "add", "Groceries"],
+        ["payday", "set", "--from", "start", "day 25"],
         ["record", "2026-03-01", "Aldi", "80", "--from", "Cash", "--to", "Groceries"],
     ):
         result = _invoke(*args)

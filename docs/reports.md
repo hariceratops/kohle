@@ -416,7 +416,7 @@ is not supported yet.
 sampling rules, plus a final row dated `--to` when that is not itself a sample
 date. A fresh ledger samples the 15th, role `mid-month`, of each month. The role
 `salary` is taken on each payday of the [payday history](budgeting.md#payday),
-with the salary in: the balance at the end of that day. Record your payday
+with the salary in: the balance at the end of that day (`kohle-cli payday dates` lists them). Record your payday
 first, as the example does. Pass `--from` and `--to` to get the same rows
 whenever you run it:
 

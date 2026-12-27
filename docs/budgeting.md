@@ -107,9 +107,9 @@ Payday is one stored, dated rule. `kohle-cli payday set --from start|YYYY-MM-DD 
 the rule payday follows from a date, written in the same
 [rule vocabulary](reports.md#sampling-rules) as a cap, and `--employer NAME` adds a label that
 changes nothing. There is no `end`: an entry runs until the next entry starts, so changing employer
-is one more dated entry. Setting a date that already has an entry replaces it, employer included,
-so an omitted `--employer` clears the stored one. `kohle-cli payday list` shows the history,
-oldest first.
+is one more dated entry. Setting a date that already has an entry replaces it, employer and account
+included, so an omitted `--employer` or `--account` clears the stored one. `kohle-cli payday list`
+shows the history, oldest first, with the salary account or `-`.
 
 A payday of an entry is a date its rule lands on from its own date up to the day before the next
 entry's date. A shifting rule moves back to a working day under the
@@ -123,15 +123,63 @@ Set payday from start: last workday
 $ kohle-cli payday set --from 2027-02-01 "last thu" --employer "Acme GmbH"
 Set payday from 2027-02-01: last thu, employer Acme GmbH
 $ kohle-cli payday list
-from        rule          employer
-----------  ------------  ----------
-start       last workday  -
-2027-02-01  last thu      Acme GmbH
+from        rule          employer    account
+----------  ------------  ----------  ---------
+start       last workday  -           -
+2027-02-01  last thu      Acme GmbH   -
 ```
 
 Each write is an operation group labelled after the command, for example
 `payday set start last workday`, and `undo` and `redo` revert and re-apply it (see
 [Undo and redo](undo.md)).
+
+### The salary credit sets the payday
+
+The rule forecasts; the salary that was actually paid decides. `--account ACCOUNT` names the
+income account your salary is credited to, and it is stored on the dated entry, not in the
+per-device `config.toml`. The account must exist and be an income account other than
+`Unclassified Income`: classify the salary to an income account of its own first. A parent account
+is allowed and its whole subtree counts, so name the account that receives salary only, not a
+parent that also holds a bonus.
+
+Within an entry that has an account, every date on which that account (or its subtree) is credited
+is an observed payday, read from the live journal on every read; nothing is stored. A debit never
+makes a payday, and two credits on one day count once. Because a reclassification is a reversing
+pair dated the original entry's date, a credit moved from `Salary` to `Bonus` stops being a payday,
+and one still in `Unclassified Income` is not observed yet.
+
+Each credit stands for the rule date nearest to it, on either side (the earlier one when two are
+equally near). The first credit's date ends the fallback: rule dates before it are paydays, from
+then on only credits are, and a month with no credit is not filled in. Rule dates after the last
+credit's are forecasts, not paydays. An entry with no account, or with an account but no credit in
+its span, follows its rule alone. With `last workday` and calendar `DE-BY`, a credit on 22 December
+2026 stands for 30 December, and the next forecast is 29 January 2027, not 31 December.
+
+`kohle-cli payday dates [--from YYYY-MM-DD] [--to YYYY-MM-DD]` lists each payday with its source
+(`observed`, `rule` or `forecast`) and the rule date it stands for. `--to` defaults to today and
+`--from` to 1 January of `--to`'s year, and `--to` cannot be after today. A range that reaches today
+ends with the next expected date, as a `forecast`, which is overdue once it has passed with no
+credit.
+
+```console
+$ kohle-cli account add Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli account add Salary --type income
+Added account Salary (income) with id 3
+$ kohle-cli payday set --from start "last workday" --account Salary
+Set payday from start: last workday, account Salary
+$ kohle-cli record 2026-04-28 "Salary April" 2600 --from Salary --to Checking
+Recorded 2600 EUR: credited Salary, debited Checking
+$ kohle-cli record 2026-05-28 "Salary May" 2600 --from Salary --to Checking
+Recorded 2600 EUR: credited Salary, debited Checking
+$ kohle-cli payday dates --from 2026-03-01 --to 2026-06-17
+date        source    stands for
+----------  --------  ------------
+2026-03-31  rule      2026-03-31
+2026-04-28  observed  2026-04-30
+2026-05-28  observed  2026-05-29
+2026-06-30  forecast  2026-06-30
+```
 
 ## Periods
 

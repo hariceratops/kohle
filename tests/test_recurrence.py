@@ -3,6 +3,7 @@
 import calendar
 import subprocess
 import sys
+from bisect import bisect_left
 from collections.abc import Callable
 from datetime import date
 from itertools import pairwise
@@ -24,6 +25,7 @@ from kohle.use_cases.recurrence import (
     Yearly,
     occurrences,
     parse_recurrence,
+    previous_occurrence,
     render_recurrence,
 )
 
@@ -394,6 +396,35 @@ def test_the_month_based_kinds_equal_the_pre_rewrite_oracle() -> None:
         found = occurrences(rule, date(2000, 1, 1), date(2040, 12, 31), _history_state(history))
 
         assert " ".join(d.isoformat() for d in found) == dates, (history, text)
+
+
+def test_previous_occurrence_is_the_last_date_strictly_before_for_every_month_based_kind() -> None:
+    lines = (ROOT / "tests" / "fixtures" / "occurrences_monthly_kinds.txt").read_text().splitlines()
+
+    for line in lines:
+        history, text, dates = (part.strip() for part in line.split(" | "))
+        rule = parse_recurrence(text).unwrap()
+        state = _history_state(history)
+        found = [date.fromisoformat(d) for d in dates.split()]
+        for day in (date.fromordinal(n) for n in range(found[0].toordinal() + 1, date(2040, 12, 31).toordinal(), 3)):
+            expected = found[bisect_left(found, day) - 1]
+
+            assert previous_occurrence(rule, day, state) == expected, (history, text, day)
+
+
+@pytest.mark.parametrize(
+    ("text", "before", "expected"),
+    [
+        ("every 2 weeks from 2026-01-02", date(2026, 3, 1), date(2026, 2, 27)),
+        ("every 3 days from 2026-01-05", date(2026, 1, 8), date(2026, 1, 5)),
+        ("every 1 months from 2026-01-31", date(2026, 3, 1), date(2026, 2, 28)),
+        ("every 24 months from 2026-01-01", date(2028, 1, 1), date(2026, 1, 1)),
+        ("yearly 02-29", date(2027, 1, 1), date(2026, 2, 28)),  # clamped in a common year
+        ("yearly 12-25", date(2026, 12, 25), date(2025, 12, 25)),
+    ],
+)
+def test_previous_occurrence_of_the_fixed_step_kinds(text: str, before: date, expected: date) -> None:
+    assert previous_occurrence(parse_recurrence(text).unwrap(), before, _by) == expected
 
 
 @pytest.mark.parametrize(

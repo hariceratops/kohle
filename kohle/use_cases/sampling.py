@@ -90,7 +90,7 @@ def sample_dates(
     for rule in rules:
         for day in occurrences(rule.recurrence, start, end, calendar_on):
             roles_by_date.setdefault(day, set()).add(rule.role)
-    for day in paydays(payday_history, calendar_on, start, end):
+    for day in (p.on for p in paydays(payday_history, calendar_on, start, end)):
         roles_by_date.setdefault(day, set()).add(Role.salary)
     samples = [
         Sample(day, tuple(r for r in Role if r in roles_by_date[day])) for day in sorted(roles_by_date)

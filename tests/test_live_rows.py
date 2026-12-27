@@ -72,6 +72,7 @@ _READ_ARGV: list[list[str]] = [
     ["net-worth-sampling", "list"],
     ["workday-calendar", "list"],
     ["payday", "list"],
+    ["payday", "dates", "--from", "2026-01-01"],
     ["spending-cap", "list"],
     ["report", "budget", "--from", "2026-01-01"],
     ["report", "spending", "--from", "2026-01-01", "--to", "2026-01-31"],
@@ -103,7 +104,9 @@ def built(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch, pin_to
     monkeypatch.setitem(settings.SETTINGS, "colour", Result.ok)
     run_script(session_factory)
     # The oracle script has no payday write until 186, so the guard's ledger gets one here.
-    written = CliRunner().invoke(cli, ["payday", "set", "--from", "start", "last workday"], obj=session_factory)
+    written = CliRunner().invoke(
+        cli, ["payday", "set", "--from", "start", "last workday", "--account", "Salary"], obj=session_factory
+    )
     assert written.exit_code == 0, written.output
     pin_today(TODAY)
     return session_factory

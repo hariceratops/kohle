@@ -1142,7 +1142,26 @@ class NoStartPayday(PaydayError):
         )
 
 
-PaydayWriteError = PaydayError | InvalidRecurrence
+class NotASalaryAccount(PaydayError):
+    def __init__(self, name: str, problem: str, accepted: Sequence[str]) -> None:
+        super().__init__()
+        self.name = name
+        self.problem = problem
+        self.accepted = accepted
+
+    def __str__(self) -> str:
+        head = f"{self.name!r} cannot be the salary account: {self.problem}"
+        if not self.accepted:
+            return (
+                f"{head}; no income account can be yet, "
+                "add one with `kohle-cli account add <name> --type income`"
+            )
+        return f"{head}; income accounts that can: {', '.join(self.accepted)}"
+
+
+PaydayWriteError = PaydayError | InvalidRecurrence | AccountError
+PaydayReadError = PaydayError | InvalidRecurrence | AccountError | JournalError
+PaydayDatesError = PaydayReadError | CalendarError
 
 
 class InitFileError(Exception):

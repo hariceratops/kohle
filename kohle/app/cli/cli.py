@@ -107,7 +107,7 @@ from kohle.use_cases.operations import (
     Redo,
     Undo,
 )
-from kohle.use_cases.payday import ListPaydays, SetPayday
+from kohle.use_cases.payday import ListPaydayDates, ListPaydays, SetPayday
 from kohle.use_cases.prices import (
     AlreadyStored,
     AppendPrices,
@@ -670,20 +670,23 @@ def workday_calendar_list_cmd(make_session):
 @click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
               help="start or YYYY-MM-DD: the first day the rule applies")
 @click.option("--employer", default=None, help="A label for the employer; it changes nothing")
+@click.option("--account", default=None,
+              help="The income account your salary is credited to; its credits set the paydays")
 @click.argument("rule")
 @click.pass_obj
-def payday_set_cmd(make_session, effective_from: date, employer: str | None, rule: str):
+def payday_set_cmd(make_session, effective_from: date, employer: str | None, account: str | None, rule: str):
     """Set the rule payday follows from a given date.
 
     RULE is a recurrence such as "last workday" or "last thu". Setting a date
-    that already has an entry replaces it, employer included.
+    that already has an entry replaces it, employer and account included.
     """
-    res = SetPayday(make_session()).execute(effective_from, rule, employer)
+    res = SetPayday(make_session()).execute(effective_from, rule, employer, account)
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entry = res.unwrap()
     label = "start" if effective_from == START else effective_from.isoformat()
     suffix = f", employer {entry.employer}" if entry.employer is not None else ""
+    suffix += f", account {account}" if account is not None else ""
     click.echo(f"Set payday from {label}: {entry.rule}{suffix}")
 
 
@@ -703,9 +706,39 @@ def payday_list_cmd(make_session):
             "from": "start" if e.effective_from == START else e.effective_from,
             "rule": e.rule,
             "employer": e.employer if e.employer is not None else "-",
+            "account": e.account.name if e.account is not None else "-",
         }
         for e in entries
     ]
+    click.echo(tabulate(rows, headers="keys"))
+
+
+@payday_group.command(name="dates", writes=False)
+@click.option(
+    "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="List paydays from this date; defaults to 1 January of --to's year",
+)
+@click.option(
+    "--to", "end", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="List paydays up to this date, not after today; defaults to today",
+)
+@click.pass_obj
+def payday_dates_cmd(make_session, start, end):
+    """List paydays in a range: observed, from the rule, and the next forecast."""
+    today = date.today()  # noqa: DTZ011 - the user's local date, by design
+    window = budget_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
+    res = ListPaydayDates(make_session()).execute(start_date, end_date, today, calendars=load_calendar_plugins())
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    found = res.unwrap()
+    if not found:
+        click.echo(f"No payday from {start_date} to {end_date}")
+        return
+    rows = [{"date": p.on, "source": p.source.value, "stands for": p.stands_for} for p in found]
     click.echo(tabulate(rows, headers="keys"))
 
 

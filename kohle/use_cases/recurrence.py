@@ -265,3 +265,26 @@ def occurrences(
 def next_occurrence(rule: Recurrence, after: date, calendar_on: Callable[[date], Calendar]) -> date:
     """The first date the rule lands on strictly after `after`."""
     return next(_ascending(rule, after + timedelta(days=1), calendar_on))
+
+
+def _longest_gap(rule: Recurrence) -> int:
+    """An upper bound, in days, on the distance between two consecutive dates."""
+    match rule:
+        case Every(n, "days", _):
+            return n
+        case Every(n, "weeks", _):
+            return 7 * n
+        case Every(n, _, _):
+            return 31 * n
+        case Yearly():
+            return 366
+        case Day() | Workday() | NthWeekday() | LastWeekday() | LastWorkday() | LastDay():
+            return 62  # 35 unshifted, plus any shift
+        case _:
+            assert_never(rule)
+
+
+def previous_occurrence(rule: Recurrence, before: date, calendar_on: Callable[[date], Calendar]) -> date:
+    """The last date the rule lands on strictly before `before`."""
+    found = occurrences(rule, before - timedelta(days=_longest_gap(rule)), before - timedelta(days=1), calendar_on)
+    return found[-1]

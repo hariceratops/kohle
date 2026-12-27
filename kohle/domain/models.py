@@ -541,6 +541,12 @@ class PaydayEntry(base, SoftDeletable):
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
     rule: Mapped[str] = mapped_column(String, nullable=False)
     employer: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The income account whose credits are this entry's observed paydays;
+    # NULL: the rule alone.
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", name="fk_payday_entry_account"), nullable=True
+    )
+    account: Mapped["Account | None"] = relationship("Account")
 
     __table_args__ = (_live_unique("uq_payday_entry_effective_from", "effective_from"),)
 

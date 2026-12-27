@@ -22,7 +22,7 @@ A command belongs to the group of the concept it acts on. A command is
 | `split-group` | Split groups, such as a trip |
 | `report` | Every report |
 | `spending-cap` | Caps on expense accounts |
-| `payday` | The dated rule your pay follows, with an optional employer label |
+| `payday` | The dated rule your pay follows, with an optional employer label and salary account; `dates` lists the paydays |
 | `workday-calendar` | The employer's (payroll) calendar that decides workdays, not where you live |
 | `net-worth-sampling` | The rules that choose which dates the net-worth history samples |
 | `config` | This device's config file, `config.toml` |
@@ -49,7 +49,7 @@ An inverse is spelled `un<verb>`: `split` and `unsplit`, `join` and
 
 Some verbs belong to one concept: `join` (transfer), `split` (ledger
 entries), `complete` (remittance), `fetch` (price), `load` and `run`
-(classification rules). Add one only when no general verb says the same.
+(classification rules), `dates` (payday). Add one only when no general verb says the same.
 
 A filtered listing is `list-<filter>`, as in `ledger-entries
 list-unclassified`, `transfer list-unmirrored` and `remittance list-pending`.
