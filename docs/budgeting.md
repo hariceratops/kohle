@@ -31,6 +31,17 @@ from `start`, naming `kohle-cli payday set --from start`. Explicit rules such as
 `workday 25` and `every 3 months from DATE` stay valid, and `workday 25` is a payday only if you
 say so with a rule of its own.
 
+When a payday has a [salary account](#the-salary-credit-sets-the-payday), a `payday` cap follows the
+observed paydays: a period runs from one salary credit to the day before the next, and rule dates
+fill in where no credit has been seen. The running period ends the day before the forecast payday,
+so `report budget` shows `partial day 12 of 31` as it does without an account. From the forecast
+day on, while no credit has arrived, the period runs through today and its note ends with
+`salary overdue since <forecast date>`, for example `partial day 21 of 21, salary overdue since
+2026-06-15`. The marker shows on the forecast day itself, before that day's statement is imported,
+and a forecast date never becomes a payday by passing: the period closes only on a credit (or a rule
+date of a later entry), and importing the statement closes it and clears the marker. The marker
+appears in `report budget` only; `report spending` keeps calendar months.
+
 Any expense account, leaf or parent, may be capped, and a cap on a parent
 covers its whole subtree. Caps on a parent and a child are checked
 independently and need not add up. A total cap is a parent account you create

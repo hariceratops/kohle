@@ -2120,7 +2120,9 @@ def report_budget_cmd(make_session, start, end):
             "cap": r.period.cap,
             "spent": r.spent,
             "over/under": r.over,
-            "note": budget_note(r),
+            "note": ", ".join(
+                filter(None, (budget_note(r), r.period.overdue_since and f"salary overdue since {r.period.overdue_since}"))
+            ) or None,
         }
         for r in report.rows
     ]

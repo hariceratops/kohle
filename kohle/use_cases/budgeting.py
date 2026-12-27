@@ -33,11 +33,16 @@ from kohle.services.account_services import (
 from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.cap_services import list_cap_entries_service, put_cap_entry_service
 from kohle.services.journal_services import account_lines_service
-from kohle.services.payday_services import list_payday_entries_service
 from kohle.use_cases.accounts import PEOPLE_ROOT
 from kohle.use_cases.journal import UNCLASSIFIED_EXPENSE
 from kohle.use_cases.lots import line_costs
-from kohle.use_cases.payday import PaydayChange, PaydayRule, next_payday, payday_history
+from kohle.use_cases.payday import (
+    Boundary,
+    PaydayChange,
+    PaydayRule,
+    observed_payday_history,
+    payday_boundary,
+)
 from kohle.use_cases.recurrence import (
     KINDS,
     Recurrence,
@@ -222,6 +227,7 @@ class Period:
     end: date
     cap: Decimal
     short: bool
+    overdue_since: date | None = None
 
     @property
     def days(self) -> int:
@@ -233,10 +239,13 @@ def cap_periods(
     paydays: Sequence[PaydayChange],
     calendar_on: Callable[[date], Calendar],
     through: date,
+    *,
+    today: date,
 ) -> list[Period]:
     """One account's periods that start on or before `through`, oldest first.
     An entry cuts the running period on the day before it, unless it repeats
-    the entry before it."""
+    the entry before it. `today` decides whether a payday cap's running period
+    is overdue; it cannot be derived from `through`, which stops at the range end."""
     entries = [c for i, c in enumerate(history) if i == 0 or c.cap != history[i - 1].cap]
     periods: list[Period] = []
     for i, entry in enumerate(entries):
@@ -245,17 +254,26 @@ def cap_periods(
         span_end = entries[i + 1].effective_from - timedelta(days=1) if i + 1 < len(entries) else None
         rule = entry.cap.rule
 
-        def next_boundary(after: date, rule: CapRule = rule) -> date:
+        def next_boundary(after: date, rule: CapRule = rule) -> Boundary:
             if isinstance(rule, PaydayRule):
-                return next_payday(paydays, after, calendar_on)
-            return next_occurrence(rule, after, calendar_on)
+                return payday_boundary(paydays, after, today, calendar_on)
+            return Boundary(next_occurrence(rule, after, calendar_on), None)
 
         start = entry.effective_from
         while start <= through and (span_end is None or start <= span_end):
-            natural_end = next_boundary(start) - timedelta(days=1)
+            boundary = next_boundary(start)
+            natural_end = boundary.next_start - timedelta(days=1)
             end = natural_end if span_end is None else min(natural_end, span_end)
-            starts_on_occurrence = next_boundary(start - timedelta(days=1)) == start
-            periods.append(Period(start, end, entry.cap.amount, short=not starts_on_occurrence or end != natural_end))
+            starts_on_occurrence = next_boundary(start - timedelta(days=1)).next_start == start
+            periods.append(
+                Period(
+                    start,
+                    end,
+                    entry.cap.amount,
+                    short=not starts_on_occurrence or end != natural_end,
+                    overdue_since=boundary.overdue_since if end == natural_end else None,
+                )
+            )
             start = end + timedelta(days=1)
     return periods
 
@@ -346,7 +364,7 @@ def period_rows(
     rows: list[BudgetRow] = []
     for account in capped:
         own = [line for line in lines if line.account_id in account.covers]
-        for period in cap_periods(account.history, paydays, calendar_on, min(end, today)):
+        for period in cap_periods(account.history, paydays, calendar_on, min(end, today), today=today):
             if period.end < start:
                 continue
             day = (today - period.start).days + 1 if period.start <= today <= period.end else None
@@ -392,10 +410,7 @@ class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
             )
             paydays: list[PaydayChange] = []
             if payday_cap:
-                payday_entries_res = list_payday_entries_service(ctx)
-                if payday_entries_res.is_err:
-                    return Result.err(payday_entries_res.unwrap_err())
-                history_res = payday_history(payday_entries_res.unwrap())
+                history_res = observed_payday_history(ctx)
                 if history_res.is_err:
                     return Result.err(history_res.unwrap_err())
                 paydays = history_res.unwrap()

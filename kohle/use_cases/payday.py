@@ -201,18 +201,27 @@ def previous_payday(history: Sequence[PaydayChange], before: date, calendar_on: 
     raise AssertionError("the start entry reaches back to the first date")
 
 
-def next_payday(history: Sequence[PaydayChange], after: date, calendar_on: Callable[[date], Calendar]) -> date:
-    """The first payday strictly after `after`, across entries."""
-    for i, change in enumerate(history):
-        last = history[i + 1].effective_from - timedelta(days=1) if i + 1 < len(history) else None
-        if last is not None and last <= after:
-            continue
-        # `date.min - 1 day` is never computed: only a dated entry can sit after `after`.
-        floor = after if change.effective_from == START else max(after, change.effective_from - timedelta(days=1))
-        found = next_occurrence(change.rule, floor, calendar_on)
-        if last is None or found <= last:
-            return found
-    raise AssertionError("the last entry is open-ended")
+@dataclass(frozen=True, slots=True)
+class Boundary:
+    next_start: date  # the period ends the day before
+    overdue_since: date | None  # the forecast that passed with no payday
+
+
+def payday_boundary(
+    history: Sequence[PaydayChange], after: date, today: date, calendar_on: Callable[[date], Calendar]
+) -> Boundary:
+    """Where the period running after `after` ends: the next payday, the forecast
+    while none has come, or today once the forecast has passed."""
+    expected = next_expected(history, after, calendar_on)
+    if expected.source is not PaydaySource.forecast or expected.on > today:
+        return Boundary(expected.on, None)
+    # A passed forecast never becomes a boundary itself; a payday by today closes the period there.
+    following = expected
+    while following.source is PaydaySource.forecast and following.on <= today:
+        following = next_expected(history, following.on, calendar_on)
+    if following.source is not PaydaySource.forecast and following.on <= today:
+        return Boundary(following.on, None)
+    return Boundary(today + timedelta(days=1), expected.on)
 
 
 def observed_payday_history(ctx: DbTransactionContext) -> Result[list[PaydayChange], PaydayReadError]:

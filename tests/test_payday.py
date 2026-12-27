@@ -24,7 +24,7 @@ from kohle.use_cases.payday import (
     ListPaydays,
     PaydayChange,
     SetPayday,
-    next_payday,
+    next_expected,
     payday_history,
     paydays,
 )
@@ -84,20 +84,20 @@ def test_an_entry_wholly_outside_the_window_adds_nothing() -> None:
     assert _on(SPEC_HISTORY, BY, date(2026, 12, 1), date(2026, 12, 31)) == [date(2026, 12, 30)]
 
 
-def test_next_payday_is_strictly_after_and_crosses_a_change() -> None:
-    assert next_payday(SPEC_HISTORY, date(2027, 1, 28), BY) == date(2027, 1, 29)
-    assert next_payday(SPEC_HISTORY, date(2027, 1, 29), BY) == date(2027, 2, 25)
-    assert next_payday(SPEC_HISTORY, date(2027, 2, 25), BY) == date(2027, 3, 25)
+def test_next_expected_is_strictly_after_and_crosses_a_change() -> None:
+    assert next_expected(SPEC_HISTORY, date(2027, 1, 28), BY).on == date(2027, 1, 29)
+    assert next_expected(SPEC_HISTORY, date(2027, 1, 29), BY).on == date(2027, 2, 25)
+    assert next_expected(SPEC_HISTORY, date(2027, 2, 25), BY).on == date(2027, 3, 25)
 
 
-def test_next_payday_skips_to_the_next_entry_when_the_old_rule_lands_past_its_span() -> None:
+def test_next_expected_skips_to_the_next_entry_when_the_old_rule_lands_past_its_span() -> None:
     history = [_change(START, "day 25"), _change(date(2027, 3, 10), "day 5")]
 
-    assert next_payday(history, date(2027, 2, 25), BY) == date(2027, 4, 5)
+    assert next_expected(history, date(2027, 2, 25), BY).on == date(2027, 4, 5)
 
 
-def test_next_payday_from_the_start_entry_does_not_walk_from_year_one() -> None:
-    assert next_payday([_change(START, "day 1")], date(2027, 3, 1), BY) == date(2027, 4, 1)
+def test_next_expected_from_the_start_entry_does_not_walk_from_year_one() -> None:
+    assert next_expected([_change(START, "day 1")], date(2027, 3, 1), BY).on == date(2027, 4, 1)
 
 
 def test_the_calendar_in_force_on_the_unshifted_date_decides_the_shift() -> None:

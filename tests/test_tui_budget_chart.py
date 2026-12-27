@@ -403,3 +403,32 @@ def test_the_palette_toggles_the_chart_from_any_screen(session_factory) -> None:
 
     with time_machine.travel(BUDGET_TODAY, tick=True):
         drive(app, scenario)
+
+
+def test_the_tui_budget_shows_day_n_of_m_and_no_overdue_marker(session_factory) -> None:
+    app = _seed_budget(session_factory)
+    for args in (
+        ["account", "add", "Salary", "--type", "income"],
+        ["account", "add", "Rent"],
+        ["payday", "set", "--from", "start", "day 10", "--account", "Salary"],
+        ["spending-cap", "set", "Rent", "50", "payday", "--from", "2026-01-01"],
+        ["record", "2026-01-12", "pay", "2600", "--from", "Salary", "--to", "Cash"],
+    ):
+        result = cli(args, session_factory)
+        assert result.exit_code == 0, (args, result.output)
+    with time_machine.travel(BUDGET_TODAY, tick=True):
+        assert "salary overdue since 2026-02-10" in cli(["report", "budget"], session_factory).output
+
+    async def scenario(pilot) -> None:
+        await pilot.press("4")
+        await pilot.pause()
+        table = " ".join(" ".join(r) for r in table_rows(app, "budget"))
+        assert "overdue" not in table
+        await pilot.press("v")
+        await pilot.pause()
+        chart = chart_text(app, "budget")
+        assert "overdue" not in chart
+        assert "day 32 of 32" in chart
+
+    with time_machine.travel(BUDGET_TODAY, tick=True):
+        drive(app, scenario)

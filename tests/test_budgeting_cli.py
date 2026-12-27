@@ -562,3 +562,65 @@ def test_a_bad_cap_rule_lists_payday_and_a_bad_sampling_rule_does_not(session_fa
 
     assert cap.exit_code == 1 and "payday" in cap.output
     assert sampling.exit_code != 0 and "payday" not in sampling.output
+
+
+def _salary_ledger(session_factory, *credits: str) -> None:
+    _ledger(session_factory)
+    for args in (
+        ["payday", "set", "--from", "start", "day 15", "--account", "Salary"],
+        ["spending-cap", "set", "Food", "300", "payday", "--from", "2026-05-01"],
+        ["spending-cap", "set", "Groceries", "100", "day 1", "--from", "2026-05-01"],
+        *(["record", day, "salary", "2600", "--from", "Salary", "--to", "Cash"] for day in credits),
+    ):
+        result = _run(session_factory, *args)
+        assert result.exit_code == 0, result.output
+
+
+def _notes(output: str, account: str) -> list[str]:
+    return [line.split(None, 6)[-1] for line in output.splitlines()[2:] if line.startswith(account + " ")]
+
+
+def test_an_overdue_payday_cap_row_carries_the_marker_beside_the_partial_day(session_factory, monkeypatch) -> None:
+    _salary_ledger(session_factory, "2026-05-28")
+    _pin_today(monkeypatch, date(2026, 6, 17))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert result.exit_code == 0, result.output
+    assert _notes(result.output, "Food") == ["short", "partial day 21 of 21, salary overdue since 2026-06-15"]
+    assert _notes(result.output, "Groceries")[-1] == "partial day 17 of 30"
+
+
+def test_the_marker_shows_on_the_forecast_day_and_not_the_day_before(session_factory, monkeypatch) -> None:
+    _salary_ledger(session_factory, "2026-05-28")
+
+    _pin_today(monkeypatch, date(2026, 6, 14))
+    before = _run(session_factory, "report", "budget").output
+    _pin_today(monkeypatch, date(2026, 6, 15))
+    on_the_day = _run(session_factory, "report", "budget").output
+
+    assert _notes(before, "Food")[-1] == "partial day 18 of 18"
+    assert _notes(on_the_day, "Food")[-1] == "partial day 19 of 19, salary overdue since 2026-06-15"
+
+
+def test_a_new_credit_closes_the_overdue_period_and_the_marker_goes(session_factory, monkeypatch) -> None:
+    _salary_ledger(session_factory, "2026-05-28", "2026-06-16")
+    _pin_today(monkeypatch, date(2026, 6, 17))
+
+    result = _run(session_factory, "report", "budget")
+
+    assert "overdue" not in result.output
+    assert _budget_rows(result.output)[:3] == [
+        ["Food", "2026-05-01", "2026-05-27"],
+        ["Food", "2026-05-28", "2026-06-15"],
+        ["Food", "2026-06-16", "2026-07-14"],
+    ]
+
+
+def test_a_cap_with_its_own_rule_never_shows_the_marker_and_spending_is_unchanged(session_factory, monkeypatch) -> None:
+    _salary_ledger(session_factory, "2026-05-28")
+    _pin_today(monkeypatch, date(2026, 6, 17))
+    budget = _run(session_factory, "report", "budget").output
+
+    assert budget.count("overdue") == 1
+    assert "overdue" not in _run(session_factory, "report", "spending").output
