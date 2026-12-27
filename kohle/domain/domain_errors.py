@@ -1187,7 +1187,7 @@ class MissingInitKeys(InitFileError):
         return f"missing {', '.join(self.keys)}"
 
 
-HistoryError = ValuationError | SamplingRulesError | CalendarError | PaydayError
+HistoryError = ValuationError | SamplingRulesError | CalendarError | PaydayReadError
 
 
 class CapError(Exception):

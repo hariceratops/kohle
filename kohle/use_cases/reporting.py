@@ -27,7 +27,6 @@ from kohle.services.account_services import (
 )
 from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.journal_services import account_lines_service
-from kohle.services.payday_services import list_payday_entries_service
 from kohle.services.price_services import price_bindings_service
 from kohle.services.unit_services import get_unit_by_identifier_service
 from kohle.use_cases.journal import (
@@ -40,7 +39,7 @@ from kohle.use_cases.journal import (
     net_worth_lines,
 )
 from kohle.use_cases.lots import FifoHolding, line_costs, replay_ledger
-from kohle.use_cases.payday import payday_history
+from kohle.use_cases.payday import observed_payday_history
 from kohle.use_cases.prices import Fresh, LatestClose, NoClose, Stale, latest_close
 from kohle.use_cases.sampling import Role, current_sampling_rules, sample_dates
 from kohle.use_cases.workday_calendar import calendar_lookup
@@ -468,10 +467,7 @@ class NetWorthHistory(UnitOfWork[HistoryReport, HistoryError]):
             if rules_res.is_err:
                 return Result.err(rules_res.unwrap_err())
 
-            payday_entries_res = list_payday_entries_service(ctx)
-            if payday_entries_res.is_err:
-                return Result.err(payday_entries_res.unwrap_err())
-            payday_res = payday_history(payday_entries_res.unwrap())
+            payday_res = observed_payday_history(ctx)
             payday_missing = payday_res.is_err and isinstance(payday_res.unwrap_err(), NoStartPayday)
             if payday_res.is_err and not payday_missing:
                 return Result.err(payday_res.unwrap_err())
