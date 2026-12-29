@@ -25,8 +25,17 @@ is created and upgraded only by `kohle-cli init` and `migrate`, from the
 Alembic migrations packaged in `kohle/db/migrations/`, and every other command
 checks its revision first. Ledger-wide settings live in the `settings` table,
 keyed by the registry in `kohle/use_cases/settings.py` (empty today), never in
-environment variables. The Bundesland is not a setting: it is an
-effective-dated history in `state_entries`; spending caps are an
+environment variables. The workday calendar is not a setting: it is an
+effective-dated history of ISO codes in `calendar_entries`; the country part of
+the code in force picks a calendar plugin, a third kind in `kohle.plugins`,
+which the app layer loads and hands to use cases.
+`kohle/use_cases/recurrence.py` asks only `Calendar.is_closed`. Payday is an
+effective-dated rule in `payday_entries` that may name a salary account: within an entry's
+span every date on which that account's subtree nets to a credit is an observed payday, the
+rule fills in before the first credit and forecasts after the last, and
+`kohle/use_cases/payday.py` derives them on every read and stores nothing. The net-worth
+`salary` sample follows it, and
+the sampling list holds `mid-month` rules only. Spending caps are an
 effective-dated history per expense account in `cap_entries`; and the
 net-worth-history sampling rules are a stored list in `sampling_rule_lists`. Device settings live in `$XDG_CONFIG_HOME/kohle/config.toml`, keyed
 by the separate registry in `kohle/infrastructure/device_config.py`; kohle

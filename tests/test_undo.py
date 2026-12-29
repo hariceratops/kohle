@@ -30,6 +30,7 @@ from kohle.domain.models import (
     START,
     Account,
     AccountType,
+    CalendarEntry,
     CapEntry,
     Classification,
     JournalEntry,
@@ -38,7 +39,6 @@ from kohle.domain.models import (
     OperationGroup,
     PriceBinding,
     Split,
-    StateEntry,
     UnitKind,
 )
 from kohle.domain.row_ref import RowRef
@@ -52,10 +52,11 @@ from kohle.services.revert_services import (
 )
 from kohle.use_cases import settings
 from kohle.use_cases.accounts import PEOPLE_ROOT, AddAccount
-from kohle.use_cases.bundesland import MoveState
 from kohle.use_cases.operations import ListOperations, Redo, Reverted, Undo
 from kohle.use_cases.prices import ListPriceTargets, SetPriceSource
 from kohle.use_cases.units import AddUnit
+from kohle.use_cases.workday_calendar import SetWorkdayCalendar
+from tests.calendar_helpers import CALENDARS
 
 
 def _kohle(session_factory: sessionmaker, *args: str) -> CliResult:
@@ -150,12 +151,12 @@ def test_columns_a_check_ties_together_are_restored_in_one_write(capped: session
 
 
 def test_a_replaced_state_is_restored(session_factory: sessionmaker) -> None:
-    MoveState(session_factory()).execute(START, "BY").unwrap()
-    MoveState(session_factory()).execute(START, "NW").unwrap()
+    SetWorkdayCalendar(session_factory()).execute(START, "DE-BY", calendars=CALENDARS).unwrap()
+    SetWorkdayCalendar(session_factory()).execute(START, "DE-NW", calendars=CALENDARS).unwrap()
 
     _ok(session_factory, "undo")
 
-    assert "BY" in _ok(session_factory, "workday-calendar", "list")
+    assert "DE-BY" in _ok(session_factory, "workday-calendar", "list")
 
 
 def test_a_replaced_setting_is_restored(session_factory: sessionmaker, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -277,7 +278,7 @@ def test_nothing_to_undo_or_redo(session_factory: sessionmaker) -> None:
 
 
 def test_init_cannot_be_undone(write_init_toml, run_init) -> None:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     assert run_init().exit_code == 0
 
     result = CliRunner().invoke(cli, ["undo"])
@@ -305,8 +306,8 @@ TODAY = date(2026, 6, 15)
 _COMMANDS: dict[str, list[str]] = {
     "spending-cap set": ["spending-cap", "set", "Groceries", "250", "day 1", "--from", "2026-03-01"],
     "spending-cap end": ["spending-cap", "end", "Groceries", "--from", "2026-05-01"],
-    "workday-calendar set": ["workday-calendar", "set", "--from", "2026-03-01", "NW"],
-    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: day 4; salary: workday 4"],
+    "workday-calendar set": ["workday-calendar", "set", "--from", "2026-03-01", "DE-NW"],
+    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: day 4; mid-month: workday 4"],
     "setting set": ["setting", "set", "shape", "round"],
     "price set-source": ["price", "set-source", "X2", "file", "X2"],
     "price fetch": ["price", "fetch"],
@@ -351,7 +352,7 @@ def ledger(
         ["account", "add", "Groceries"],
         ["unit", "add", "X1", "Fictional fund", "--kind", "security"],
         ["unit", "add", "X2", "Fictional bond", "--kind", "security"],
-        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "DE-BY"],
         ["record", "2026-01-10", "buy X1", "10", "--from", "Checking", "--to", "Depot",
          "--to-unit", "X1", "--to-price", "100"],
         ["record", "2026-02-10", "buy X2", "5", "--from", "Checking", "--to", "Depot",
@@ -420,18 +421,18 @@ def test_the_redo_goes_through_once_the_blocking_group_is_undone(ledger: session
     original = _newest_group(ledger)
     _ok(ledger, "undo")
     undo = _newest_group(ledger)
-    _ok(ledger, "workday-calendar", "set", "--from", "2026-03-01", "HB")
+    _ok(ledger, "workday-calendar", "set", "--from", "2026-03-01", "DE-HB")
     again = _newest_group(ledger)
 
     assert _refused(ledger, "redo") == (
-        f"Error: Cannot redo group {original} (workday-calendar set 2026-03-01 NW): "
-        f"a row from group {again} (workday-calendar set 2026-03-01 HB) holds the same unique key. Undo {again} first.\n"
+        f"Error: Cannot redo group {original} (workday-calendar set 2026-03-01 DE-NW): "
+        f"a row from group {again} (workday-calendar set 2026-03-01 DE-HB) holds the same unique key. Undo {again} first.\n"
     )
 
     _ok(ledger, "undo", str(again))
     # A bare redo would now bring the HB move back, so the first undo is named.
     _ok(ledger, "undo", str(undo))
-    assert "2026-03-01  NW" in _ok(ledger, "workday-calendar", "list")
+    assert "2026-03-01  DE-NW" in _ok(ledger, "workday-calendar", "list")
 
 
 def test_a_refused_redo_names_every_blocker_newest_first(
@@ -465,20 +466,20 @@ def test_a_later_update_blocks_the_undo_of_the_creation(capped: sessionmaker) ->
 
 
 def test_a_row_no_group_recorded_is_named_by_table_and_id(session_factory: sessionmaker) -> None:
-    MoveState(session_factory()).execute(START, "BY").unwrap()
+    SetWorkdayCalendar(session_factory()).execute(START, "DE-BY", calendars=CALENDARS).unwrap()
     Undo(session_factory()).execute().unwrap()
     # As a row written before the trail existed: no operation names it.
     with session_factory() as session:
-        session.add(StateEntry(effective_from=START, state="NW"))
+        session.add(CalendarEntry(effective_from=START, code="DE-NW"))
         session.commit()
 
     error = Redo(session_factory()).execute().unwrap_err()
 
     assert isinstance(error, UndoBlocked)
     assert error.reason == BlockReason.same_key
-    assert error.blockers == (Blocker(None, None, RowRef("state_entries", 2)),)
+    assert error.blockers == (Blocker(None, None, RowRef("calendar_entries", 2)),)
     assert str(error) == (
-        "Cannot redo group 1 (workday-calendar set start BY): state_entries 2 holds the same unique key."
+        "Cannot redo group 1 (workday-calendar set start DE-BY): calendar_entries 2 holds the same unique key."
     )
 
 
@@ -829,7 +830,7 @@ def _entries_ledger(session_factory: sessionmaker) -> sessionmaker:
     """Checking, Groceries and Alice, with one earlier entry so that EUR exists."""
     _add_people(session_factory)
     with session_factory() as session:
-        session.add(StateEntry(effective_from=START, state="BY"))
+        session.add(CalendarEntry(effective_from=START, code="DE-BY"))
         session.commit()
     _ok(session_factory, "account", "add", "Checking", "--type", "asset")
     _ok(session_factory, "account", "add", "Groceries", "--type", "asset")

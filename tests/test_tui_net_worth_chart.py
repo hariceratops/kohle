@@ -30,7 +30,7 @@ TODAY = date(2026, 4, 10)
 ROLES = (None, Role.mid_month, Role.salary)
 
 
-def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
+def _seed(session_factory, reader: DeviceIsReader | None = None, payday: bool = True) -> KohleApp:
     """One price on 2026-02-14: the 2026-02-15 sample is fresh, the later ones
     stale, and the ones before it have no price (at cost)."""
     commands = [
@@ -40,7 +40,8 @@ def _seed(session_factory, reader: DeviceIsReader | None = None) -> KohleApp:
         ["account", "add", "Opening", "--type", "income"],
         ["unit", "add", "EUR", "Euro", "--kind", "currency"],
         ["unit", "add", "ACME", "ACME", "--kind", "security"],
-        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "DE-BY"],
+        *([["payday", "set", "--from", "start", "last workday"]] if payday else []),
         ["record", "2026-01-01", "Opening", "1000", "--from", "Opening", "--to", "Girokonto"],
         ["record", "2026-01-03", "Buy", "10", "--from", "Opening", "--to", "Demat", "--to-unit", "ACME", "--total", "100"],
     ]
@@ -113,6 +114,17 @@ def test_the_plotted_rows_equal_the_cli_for_the_default_range_and_each_role(sess
             assert [r["amber"] for r in plotted] == [not row["estimated"].startswith("0 of") for row in expected]
             await pilot.press("s")
             await pilot.pause()
+
+    with time_machine.travel(TODAY, tick=True):
+        drive(app, scenario)
+
+
+def test_with_no_payday_the_chart_plots_the_mid_month_rows_and_the_to_row(session_factory) -> None:
+    app = _seed(session_factory, payday=False)
+
+    async def scenario(pilot) -> None:
+        await _open(pilot)
+        assert [row["date"] for row in _plotted(app)] == ["2026-01-15", "2026-02-15", "2026-03-15", TODAY.isoformat()]
 
     with time_machine.travel(TODAY, tick=True):
         drive(app, scenario)
@@ -362,9 +374,9 @@ def test_only_the_visible_pane_is_read(session_factory, monkeypatch) -> None:
     calls: list[str] = []
     real = NetWorthHistory.execute
 
-    def counted(self, *args):
+    def counted(self, *args, **kwargs):
         calls.append("history")
-        return real(self, *args)
+        return real(self, *args, **kwargs)
 
     monkeypatch.setattr(NetWorthHistory, "execute", counted)
 
@@ -463,7 +475,7 @@ def test_a_failed_read_clears_the_chart_and_the_tui_runs_on(session_factory, mon
     async def scenario(pilot) -> None:
         await _open(pilot)
         assert _plotted(app)
-        monkeypatch.setattr(NetWorthHistory, "execute", lambda self, *a: Result.err(EmptySamplingRules()))
+        monkeypatch.setattr(NetWorthHistory, "execute", lambda self, *a, **kw: Result.err(EmptySamplingRules()))
         await pilot.press("r")
         await pilot.pause()
         assert status(app) == str(EmptySamplingRules())

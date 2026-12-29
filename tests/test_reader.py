@@ -46,8 +46,9 @@ _WRITE_ARGV: dict[str, list[str]] = {
     "remittance uncomplete": ["remittance", "uncomplete", "1"],
     "price set-source": ["price", "set-source", "IE00B4L5Y983", "alphavantage", "IWDA"],
     "price fetch": ["price", "fetch"],
-    "net-worth-sampling set": ["net-worth-sampling", "set", "salary: last day"],
-    "workday-calendar set": ["workday-calendar", "set", "--from", "start", "BY"],
+    "net-worth-sampling set": ["net-worth-sampling", "set", "mid-month: last day"],
+    "workday-calendar set": ["workday-calendar", "set", "--from", "start", "DE-BY"],
+    "payday set": ["payday", "set", "--from", "start", "last workday"],
     "spending-cap set": ["spending-cap", "set", "Groceries", "300", "day 1", "--from", "2026-01-01"],
     "spending-cap end": ["spending-cap", "end", "Groceries", "--from", "2026-06-01"],
     "undo": ["undo"],
@@ -63,6 +64,8 @@ def _read_argv(tmp_path: Path) -> dict[str, list[str]]:
         "setting list": ["setting", "list"],
         "net-worth-sampling list": ["net-worth-sampling", "list"],
         "workday-calendar list": ["workday-calendar", "list"],
+        "payday list": ["payday", "list"],
+        "payday dates": ["payday", "dates"],
         "spending-cap list": ["spending-cap", "list"],
         "report budget": ["report", "budget"],
         "report spending": ["report", "spending"],
@@ -99,12 +102,13 @@ def _invoke(*args: str):
 
 @pytest.fixture
 def live(write_init_toml, run_init) -> Path:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     db = Path(os.environ["KOHLE_DB"])
     assert run_init().exit_code == 0
     for args in (
         ["account", "add", "Cash", "--type", "asset"],
         ["account", "add", "Groceries"],
+        ["payday", "set", "--from", "start", "day 25"],
         ["record", "2026-03-01", "Aldi", "80", "--from", "Cash", "--to", "Groceries"],
     ):
         result = _invoke(*args)

@@ -202,7 +202,9 @@ class BudgetView(View):
         return self.range
 
     def _query(self, start: date, end: date) -> bool:
-        report = self.kohle.read(lambda: QueryBudget(self.make_session()).execute(start, end, self._today()))
+        report = self.kohle.read(
+            lambda: QueryBudget(self.make_session()).execute(start, end, self._today(), calendars=self.kohle.calendars)
+        )
         if report is None:
             self.strip.update("Budget")
             self.table.show([])

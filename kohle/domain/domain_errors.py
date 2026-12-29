@@ -1050,7 +1050,7 @@ class SamplingError(Exception):
 
 class EmptySamplingRules(SamplingError):
     def __str__(self) -> str:
-        return 'no sampling rules given; write "<role>: <rule>; …" with roles mid-month, salary'
+        return 'no sampling rules given; write "<role>: <rule>; …" with role mid-month'
 
 
 class InvalidRole(SamplingError):
@@ -1061,36 +1061,59 @@ class InvalidRole(SamplingError):
 
     def __str__(self) -> str:
         if self.role is None:
-            return f'{self.item!r} has no role; write "<role>: <rule>" with role mid-month or salary'
-        return f"unknown role {self.role!r} in {self.item!r}; roles: mid-month, salary"
+            return f'{self.item!r} has no role; write "<role>: <rule>" with role mid-month'
+        return f"unknown role {self.role!r} in {self.item!r}; roles: mid-month"
+
+
+class SalaryIsPayday(SamplingError):
+    def __init__(self, item: str) -> None:
+        super().__init__()
+        self.item = item
+
+    def __str__(self) -> str:
+        return (
+            "the salary rows are taken on each payday, not from the sampling list; "
+            'set payday with `kohle-cli payday set --from <start|YYYY-MM-DD> "<rule>"`'
+        )
 
 
 SamplingRulesError = SamplingError | InvalidRecurrence
 
 
-class StateError(Exception):
+class CalendarError(Exception):
     pass
 
 
-class InvalidState(StateError):
-    def __init__(self, value: object, valid: Sequence[str]) -> None:
-        super().__init__()
-        self.value = value
-        self.valid = valid
-
-    def __str__(self) -> str:
-        return f"invalid state {self.value!r}; expected one of {', '.join(self.valid)}"
-
-
-class NoStartState(StateError):
+class NoStartCalendar(CalendarError):
     def __str__(self) -> str:
         return (
-            "no state from the start of the ledger; "
+            "no workday calendar from the start of the ledger; "
             "record it with `kohle-cli workday-calendar set --from start <code>`"
         )
 
 
-class StartStateDiffers(StateError):
+class UnknownCalendarCode(CalendarError):
+    def __init__(self, value: object, accepted: Sequence[str]) -> None:
+        super().__init__()
+        self.value = value
+        self.accepted = accepted
+
+    def __str__(self) -> str:
+        accepted = ", ".join(self.accepted) if self.accepted else "no calendar plugin is installed"
+        return f"unknown workday calendar {self.value!r}; accepted: {accepted}"
+
+
+class UnqualifiedCalendarCode(CalendarError):
+    def __init__(self, value: str, qualified: Sequence[str]) -> None:
+        super().__init__()
+        self.value = value
+        self.qualified = qualified
+
+    def __str__(self) -> str:
+        return f"workday calendar {self.value!r} has no country; write {' or '.join(self.qualified)}"
+
+
+class StartCalendarDiffers(CalendarError):
     def __init__(self, path: Path, stored: str | None, wanted: str) -> None:
         super().__init__()
         self.path = path
@@ -1100,11 +1123,45 @@ class StartStateDiffers(StateError):
     def __str__(self) -> str:
         mover = f"`kohle-cli workday-calendar set --from start {self.wanted}`"
         if self.stored is None:
-            return f"ledger at {self.path} has no state from the start; record it with {mover}"
+            return f"ledger at {self.path} has no workday calendar from the start; record it with {mover}"
         return (
-            f"ledger at {self.path} has state {self.stored} from the start but init.toml says "
+            f"ledger at {self.path} has workday calendar {self.stored} from the start but init.toml says "
             f"{self.wanted}; init never changes an existing ledger, {mover} does"
         )
+
+
+class PaydayError(Exception):
+    pass
+
+
+class NoStartPayday(PaydayError):
+    def __str__(self) -> str:
+        return (
+            "no payday from the start of the ledger; "
+            'record it with `kohle-cli payday set --from start "<rule>"`'
+        )
+
+
+class NotASalaryAccount(PaydayError):
+    def __init__(self, name: str, problem: str, accepted: Sequence[str]) -> None:
+        super().__init__()
+        self.name = name
+        self.problem = problem
+        self.accepted = accepted
+
+    def __str__(self) -> str:
+        head = f"{self.name!r} cannot be the salary account: {self.problem}"
+        if not self.accepted:
+            return (
+                f"{head}; no income account can be yet, "
+                "add one with `kohle-cli account add <name> --type income`"
+            )
+        return f"{head}; income accounts that can: {', '.join(self.accepted)}"
+
+
+PaydayWriteError = PaydayError | InvalidRecurrence | AccountError
+PaydayReadError = PaydayError | InvalidRecurrence | AccountError | JournalError
+PaydayDatesError = PaydayReadError | CalendarError
 
 
 class InitFileError(Exception):
@@ -1130,7 +1187,7 @@ class MissingInitKeys(InitFileError):
         return f"missing {', '.join(self.keys)}"
 
 
-HistoryError = ValuationError | SamplingRulesError | StateError
+HistoryError = ValuationError | SamplingRulesError | CalendarError | PaydayReadError
 
 
 class CapError(Exception):
@@ -1174,7 +1231,7 @@ class NoCapInForce(CapError):
 
 
 CapWriteError = CapError | AccountError | InvalidRecurrence
-BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | StateError | LotError
+BudgetError = CapError | AccountError | JournalError | InvalidRecurrence | CalendarError | PaydayError | LotError
 SpendingError = AccountError | JournalError | LotError
 
 

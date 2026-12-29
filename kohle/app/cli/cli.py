@@ -64,7 +64,11 @@ from kohle.infrastructure.device_config import (
     effective,
     load_device_config,
 )
-from kohle.plugin.plugin_manager import load_plugins, load_price_plugins
+from kohle.plugin.plugin_manager import (
+    load_calendar_plugins,
+    load_plugins,
+    load_price_plugins,
+)
 from kohle.use_cases.accounts import (
     PENDING_REMITTANCES,
     AddAccount,
@@ -75,7 +79,6 @@ from kohle.use_cases.accounts import (
     SetAccountIban,
 )
 from kohle.use_cases.budgeting import EndCap, ListCaps, QueryBudget, SetCap
-from kohle.use_cases.bundesland import ListStates, MoveState
 from kohle.use_cases.classification import (
     ApplyClassifyRules,
     ListUnclassified,
@@ -103,6 +106,13 @@ from kohle.use_cases.operations import (
     ListOperations,
     Redo,
     Undo,
+)
+from kohle.use_cases.payday import (
+    ClosedPeriods,
+    ListPaydayDates,
+    ListPaydays,
+    ObservedPaydays,
+    SetPayday,
 )
 from kohle.use_cases.prices import (
     AlreadyStored,
@@ -163,6 +173,7 @@ from kohle.use_cases.transfers import (
     UnjoinTransfer,
 )
 from kohle.use_cases.units import AddUnit, FindUnitId, ListUnits, RenameUnit
+from kohle.use_cases.workday_calendar import ListWorkdayCalendar, SetWorkdayCalendar
 
 
 class DecimalParamType(click.ParamType):
@@ -489,9 +500,14 @@ def spending_cap_group() -> None:
     """Spending caps on expense accounts."""
 
 
+@cli.group(name="payday")
+def payday_group() -> None:
+    """Payday: the dated rule your pay follows."""
+
+
 @cli.group(name="workday-calendar")
 def workday_calendar_group() -> None:
-    """The state whose public holidays count as non-workdays."""
+    """The employer's payroll calendar that decides workdays."""
 
 
 @cli.group(name="net-worth-sampling")
@@ -509,7 +525,7 @@ def _read_init_file(path: Path) -> dict[str, object]:
             return tomllib.load(f)
     except FileNotFoundError:
         raise click.ClickException(
-            f'no init file at {path}; create it with a line such as state = "BW"'
+            f'no init file at {path}; create it with a line such as workday-calendar = "DE-BW"'
         ) from None
     except tomllib.TOMLDecodeError as e:
         raise click.ClickException(f"{path}: {e}") from None
@@ -521,7 +537,7 @@ def init_cmd(config: DeviceConfig) -> None:
     """Create the ledger and its settings from the init file."""
     rc = _init_file_path()
     raw = _read_init_file(rc)
-    validated = validate_init_file(raw)
+    validated = validate_init_file(raw, load_calendar_plugins())
     if validated.is_err:
         raise click.ClickException(f"{rc}: {validated.unwrap_err()}")
     res = init_ledger(ledger_path(config), validated.unwrap())
@@ -622,33 +638,113 @@ def setting_set_cmd(make_session, config: DeviceConfig, key: str, value: str):
 
 @workday_calendar_group.command(name="set", writes=True)
 @click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
-              help="start or YYYY-MM-DD: the first day the state applies")
-@click.argument("state")
+              help="start or YYYY-MM-DD: the first day the calendar applies")
+@click.argument("code")
 @click.pass_obj
-def workday_calendar_set_cmd(make_session, effective_from: date, state: str):
-    """Change the state the ledger applies, from a given date."""
-    res = MoveState(make_session()).execute(effective_from, state)
+def workday_calendar_set_cmd(make_session, effective_from: date, code: str):
+    """Set the employer's (payroll) calendar from a given date.
+
+    CODE is a country (DE) or an ISO 3166-2 subdivision (DE-BY). It is the
+    calendar of the employer that pays you, not of where you live.
+    """
+    res = SetWorkdayCalendar(make_session()).execute(effective_from, code, calendars=load_calendar_plugins())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     label = "start" if effective_from == START else effective_from.isoformat()
-    click.echo(f"Set state from {label} to {res.unwrap().state}")
+    click.echo(f"Set workday calendar from {label} to {res.unwrap().code}")
 
 
 @workday_calendar_group.command(name="list", writes=False)
 @click.pass_obj
 def workday_calendar_list_cmd(make_session):
-    """List the states and the dates they take effect."""
-    res = ListStates(make_session()).execute()
+    """List the workday calendars and the dates they take effect."""
+    res = ListWorkdayCalendar(make_session()).execute()
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     entries = res.unwrap()
     if not entries:
-        click.echo("No state recorded; run `kohle-cli workday-calendar set --from start <code>`")
+        click.echo("No workday calendar recorded; run `kohle-cli workday-calendar set --from start <code>`")
         return
     rows = [
-        {"from": "start" if e.effective_from == START else e.effective_from, "state": e.state}
+        {"from": "start" if e.effective_from == START else e.effective_from, "calendar": e.code}
         for e in entries
     ]
+    click.echo(tabulate(rows, headers="keys"))
+
+
+@payday_group.command(name="set", writes=True)
+@click.option("--from", "effective_from", type=EFFECTIVE_FROM, required=True,
+              help="start or YYYY-MM-DD: the first day the rule applies")
+@click.option("--employer", default=None, help="A label for the employer; it changes nothing")
+@click.option("--account", default=None,
+              help="The income account your salary is credited to; its credits set the paydays")
+@click.argument("rule")
+@click.pass_obj
+def payday_set_cmd(make_session, effective_from: date, employer: str | None, account: str | None, rule: str):
+    """Set the rule payday follows from a given date.
+
+    RULE is a recurrence such as "last workday" or "last thu". Setting a date
+    that already has an entry replaces it, employer and account included.
+    """
+    res = SetPayday(make_session()).execute(effective_from, rule, employer, account)
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    entry = res.unwrap()
+    label = "start" if effective_from == START else effective_from.isoformat()
+    suffix = f", employer {entry.employer}" if entry.employer is not None else ""
+    suffix += f", account {account}" if account is not None else ""
+    click.echo(f"Set payday from {label}: {entry.rule}{suffix}")
+
+
+@payday_group.command(name="list", writes=False)
+@click.pass_obj
+def payday_list_cmd(make_session):
+    """List the payday rules and the dates they take effect."""
+    res = ListPaydays(make_session()).execute()
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    entries = res.unwrap()
+    if not entries:
+        click.echo('No payday recorded; run `kohle-cli payday set --from start "<rule>"`')
+        return
+    rows = [
+        {
+            "from": "start" if e.effective_from == START else e.effective_from,
+            "rule": e.rule,
+            "employer": e.employer if e.employer is not None else "-",
+            "account": e.account.name if e.account is not None else "-",
+        }
+        for e in entries
+    ]
+    click.echo(tabulate(rows, headers="keys"))
+
+
+@payday_group.command(name="dates", writes=False)
+@click.option(
+    "--from", "start", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="List paydays from this date; defaults to 1 January of --to's year",
+)
+@click.option(
+    "--to", "end", type=click.DateTime(formats=["%Y-%m-%d"]), default=None,
+    help="List paydays up to this date, not after today; defaults to today",
+)
+@click.pass_obj
+def payday_dates_cmd(make_session, start, end):
+    """List paydays in a range: observed, from the rule, and the next forecast."""
+    today = date.today()  # noqa: DTZ011 - the user's local date, by design
+    window = budget_range(start.date() if start else None, end.date() if end else None, today)
+    if window.is_err:
+        err = window.unwrap_err()
+        raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
+    start_date, end_date = window.unwrap()
+    res = ListPaydayDates(make_session()).execute(start_date, end_date, today, calendars=load_calendar_plugins())
+    if res.is_err:
+        raise click.ClickException(str(res.unwrap_err()))
+    found = res.unwrap()
+    if not found:
+        click.echo(f"No payday from {start_date} to {end_date}")
+        return
+    rows = [{"date": p.on, "source": p.source.value, "stands for": p.stands_for} for p in found]
     click.echo(tabulate(rows, headers="keys"))
 
 
@@ -881,6 +977,7 @@ def import_cmd(
     if len(instrument_account) > 1:
         raise click.BadParameter("at most one INSTRUMENT_ACCOUNT may be given", param_hint="INSTRUMENT_ACCOUNT")
 
+    observed_before = ObservedPaydays(make_session()).execute()
     res = import_statement_file(
         make_session,
         load_plugins(),
@@ -891,7 +988,13 @@ def import_cmd(
     )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(import_done_text(res.unwrap()))
+    count = res.unwrap()
+    click.echo(import_done_text(count))
+    # The import has committed: a payday that cannot be derived leaves the line out and the exit code alone.
+    if observed_before.is_ok and count > 0:
+        closed = ClosedPeriods(make_session()).execute(observed_before.unwrap(), calendars=load_calendar_plugins())
+        for c in closed.unwrap_or([]):
+            click.echo(f"Payday {c.payday} ({c.account}): period {c.start} – {c.end} closed")
 
 
 @cli.command(writes=True)
@@ -1973,10 +2076,15 @@ def report_net_worth_history_cmd(make_session, start, end, role: str | None, max
         raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
     start_date, end_date = window.unwrap()
     res = NetWorthHistory(make_session()).execute(
-        start_date, end_date, max_age_days, Role(role) if role is not None else None
+        start_date,
+        end_date,
+        max_age_days,
+        Role(role) if role is not None else None,
+        calendars=load_calendar_plugins(),
     )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
+    report = res.unwrap()
     rows = [
         {
             "date": r.on,
@@ -1985,9 +2093,14 @@ def report_net_worth_history_cmd(make_session, start, end, role: str | None, max
             "estimated": f"{r.report.estimates.estimated} of {r.report.estimates.holdings}",
             "role": ", ".join(role.value for role in r.roles) or None,
         }
-        for r in res.unwrap()
+        for r in report.rows
     ]
     click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
+    if report.payday_missing:
+        click.echo(
+            "No salary rows: no payday is recorded from the start; "
+            'add one with `kohle-cli payday set --from start "<rule>"`'
+        )
 
 
 @report_group.command(name="budget", writes=False)
@@ -2008,7 +2121,7 @@ def report_budget_cmd(make_session, start, end):
         err = window.unwrap_err()
         raise click.BadParameter(err.problem, param_hint=f"--{err.field}")
     start_date, end_date = window.unwrap()
-    res = QueryBudget(make_session()).execute(start_date, end_date, today)
+    res = QueryBudget(make_session()).execute(start_date, end_date, today, calendars=load_calendar_plugins())
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
     report = res.unwrap()
@@ -2020,7 +2133,9 @@ def report_budget_cmd(make_session, start, end):
             "cap": r.period.cap,
             "spent": r.spent,
             "over/under": r.over,
-            "note": budget_note(r),
+            "note": ", ".join(
+                filter(None, (budget_note(r), r.period.overdue_since and f"salary overdue since {r.period.overdue_since}"))
+            ) or None,
         }
         for r in report.rows
     ]

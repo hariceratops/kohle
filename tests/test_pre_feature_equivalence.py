@@ -15,11 +15,14 @@ from click.testing import CliRunner
 from sqlalchemy import select
 
 from kohle.app.cli.cli import cli
+from kohle.app.plugins.kohle_german_calendar import GermanCalendarPlugin
+from kohle.core.result import Result
 from kohle.db.connection import make_engine, make_session_factory
 from kohle.db.schema import alembic_config
-from kohle.core.result import Result
-from kohle.domain.models import Price, Unit
+from kohle.domain.models import START, Price, Unit
 from kohle.plugin.importer_plugin import CashRow, StatementImporterPlugin
+from kohle.use_cases.payday import PaydayChange
+from kohle.use_cases.recurrence import parse_recurrence
 from kohle.use_cases.sampling import (
     parse_sampling_rules,
     render_sampling_rules,
@@ -28,7 +31,7 @@ from kohle.use_cases.sampling import (
 from tests.test_portfolio_cli import _SETUP, _ledger, _pin_today
 
 FIXTURES = Path(__file__).parent / "fixtures"
-DEFAULT = "mid-month: day 15; salary: last workday"
+DEFAULT = "mid-month: day 15"
 
 
 def test_default_list_dates_equal_the_captured_pre_feature_dates() -> None:
@@ -37,8 +40,14 @@ def test_default_list_dates_equal_the_captured_pre_feature_dates() -> None:
         for line in (FIXTURES / "sample_dates_last_working_day_by.txt").read_text().splitlines()
     ]
     rules = parse_sampling_rules(DEFAULT).unwrap()
+    payday = [PaydayChange(START, parse_recurrence("last workday").unwrap())]
 
-    got = [s.on for s in sample_dates(rules, lambda _: "BY", date(2000, 1, 1), date(2040, 12, 31))]
+    got = [
+        s.on
+        for s in sample_dates(
+            rules, payday, lambda _: GermanCalendarPlugin().calendar("BY"), date(2000, 1, 1), date(2040, 12, 31)
+        )
+    ]
 
     assert got == expected
 
@@ -46,6 +55,7 @@ def test_default_list_dates_equal_the_captured_pre_feature_dates() -> None:
 def test_default_list_figures_equal_the_captured_pre_feature_output(session_factory, monkeypatch) -> None:
     _pin_today(monkeypatch, date(2029, 6, 20))
     runner = _ledger(session_factory)
+    assert runner.invoke(cli, ["payday", "set", "--from", "start", "last workday"], obj=session_factory).exit_code == 0
     with session_factory() as session:
         unit_id = session.scalars(select(Unit.id).where(Unit.identifier == "X1")).one()
         session.add(Price(unit_id=unit_id, price_date=date(2025, 8, 20), price=Decimal(125), source="file"))
@@ -63,7 +73,7 @@ def test_default_list_figures_equal_the_captured_pre_feature_output(session_fact
     assert [ln.split()[-1] for ln in got[2:] if ln.split()[0] == "2029-01-31"] == ["salary"]
 
 
-def test_a_ledger_migrated_from_before_the_feature_holds_exactly_the_default_list(
+def test_a_ledger_migrated_from_before_the_feature_holds_the_default_list_and_the_start_payday(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "kohle.db"
@@ -76,8 +86,10 @@ def test_a_ledger_migrated_from_before_the_feature_holds_exactly_the_default_lis
 
     conn = sqlite3.connect(db)
     rows = conn.execute("SELECT rules FROM sampling_rule_lists").fetchall()
+    paydays = conn.execute("SELECT effective_from, rule, employer FROM payday_entries").fetchall()
     conn.close()
     assert rows == [(DEFAULT,)]
+    assert paydays == [("0001-01-01", "last workday", None)]
     assert render_sampling_rules(parse_sampling_rules(rows[0][0]).unwrap()) == DEFAULT
 
 

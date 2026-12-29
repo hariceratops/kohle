@@ -1,16 +1,18 @@
 # Writing plugins
 
-kohle has two kinds of plugin: a statement importer, which turns a bank or
-broker file into rows, and a price plugin, which looks up the latest close of
-a security. Both are ordinary Python classes found through the `kohle.plugins`
+kohle has three kinds of plugin: a statement importer, which turns a bank or
+broker file into rows, a price plugin, which looks up the latest close of a
+security, and a calendar plugin, which says which days are closed for one
+country. All are ordinary Python classes found through the `kohle.plugins`
 entry-point group, so adding one needs no change to kohle.
 
 The contract sections below are generated from the docstrings in
-[`importer_plugin.py`](https://github.com/hariceratops/kohle/blob/main/kohle/plugin/importer_plugin.py)
-and
+[`importer_plugin.py`](https://github.com/hariceratops/kohle/blob/main/kohle/plugin/importer_plugin.py),
 [`price_plugin.py`](https://github.com/hariceratops/kohle/blob/main/kohle/plugin/price_plugin.py)
-when the site is built. On GitHub they show only as directives; read those two
-files instead.
+and
+[`calendar_plugin.py`](https://github.com/hariceratops/kohle/blob/main/kohle/plugin/calendar_plugin.py)
+when the site is built. On GitHub they show only as directives; read those
+three files instead.
 
 ## Registering a plugin
 
@@ -28,15 +30,19 @@ dependencies = ["kohle"]
 [project.entry-points."kohle.plugins"]
 example-credit-union = "kohle_example_plugins.importer:CreditUnionImporter"
 example-prices = "kohle_example_plugins.prices:ExamplePriceFetcher"
+example-calendar = "kohle_example_plugins.calendar:ExampleCalendarPlugin"
 ```
 
 Install the package into the environment that runs `kohle-cli` and the plugin
-is found on the next command. A class that is neither a
-`StatementImporterPlugin` nor a `PriceFetcherPlugin` is an error, and so is a
-name used twice within one kind.
+is found on the next command. A class that is none of `StatementImporterPlugin`,
+`PriceFetcherPlugin` and `CalendarPlugin` is an error, and so is a name used
+twice within one kind.
 
 Every command that uses plugins loads every entry point, so importing the
-module and constructing the class must not do I/O or read configuration.
+module and constructing the class must not do I/O or read configuration. Defer
+heavy imports, such as a data package or pandas, into the method that needs
+them: a report that needs a calendar imports every installed plugin, and
+would otherwise pay for all of them.
 
 Start the class docstring with one paragraph saying what the plugin accepts.
 The [Installed plugins](plugins.md) page shows exactly that paragraph.
@@ -224,3 +230,61 @@ class ExamplePriceFetcher(PriceFetcherPlugin):
 
 Bind a unit to it, once the package is installed, with
 `kohle-cli price set-source ACME example-prices ACME`.
+
+## Writing a calendar plugin
+
+A calendar plugin answers one question: which days are closed. A
+`workday-calendar` code is a country, or an ISO 3166-2 subdivision of one
+(`DE`, `DE-BY`), and the country part picks the plugin. The plugin's `name` is
+that country code, and `subdivisions` lists the parts it accepts after the
+dash. kohle refuses any other code and lists the accepted ones. A plugin owns
+everything particular to its country, including bank closing days; a weekend
+is its answer too, so a country with another weekend can say so.
+
+::: kohle.plugin.calendar_plugin.CalendarPlugin
+
+::: kohle.plugin.calendar_plugin.Calendar
+
+### What kohle does with the calendar
+
+- Paydays and the other rules that move off a closed day ask the calendar
+  that is in force on the unshifted date, so one ledger carries on across a
+  move by a dated `kohle-cli workday-calendar set` entry.
+- A stored code whose plugin is not installed is refused with the accepted
+  codes, not guessed at.
+- kohle does not guard against a calendar that closes every day.
+
+### An example calendar plugin
+
+This plugin serves a fictional country, `XX`, whose weekend is Friday and
+Saturday and which closes on 1 January. It accepts `XX` and `XX-N`.
+
+```python
+from collections.abc import Sequence
+from datetime import date
+
+from kohle.plugin.calendar_plugin import Calendar, CalendarPlugin
+
+
+class _ExampleCalendar(Calendar):
+    def is_closed(self, day: date) -> bool:
+        return day.weekday() in (4, 5) or (day.month, day.day) == (1, 1)
+
+
+class ExampleCalendarPlugin(CalendarPlugin):
+    """The fictional country XX and its northern region XX-N: a Friday and Saturday weekend, closed on 1 January."""
+
+    @property
+    def name(self) -> str:
+        return "XX"
+
+    @property
+    def subdivisions(self) -> Sequence[str]:
+        return ("N",)
+
+    def calendar(self, subdivision: str | None) -> Calendar:
+        return _ExampleCalendar()
+```
+
+Set it once the package is installed, with
+`kohle-cli workday-calendar set --from start XX-N`.

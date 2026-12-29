@@ -1,29 +1,15 @@
 """Layer 1 — pure unit tests, no fixture.
 
-The pass that snapshots the moving-average fold at each sample date, and the
-Bundesland codes. Sample-date and working-day cases live in test_recurrence.py
+The pass that snapshots the moving-average fold at each sample date.
+Sample-date and working-day cases live in test_recurrence.py
 and test_sampling_rules.py (design §18).
 """
 
 from datetime import date
 from decimal import Decimal
 
-import pytest
-
 from kohle.domain.models import JournalEntry, JournalLine, Unit, UnitKind
-from kohle.use_cases.bundesland import STATES
 from kohle.use_cases.journal import aggregate_by_unit, aggregate_by_unit_through
-
-
-@pytest.mark.parametrize("state", STATES)
-def test_holidays_package_accepts_all_sixteen_state_codes(state):
-    import holidays
-
-    holidays.country_holidays("DE", subdiv=state)
-
-
-def test_augsburg_is_not_a_state():
-    assert "Augsburg" not in STATES and len(STATES) == 16
 
 
 def _line(entry_date: date, quantity: int, is_debit: bool, identifier: str = "EUR", price: int = 1) -> JournalLine:

@@ -2,18 +2,15 @@
 they land on (design §3, §7.1). Pure: no storage, no roles, no prices."""
 
 import calendar
-import functools
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import takewhile
-from typing import TYPE_CHECKING, Literal, assert_never
+from typing import Literal, assert_never
 
 from kohle.core.result import Result
 from kohle.domain.domain_errors import InvalidRecurrence
-
-if TYPE_CHECKING:
-    import holidays
+from kohle.plugin.calendar_plugin import Calendar
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +27,12 @@ class Workday:
 class NthWeekday:
     nth: int
     weekday: int
+
+
+@dataclass(frozen=True, slots=True)
+class LastWeekday:
+    weekday: int
+    weeks_back: int = 0  # 1 is the second last
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,13 +58,15 @@ class Yearly:
     day: int
 
 
-Monthly = Day | Workday | NthWeekday | LastWorkday | LastDay
+Monthly = Day | Workday | NthWeekday | LastWeekday | LastWorkday | LastDay
 Recurrence = Monthly | Every | Yearly
 
 KINDS = (
     "day N",
     "workday N",
     "<nth> <weekday>",
+    "last <weekday>",
+    "2nd last <weekday>",
     "last workday",
     "last day",
     "every N days|weeks|months from YYYY-MM-DD",
@@ -75,7 +80,7 @@ _ORDINALS = ("1st", "2nd", "3rd", "4th")
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
-def parse_recurrence(text: str) -> Result[Recurrence, InvalidRecurrence]:
+def parse_recurrence(text: str, kinds: Sequence[str] = KINDS) -> Result[Recurrence, InvalidRecurrence]:
     match text.split():
         case ["every", *rest]:
             return _parse_every(text, rest)
@@ -93,18 +98,29 @@ def parse_recurrence(text: str) -> Result[Recurrence, InvalidRecurrence]:
             return Result.ok(LastWorkday())
         case ["last", "day"]:
             return Result.ok(LastDay())
+        case ["last", weekday] if weekday in _WEEKDAYS:
+            return Result.ok(LastWeekday(_WEEKDAYS.index(weekday)))
+        case ["2nd", "last", weekday] if weekday in _WEEKDAYS:
+            return Result.ok(LastWeekday(_WEEKDAYS.index(weekday), 1))
+        case ["2nd", "last", *_]:
+            return Result.err(
+                InvalidRecurrence(text, "2nd last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun")
+            )
         case ["last", *_]:
             return Result.err(
-                InvalidRecurrence(text, "last workday or last day; for a weekday use 1st, 2nd, 3rd or 4th")
+                InvalidRecurrence(
+                    text,
+                    "last workday, last day or last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun",
+                )
             )
         case [nth, weekday] if nth in _ORDINALS and weekday in _WEEKDAYS:
             return Result.ok(NthWeekday(_ORDINALS.index(nth) + 1, _WEEKDAYS.index(weekday)))
         case [nth, _] if nth in _ORDINALS:
             return Result.err(InvalidRecurrence(text, "a weekday mon, tue, wed, thu, fri, sat or sun"))
         case [_, weekday] if weekday in _WEEKDAYS:
-            return Result.err(InvalidRecurrence(text, "an ordinal 1st, 2nd, 3rd or 4th before the weekday"))
+            return Result.err(InvalidRecurrence(text, "an ordinal 1st, 2nd, 3rd, 4th or last before the weekday"))
         case _:
-            return Result.err(InvalidRecurrence(text, f"one of: {', '.join(KINDS)}"))
+            return Result.err(InvalidRecurrence(text, f"one of: {', '.join(kinds)}"))
 
 
 def _parse_every(text: str, rest: list[str]) -> Result[Recurrence, InvalidRecurrence]:
@@ -146,6 +162,8 @@ def render_recurrence(rule: Recurrence) -> str:
             return f"workday {day}"
         case NthWeekday(nth, weekday):
             return f"{_ORDINALS[nth - 1]} {_WEEKDAYS[weekday]}"
+        case LastWeekday(weekday, weeks_back):
+            return f"{'2nd ' * weeks_back}last {_WEEKDAYS[weekday]}"
         case LastWorkday():
             return "last workday"
         case LastDay():
@@ -158,22 +176,6 @@ def render_recurrence(rule: Recurrence) -> str:
             assert_never(rule)
 
 
-@functools.cache
-def _public_holidays(state: str) -> "holidays.HolidayBase":
-    # Imported here: it costs ~0.19 s, which every other command would pay.
-    import holidays
-
-    return holidays.country_holidays("DE", subdiv=state)
-
-
-def is_working_day(day: date, state: str) -> bool:
-    return (
-        day.weekday() < 5
-        and day not in _public_holidays(state)
-        and (day.month, day.day) not in {(12, 24), (12, 31)}
-    )
-
-
 def _unshifted(rule: Monthly, year: int, month: int) -> date:
     last = calendar.monthrange(year, month)[1]
     match rule:
@@ -182,6 +184,8 @@ def _unshifted(rule: Monthly, year: int, month: int) -> date:
         case NthWeekday(nth, weekday):
             first_weekday = calendar.weekday(year, month, 1)
             return date(year, month, 1 + (weekday - first_weekday) % 7 + 7 * (nth - 1))
+        case LastWeekday(weekday, weeks_back):
+            return date(year, month, last - (calendar.weekday(year, month, last) - weekday) % 7 - 7 * weeks_back)
         case LastWorkday() | LastDay():
             return date(year, month, last)
         case _:
@@ -192,7 +196,7 @@ def shifts(rule: Recurrence) -> bool:
     match rule:
         case Day() | LastDay() | Every() | Yearly():
             return False
-        case Workday() | NthWeekday() | LastWorkday():
+        case Workday() | NthWeekday() | LastWeekday() | LastWorkday():
             return True
         case _:
             assert_never(rule)
@@ -207,7 +211,7 @@ def _clamped(index: int, day: int) -> date:
     return date(year, month0 + 1, min(day, calendar.monthrange(year, month0 + 1)[1]))
 
 
-def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -> Iterator[date]:
+def _ascending(rule: Recurrence, start: date, calendar_on: Callable[[date], Calendar]) -> Iterator[date]:
     """Every date the rule lands on from `start` onward, ascending, without end.
     The month-based kinds are strictly ascending after their backward shift:
     unshifted dates are at least 28 days apart and a shift is at most 5 days."""
@@ -233,13 +237,13 @@ def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -
                 if found >= start:
                     yield found
                 year += 1
-        case Day() | Workday() | NthWeekday() | LastWorkday() | LastDay():
+        case Day() | Workday() | NthWeekday() | LastWeekday() | LastWorkday() | LastDay():
             year, month = start.year, start.month
             while True:
                 found = _unshifted(rule, year, month)
                 if shifts(rule):
-                    state = state_on(found)
-                    while not is_working_day(found, state):
+                    day_calendar = calendar_on(found)
+                    while day_calendar.is_closed(found):
                         found -= timedelta(days=1)
                 if found >= start:
                     yield found
@@ -249,15 +253,38 @@ def _ascending(rule: Recurrence, start: date, state_on: Callable[[date], str]) -
 
 
 def occurrences(
-    rule: Recurrence, start: date, end: date, state_on: Callable[[date], str]
+    rule: Recurrence, start: date, end: date, calendar_on: Callable[[date], Calendar]
 ) -> list[date]:
     """Every date the rule lands on in [start, end], ascending. The shifting
-    kinds move each unshifted date back to a working day under the state in
+    kinds move each unshifted date back to an open day under the calendar in
     force on that unshifted date. The shift loop has no guard: a real calendar
     has a working day within days."""
-    return list(takewhile(lambda day: day <= end, _ascending(rule, start, state_on)))
+    return list(takewhile(lambda day: day <= end, _ascending(rule, start, calendar_on)))
 
 
-def next_occurrence(rule: Recurrence, after: date, state_on: Callable[[date], str]) -> date:
+def next_occurrence(rule: Recurrence, after: date, calendar_on: Callable[[date], Calendar]) -> date:
     """The first date the rule lands on strictly after `after`."""
-    return next(_ascending(rule, after + timedelta(days=1), state_on))
+    return next(_ascending(rule, after + timedelta(days=1), calendar_on))
+
+
+def _longest_gap(rule: Recurrence) -> int:
+    """An upper bound, in days, on the distance between two consecutive dates."""
+    match rule:
+        case Every(n, "days", _):
+            return n
+        case Every(n, "weeks", _):
+            return 7 * n
+        case Every(n, _, _):
+            return 31 * n
+        case Yearly():
+            return 366
+        case Day() | Workday() | NthWeekday() | LastWeekday() | LastWorkday() | LastDay():
+            return 62  # 35 unshifted, plus any shift
+        case _:
+            assert_never(rule)
+
+
+def previous_occurrence(rule: Recurrence, before: date, calendar_on: Callable[[date], Calendar]) -> date:
+    """The last date the rule lands on strictly before `before`."""
+    found = occurrences(rule, before - timedelta(days=_longest_gap(rule)), before - timedelta(days=1), calendar_on)
+    return found[-1]

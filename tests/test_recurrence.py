@@ -3,6 +3,7 @@
 import calendar
 import subprocess
 import sys
+from bisect import bisect_left
 from collections.abc import Callable
 from datetime import date
 from itertools import pairwise
@@ -10,26 +11,33 @@ from pathlib import Path
 
 import pytest
 
+from kohle.app.plugins.kohle_german_calendar import GermanCalendarPlugin
 from kohle.domain.domain_errors import InvalidRecurrence
+from kohle.plugin.calendar_plugin import Calendar
 from kohle.use_cases.recurrence import (
     Day,
     Every,
     LastDay,
+    LastWeekday,
     LastWorkday,
     NthWeekday,
     Workday,
     Yearly,
-    is_working_day,
     occurrences,
     parse_recurrence,
+    previous_occurrence,
     render_recurrence,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
 ALL_KINDS = (
-    "one of: day N, workday N, <nth> <weekday>, last workday, last day, "
+    "one of: day N, workday N, <nth> <weekday>, last <weekday>, 2nd last <weekday>, last workday, last day, "
     "every N days|weeks|months from YYYY-MM-DD, yearly MM-DD"
 )
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+LAST_KINDS = "last workday, last day or last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun"
+SECOND_LAST = "2nd last <weekday> with a weekday mon, tue, wed, thu, fri, sat or sun"
+ORDINAL = "an ordinal 1st, 2nd, 3rd, 4th or last before the weekday"
 EVERY_SHAPE = "every N days, weeks or months from YYYY-MM-DD"
 EVERY_N = "every N … with N from 1 to 999"
 EVERY_UNIT = "a unit days, weeks or months; for years write months, e.g. every 24 months"
@@ -37,8 +45,12 @@ EVERY_DATE = "a date YYYY-MM-DD after from"
 YEARLY = "yearly MM-DD naming a calendar day, e.g. yearly 02-29"
 
 
-def _by(_: date) -> str:
-    return "BY"
+def _land(code: str) -> Calendar:
+    return GermanCalendarPlugin().calendar(code)
+
+
+def _by(_: date) -> Calendar:
+    return _land("BY")
 
 
 @pytest.mark.parametrize(
@@ -53,6 +65,10 @@ def _by(_: date) -> str:
         ("workday 25", "workday 25"),
         ("workday 05", "workday 5"),
         ("last day", "last day"),
+        *[(f"last {wd}", f"last {wd}") for wd in WEEKDAYS],
+        ("  last   thu ", "last thu"),
+        *[(f"2nd last {wd}", f"2nd last {wd}") for wd in WEEKDAYS],
+        ("  2nd   last   thu ", "2nd last thu"),
         ("last   day", "last day"),
         ("every 2 weeks from 2026-01-02", "every 2 weeks from 2026-01-02"),
         ("every 1 months from 2026-01-31", "every 1 months from 2026-01-31"),
@@ -75,6 +91,8 @@ def test_parse_builds_the_kind() -> None:
     assert parse_recurrence("day 15").unwrap() == Day(15)
     assert parse_recurrence("last workday").unwrap() == LastWorkday()
     assert parse_recurrence("last day").unwrap() == LastDay()
+    assert parse_recurrence("last thu").unwrap() == LastWeekday(3)
+    assert parse_recurrence("2nd last thu").unwrap() == LastWeekday(3, 1)
 
 
 @pytest.mark.parametrize(
@@ -87,9 +105,14 @@ def test_parse_builds_the_kind() -> None:
         ("workday 0", "workday N with N from 1 to 31"),
         ("workday 32", "workday N with N from 1 to 31"),
         ("workday x", "workday N with N from 1 to 31"),
-        ("last friday", "last workday or last day; for a weekday use 1st, 2nd, 3rd or 4th"),
-        ("5th fri", "an ordinal 1st, 2nd, 3rd or 4th before the weekday"),
-        ("first fri", "an ordinal 1st, 2nd, 3rd or 4th before the weekday"),
+        ("last friday", LAST_KINDS),
+        ("last", LAST_KINDS),
+        ("last 5", LAST_KINDS),
+        ("2nd last friday", SECOND_LAST),
+        ("2nd last", SECOND_LAST),
+        ("3rd last thu", ALL_KINDS),
+        ("5th fri", ORDINAL),
+        ("first fri", ORDINAL),
         ("3rd friday", "a weekday mon, tue, wed, thu, fri, sat or sun"),
         ("3rd", ALL_KINDS),
         ("Day 15", ALL_KINDS),
@@ -150,8 +173,8 @@ def test_last_workday_in_bavaria(year: int, month: int, expected: date) -> None:
 
 def test_the_state_in_force_on_the_unshifted_date_chooses_the_holidays() -> None:
     # Fronleichnam 2029-05-31 is a holiday in BY, not in BE.
-    assert occurrences(LastWorkday(), date(2029, 5, 1), date(2029, 5, 31), lambda _: "BY") == [date(2029, 5, 30)]
-    assert occurrences(LastWorkday(), date(2029, 5, 1), date(2029, 5, 31), lambda _: "BE") == [date(2029, 5, 31)]
+    assert occurrences(LastWorkday(), date(2029, 5, 1), date(2029, 5, 31), _by) == [date(2029, 5, 30)]
+    assert occurrences(LastWorkday(), date(2029, 5, 1), date(2029, 5, 31), lambda _: _land("BE")) == [date(2029, 5, 31)]
 
 
 def test_an_occurrence_after_end_is_excluded() -> None:
@@ -170,41 +193,25 @@ def test_occurrences_across_years_are_ascending() -> None:
 
 
 def test_the_state_is_asked_only_for_kinds_that_shift() -> None:
-    def forbidden(_: date) -> str:
-        raise AssertionError("state_on called")
+    def forbidden(_: date) -> Calendar:
+        raise AssertionError("calendar_on called")
 
     assert occurrences(Day(15), date(2026, 1, 1), date(2026, 3, 31), forbidden)
-
-
-@pytest.mark.parametrize(
-    ("day", "state", "expected"),
-    [
-        (date(2026, 10, 30), "BY", True),
-        (date(2026, 10, 31), "BY", False),  # Saturday
-        (date(2026, 11, 1), "BY", False),  # Sunday, and All Saints in BY
-        (date(2029, 5, 31), "BY", False),  # Fronleichnam
-        (date(2029, 5, 31), "BE", True),
-        (date(2024, 3, 29), "BY", False),  # Karfreitag
-        (date(2026, 12, 24), "BY", False),
-        (date(2026, 12, 31), "BY", False),
-        (date(2026, 12, 30), "BY", True),
-    ],
-)
-def test_working_day_excludes_weekends_state_holidays_and_dec_24_and_31(
-    day: date, state: str, expected: bool
-) -> None:
-    assert is_working_day(day, state) is expected
 
 
 def test_day_rules_never_import_the_holidays_package() -> None:
     code = (
         "import sys\n"
         "from datetime import date\n"
+        "from kohle.domain.models import START\n"
+        "from kohle.use_cases.payday import PaydayChange\n"
+        "from kohle.use_cases.recurrence import parse_recurrence\n"
         "from kohle.use_cases.sampling import parse_sampling_rules, sample_dates\n"
-        "rules = parse_sampling_rules('mid-month: day 15; salary: day 31').unwrap()\n"
+        "rules = parse_sampling_rules('mid-month: day 15').unwrap()\n"
+        "payday = [PaydayChange(START, parse_recurrence('day 31').unwrap())]\n"
         "def no_state(_):\n"
         "    raise AssertionError\n"
-        "sample_dates(rules, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
+        "sample_dates(rules, payday, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
         "print('holidays' in sys.modules)\n"
     )
 
@@ -283,8 +290,8 @@ def test_parse_builds_every_and_yearly() -> None:
     assert parse_recurrence("yearly 02-29").unwrap() == Yearly(2, 29)
 
 
-def _forbidden(_: date) -> str:
-    raise AssertionError("state_on called")
+def _forbidden(_: date) -> Calendar:
+    raise AssertionError("calendar_on called")
 
 
 def test_every_months_runs_in_both_directions_from_the_anchor() -> None:
@@ -357,10 +364,10 @@ def test_every_and_yearly_never_import_the_holidays_package() -> None:
         "from datetime import date\n"
         "from kohle.use_cases.sampling import parse_sampling_rules, sample_dates\n"
         "rules = parse_sampling_rules("
-        "'mid-month: every 2 weeks from 2026-01-02; salary: yearly 02-29').unwrap()\n"
+        "'mid-month: every 2 weeks from 2026-01-02; mid-month: yearly 02-29').unwrap()\n"
         "def no_state(_):\n"
         "    raise AssertionError\n"
-        "sample_dates(rules, no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
+        "sample_dates(rules, [], no_state, date(2026, 1, 1), date(2026, 12, 31))\n"
         "print('holidays' in sys.modules)\n"
     )
 
@@ -372,10 +379,10 @@ def test_every_and_yearly_never_import_the_holidays_package() -> None:
     assert result.stdout.strip() == "False"
 
 
-def _history_state(history: str) -> Callable[[date], str]:
+def _history_state(history: str) -> Callable[[date], Calendar]:
     if history == "BY":
         return _by
-    return lambda day: "NI" if day >= date(2026, 1, 1) else "BY"
+    return lambda day: _land("NI" if day >= date(2026, 1, 1) else "BY")
 
 
 def test_the_month_based_kinds_equal_the_pre_rewrite_oracle() -> None:
@@ -389,3 +396,66 @@ def test_the_month_based_kinds_equal_the_pre_rewrite_oracle() -> None:
         found = occurrences(rule, date(2000, 1, 1), date(2040, 12, 31), _history_state(history))
 
         assert " ".join(d.isoformat() for d in found) == dates, (history, text)
+
+
+def test_previous_occurrence_is_the_last_date_strictly_before_for_every_month_based_kind() -> None:
+    lines = (ROOT / "tests" / "fixtures" / "occurrences_monthly_kinds.txt").read_text().splitlines()
+
+    for line in lines:
+        history, text, dates = (part.strip() for part in line.split(" | "))
+        rule = parse_recurrence(text).unwrap()
+        state = _history_state(history)
+        found = [date.fromisoformat(d) for d in dates.split()]
+        for day in (date.fromordinal(n) for n in range(found[0].toordinal() + 1, date(2040, 12, 31).toordinal(), 3)):
+            expected = found[bisect_left(found, day) - 1]
+
+            assert previous_occurrence(rule, day, state) == expected, (history, text, day)
+
+
+@pytest.mark.parametrize(
+    ("text", "before", "expected"),
+    [
+        ("every 2 weeks from 2026-01-02", date(2026, 3, 1), date(2026, 2, 27)),
+        ("every 3 days from 2026-01-05", date(2026, 1, 8), date(2026, 1, 5)),
+        ("every 1 months from 2026-01-31", date(2026, 3, 1), date(2026, 2, 28)),
+        ("every 24 months from 2026-01-01", date(2028, 1, 1), date(2026, 1, 1)),
+        ("yearly 02-29", date(2027, 1, 1), date(2026, 2, 28)),  # clamped in a common year
+        ("yearly 12-25", date(2026, 12, 25), date(2025, 12, 25)),
+    ],
+)
+def test_previous_occurrence_of_the_fixed_step_kinds(text: str, before: date, expected: date) -> None:
+    assert previous_occurrence(parse_recurrence(text).unwrap(), before, _by) == expected
+
+
+@pytest.mark.parametrize(
+    ("rule", "year", "month", "expected"),
+    [
+        ("last thu", 2026, 10, date(2026, 10, 29)),
+        ("4th thu", 2026, 10, date(2026, 10, 22)),
+        ("last thu", 2025, 5, date(2025, 5, 28)),  # 29 May 2025 is Ascension Day
+        ("last thu", 2026, 12, date(2026, 12, 30)),  # 31 December closing
+        ("last sun", 2026, 3, date(2026, 3, 27)),  # a Sunday is closed, so it shifts back
+        ("2nd last thu", 2026, 10, date(2026, 10, 22)),
+        ("2nd last thu", 2026, 2, date(2026, 2, 19)),  # four Thursdays: it is the 3rd, where 4th thu is the last
+        ("4th thu", 2026, 2, date(2026, 2, 26)),
+        ("2nd last thu", 2026, 12, date(2026, 12, 23)),  # 24 December closing
+        ("2nd last sun", 2026, 3, date(2026, 3, 20)),  # a Sunday is closed, so it shifts back
+    ],
+)
+def test_last_weekday_in_bavaria(rule: str, year: int, month: int, expected: date) -> None:
+    last = date(year, month, calendar.monthrange(year, month)[1])
+
+    assert occurrences(parse_recurrence(rule).unwrap(), date(year, month, 1), last, _by) == [expected]
+
+
+@pytest.mark.parametrize("prefix", ["last", "2nd last"])
+@pytest.mark.parametrize("weekday", WEEKDAYS)
+def test_last_weekday_stays_strictly_ascending_under_a_state_change(prefix: str, weekday: str) -> None:
+    def by_then_ni(day: date) -> Calendar:
+        return _land("BY" if day < date(2020, 1, 1) else "NI")
+
+    rule = parse_recurrence(f"{prefix} {weekday}").unwrap()
+    got = occurrences(rule, date(2000, 1, 1), date(2040, 12, 31), by_then_ni)
+
+    assert len(got) >= 12 * 40
+    assert all(a < b for a, b in pairwise(got))

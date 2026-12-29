@@ -144,14 +144,14 @@ def test_unsupported_commands_are_problems() -> None:
 def test_file_fence_feeds_uses_and_continuations_join() -> None:
     page = (
         "<!-- docs: file ~/.config/kohle/init.toml -->\n"
-        "```toml\nstate = \"BY\"\n```\n\n"
+        "```toml\nworkday-calendar = \"DE-BY\"\n```\n\n"
         "<!-- docs: first-run uses ~/.config/kohle/init.toml -->\n"
         "```console\n$ kohle-cli account add A \\\n    --type asset\nout\n```\n"
     )
     (example,), problems = parse_page("docs/sample.md", page)
     assert problems == []
     assert example.first_run
-    assert example.files == {".config/kohle/init.toml": 'state = "BY"\n'}
+    assert example.files == {".config/kohle/init.toml": 'workday-calendar = "DE-BY"\n'}
     assert example.commands[0].text == "kohle-cli account add A --type asset"
     assert example.commands[0].expected == ["out"]
 

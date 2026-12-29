@@ -17,33 +17,58 @@ from kohle.domain.domain_errors import (
     CapError,
     CapWriteError,
     InvalidCapAmount,
+    InvalidRecurrence,
     NoCapInForce,
     UncappableAccount,
 )
 from kohle.domain.models import Account, AccountType, CapEntry, JournalLine
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.plugin.calendar_plugin import Calendar, CalendarPlugin
 from kohle.services.account_services import (
     descendant_account_ids_service,
     get_account_by_name_service,
     list_accounts_service,
 )
+from kohle.services.calendar_services import list_calendar_entries_service
 from kohle.services.cap_services import list_cap_entries_service, put_cap_entry_service
 from kohle.services.journal_services import account_lines_service
-from kohle.services.state_services import list_state_entries_service
 from kohle.use_cases.accounts import PEOPLE_ROOT
-from kohle.use_cases.bundesland import state_lookup
 from kohle.use_cases.journal import UNCLASSIFIED_EXPENSE
 from kohle.use_cases.lots import line_costs
+from kohle.use_cases.payday import (
+    Boundary,
+    PaydayChange,
+    PaydayRule,
+    observed_payday_history,
+    payday_boundary,
+)
 from kohle.use_cases.recurrence import (
+    KINDS,
     Recurrence,
     next_occurrence,
     parse_recurrence,
     render_recurrence,
     shifts,
 )
+from kohle.use_cases.workday_calendar import calendar_lookup
+
+CapRule = Recurrence | PaydayRule
 
 _NO_COSTS: Mapping[int, Decimal] = MappingProxyType({})
+
+
+def parse_cap_rule(text: str) -> Result[CapRule, InvalidRecurrence]:
+    if text.split() == ["payday"]:
+        return Result.ok(PaydayRule())
+    parsed = parse_recurrence(text, kinds=(*KINDS, "payday"))
+    if parsed.is_err:
+        return Result.err(parsed.unwrap_err())
+    return Result.ok(parsed.unwrap())
+
+
+def render_cap_rule(rule: CapRule) -> str:
+    return "payday" if isinstance(rule, PaydayRule) else render_recurrence(rule)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,10 +144,10 @@ class SetCap(UnitOfWork[CapEntry, CapWriteError]):
     ) -> Result[CapEntry, CapWriteError]:
         if not amount.is_finite() or amount < 0:
             return Result.err(InvalidCapAmount(amount))
-        parsed = parse_recurrence(rule)
+        parsed = parse_cap_rule(rule)
         if parsed.is_err:
             return Result.err(parsed.unwrap_err())
-        canonical = render_recurrence(parsed.unwrap())
+        canonical = render_cap_rule(parsed.unwrap())
 
         def use_case(ctx: DbTransactionContext) -> Result[CapEntry, CapWriteError]:
             accounts_res = budget_accounts(ctx)
@@ -184,7 +209,7 @@ class ListCaps(UnitOfWork[list[CapEntry], CapError]):
 @dataclass(frozen=True, slots=True)
 class Cap:
     amount: Decimal
-    recurrence: Recurrence
+    rule: CapRule
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,29 +227,53 @@ class Period:
     end: date
     cap: Decimal
     short: bool
+    overdue_since: date | None = None
 
     @property
     def days(self) -> int:
         return (self.end - self.start).days + 1
 
 
-def cap_periods(history: Sequence[CapChange], state_on: Callable[[date], str], through: date) -> list[Period]:
+def cap_periods(
+    history: Sequence[CapChange],
+    paydays: Sequence[PaydayChange],
+    calendar_on: Callable[[date], Calendar],
+    through: date,
+    *,
+    today: date,
+) -> list[Period]:
     """One account's periods that start on or before `through`, oldest first.
     An entry cuts the running period on the day before it, unless it repeats
-    the entry before it."""
+    the entry before it. `today` decides whether a payday cap's running period
+    is overdue; it cannot be derived from `through`, which stops at the range end."""
     entries = [c for i, c in enumerate(history) if i == 0 or c.cap != history[i - 1].cap]
     periods: list[Period] = []
     for i, entry in enumerate(entries):
         if entry.cap is None:
             continue
         span_end = entries[i + 1].effective_from - timedelta(days=1) if i + 1 < len(entries) else None
-        rule = entry.cap.recurrence
+        rule = entry.cap.rule
+
+        def next_boundary(after: date, rule: CapRule = rule) -> Boundary:
+            if isinstance(rule, PaydayRule):
+                return payday_boundary(paydays, after, today, calendar_on)
+            return Boundary(next_occurrence(rule, after, calendar_on), None)
+
         start = entry.effective_from
         while start <= through and (span_end is None or start <= span_end):
-            natural_end = next_occurrence(rule, start, state_on) - timedelta(days=1)
+            boundary = next_boundary(start)
+            natural_end = boundary.next_start - timedelta(days=1)
             end = natural_end if span_end is None else min(natural_end, span_end)
-            starts_on_occurrence = next_occurrence(rule, start - timedelta(days=1), state_on) == start
-            periods.append(Period(start, end, entry.cap.amount, short=not starts_on_occurrence or end != natural_end))
+            starts_on_occurrence = next_boundary(start - timedelta(days=1)).next_start == start
+            periods.append(
+                Period(
+                    start,
+                    end,
+                    entry.cap.amount,
+                    short=not starts_on_occurrence or end != natural_end,
+                    overdue_since=boundary.overdue_since if end == natural_end else None,
+                )
+            )
             start = end + timedelta(days=1)
     return periods
 
@@ -305,7 +354,8 @@ def uncapped_spent(
 def period_rows(
     capped: Sequence[CappedAccount],
     lines: Sequence[JournalLine],
-    state_on: Callable[[date], str],
+    paydays: Sequence[PaydayChange],
+    calendar_on: Callable[[date], Calendar],
     start: date,
     end: date,
     today: date,
@@ -314,7 +364,7 @@ def period_rows(
     rows: list[BudgetRow] = []
     for account in capped:
         own = [line for line in lines if line.account_id in account.covers]
-        for period in cap_periods(account.history, state_on, min(end, today)):
+        for period in cap_periods(account.history, paydays, calendar_on, min(end, today), today=today):
             if period.end < start:
                 continue
             day = (today - period.start).days + 1 if period.start <= today <= period.end else None
@@ -323,7 +373,9 @@ def period_rows(
 
 
 class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
-    def execute(self, start: date, end: date, today: date) -> Result[BudgetReport, BudgetError]:
+    def execute(
+        self, start: date, end: date, today: date, *, calendars: Mapping[str, CalendarPlugin]
+    ) -> Result[BudgetReport, BudgetError]:
         def use_case(ctx: DbTransactionContext) -> Result[BudgetReport, BudgetError]:
             accounts_res = budget_accounts(ctx)
             if accounts_res.is_err:
@@ -339,7 +391,7 @@ class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
                 if entry.amount is None or entry.rule is None:
                     histories[entry.account_id].append(CapChange(entry.effective_from, None))
                     continue
-                parsed = parse_recurrence(entry.rule)
+                parsed = parse_cap_rule(entry.rule)
                 if parsed.is_err:
                     return Result.err(parsed.unwrap_err())
                 histories[entry.account_id].append(
@@ -353,16 +405,28 @@ class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
                     return Result.err(ids_res.unwrap_err())
                 capped.append(CappedAccount(by_id[account_id], histories[account_id], frozenset(ids_res.unwrap()) - partition.unclassified))
 
-            states_res = list_state_entries_service(ctx)
-            if states_res.is_err:
-                return Result.err(states_res.unwrap_err())
-            lookup_res = state_lookup(states_res.unwrap())
-            if lookup_res.is_err and any(
-                c.cap is not None and shifts(c.cap.recurrence) for h in histories.values() for c in h
-            ):
+            payday_cap = any(
+                isinstance(c.cap.rule, PaydayRule) for h in histories.values() for c in h if c.cap is not None
+            )
+            paydays: list[PaydayChange] = []
+            if payday_cap:
+                history_res = observed_payday_history(ctx)
+                if history_res.is_err:
+                    return Result.err(history_res.unwrap_err())
+                paydays = history_res.unwrap()
+
+            entries_res = list_calendar_entries_service(ctx)
+            if entries_res.is_err:
+                return Result.err(entries_res.unwrap_err())
+            lookup_res = calendar_lookup(entries_res.unwrap(), calendars)
+            evaluated = [
+                c.cap.rule for h in histories.values() for c in h
+                if c.cap is not None and not isinstance(c.cap.rule, PaydayRule)
+            ] + [p.rule for p in paydays]
+            if lookup_res.is_err and any(shifts(r) for r in evaluated):
                 return Result.err(lookup_res.unwrap_err())
-            # Only a shifting kind calls state_on, and with no start entry the refusal above ruled those out.
-            state_on = lambda day: lookup_res.unwrap()(day)
+            # Only a shifting kind calls calendar_on, and with no start entry the refusal above ruled those out.
+            calendar_on = lambda day: lookup_res.unwrap()(day)
 
             cappable = {a.id for a in partition.cappable()}
             wanted = set().union(*(c.covers for c in capped)) | cappable | partition.unclassified
@@ -375,7 +439,7 @@ class QueryBudget(UnitOfWork[BudgetReport, BudgetError]):
             if costs_res.is_err:
                 return Result.err(costs_res.unwrap_err())
             costs = costs_res.unwrap()
-            rows = period_rows(capped, lines, state_on, start, end, today, costs)
+            rows = period_rows(capped, lines, paydays, calendar_on, start, end, today, costs)
             unclassified = net_spent((l for l in lines if l.account_id in partition.unclassified), start, end, costs)
             return Result.ok(BudgetReport(rows, unclassified, uncapped_spent(capped, cappable, lines, start, end, costs)))
 

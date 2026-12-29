@@ -15,7 +15,7 @@ Set TypingSpeed 40ms
 Hide
 Type `PS1='$ '` Enter
 Type `D=$(mktemp -d); export KOHLE_DB=$D/kohle.db XDG_CONFIG_HOME=$D/config` Enter
-Type `mkdir -p $D/config/kohle; printf 'state = "BW"\n' > $D/config/kohle/init.toml` Enter
+Type `mkdir -p $D/config/kohle; printf 'workday-calendar = "DE-BW"\n' > $D/config/kohle/init.toml` Enter
 Type `kohle-cli init >/dev/null; cp docs/examples/* $D/; cd $D; clear` Enter
 Show
 

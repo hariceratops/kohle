@@ -26,7 +26,7 @@ BEHIND = "d4e7a8c15b92"
 
 @pytest.fixture
 def ledger(write_init_toml, run_init) -> None:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     assert run_init().exit_code == 0
 
 

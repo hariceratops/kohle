@@ -726,7 +726,7 @@ the ledger, newest first. Each group shows:
   table and id, and one line for each column it updated, with the value before
   and after. `-` stands for no value.
 
-The first group is `init` recording the start Bundesland, which is not
+The first group is `init` recording the start workday calendar, which is not
 undoable. The first entry also creates the EUR unit, so its group holds two
 changes. Groups recorded before kohle kept labels have an empty `label` and are
 `not undoable` too, and their updates show only `updated`, with no values.
@@ -741,12 +741,12 @@ $ kohle-cli record 2026-03-05 "Corner shop" 80 --from Checking --to Groceries
 Recorded 80 EUR: credited Checking, debited Groceries
 $ kohle-cli history
   group  time              label                             undo          change
--------  ----------------  --------------------------------  ------------  -------------------------
+-------  ----------------  --------------------------------  ------------  --------------------------
       4  2026-06-17 09:00  record 2026-03-05 Corner shop 80                units 1 created
                                                                            journal_entries 1 created
       3  2026-06-17 09:00  account add Groceries                           accounts 3 created
       2  2026-06-17 09:00  account add Checking                            accounts 2 created
-      1  2026-06-17 09:00  init                              not undoable  state_entries 1 created
+      1  2026-06-17 09:00  init                              not undoable  calendar_entries 1 created
 ```
 
 An update shows what it replaced. Setting a cap for a date that already has one
@@ -765,7 +765,7 @@ $ kohle-cli history
       4  2026-06-17 09:00  spending-cap set Groceries 250 from 2026-01-01                cap_entries 1: amount 200 → 250
       3  2026-06-17 09:00  spending-cap set Groceries 200 from 2026-01-01                cap_entries 1 created
       2  2026-06-17 09:00  account add Groceries                                         accounts 2 created
-      1  2026-06-17 09:00  init                                            not undoable  state_entries 1 created
+      1  2026-06-17 09:00  init                                            not undoable  calendar_entries 1 created
 ```
 
 A column the command left as it was, here the rule, has no line, and a command

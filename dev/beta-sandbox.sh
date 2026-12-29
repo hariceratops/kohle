@@ -46,7 +46,7 @@ if [ "$keep" = 1 ] && [ -f "$KOHLE_DB" ]; then
   exit 0
 fi
 
-echo 'state = "BW"' > "$box/config/kohle/init.toml"
+echo 'workday-calendar = "DE-BW"' > "$box/config/kohle/init.toml"
 "${cli[@]}" init >/dev/null
 
 if [ "$empty" = 0 ]; then

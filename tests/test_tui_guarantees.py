@@ -191,7 +191,7 @@ def test_every_write_action_is_refused_on_a_reader_device(
 def test_smoke_start_import_edit_undo(
     write_init_toml, run_init, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     assert run_init().exit_code == 0
     add = CliRunner().invoke(kohle_cli, ["account", "add", "Checking", "--type", "asset"])
     assert add.exit_code == 0, add.output

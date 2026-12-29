@@ -40,7 +40,7 @@ COMMANDS = [
 MEMORY_ONLY = [
     ["account", "add", "People", "--type", "asset"],
     ["unit", "add", "EUR", "Euro", "--kind", "currency"],
-    ["workday-calendar", "set", "--from", "start", "BY"],
+    ["workday-calendar", "set", "--from", "start", "DE-BY"],
 ]
 
 
@@ -62,7 +62,7 @@ def device(request: pytest.FixtureRequest) -> Device:
         factory = request.getfixturevalue("session_factory")
         _seed(factory, MEMORY_ONLY)
         return Device(KohleApp(factory, Path("test.db"), None), factory)
-    request.getfixturevalue("write_init_toml")('state = "BW"\n')
+    request.getfixturevalue("write_init_toml")('workday-calendar = "DE-BW"\n')
     assert request.getfixturevalue("run_init")().exit_code == 0
     _seed(None, [])
     request.getfixturevalue("write_config")('ledger.mode = "reader"\n')

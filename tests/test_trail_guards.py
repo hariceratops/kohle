@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from kohle.app.cli.cli import cli
 from kohle.core.result import Result
-from kohle.domain.models import Operation, StateEntry
+from kohle.domain.models import CalendarEntry, Operation
 from kohle.infrastructure.infra_errors import InfrastructureError, LedgerBusy
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
@@ -38,18 +38,18 @@ def _commit(session: Session, write) -> None:
 
 
 def _stored_state(session: Session) -> int:
-    entry = StateEntry(effective_from=date(2026, 1, 1), state="BY")
+    entry = CalendarEntry(effective_from=date(2026, 1, 1), code="DE-BY")
     session.add(entry)
     session.commit()
     return entry.id
 
 
 def _record(ctx: DbTransactionContext, entry_id: int, **values: str) -> None:
-    ctx.record_transaction_step(Operation(entity_type="state_entries", entity_id=entry_id, **values))
+    ctx.record_transaction_step(Operation(entity_type="calendar_entries", entity_id=entry_id, **values))
 
 
 def test_the_write_guard_fails_an_unrecorded_create(session: Session, write_guard: list[str]) -> None:
-    _commit(session, lambda ctx, s: s.add(StateEntry(effective_from=date(2026, 1, 1), state="BY")))
+    _commit(session, lambda ctx, s: s.add(CalendarEntry(effective_from=date(2026, 1, 1), code="DE-BY")))
 
     (violation,) = write_guard
     assert "no create recorded" in violation
@@ -62,7 +62,7 @@ def test_the_write_guard_fails_an_update_recorded_without_its_before_value(
     entry_id = _stored_state(session)
 
     def write(ctx: DbTransactionContext, s: Session) -> None:
-        s.get_one(StateEntry, entry_id).state = "NW"
+        s.get_one(CalendarEntry, entry_id).code = "DE-NW"
         _record(ctx, entry_id, action="update")
 
     _commit(session, write)
@@ -76,8 +76,8 @@ def test_the_write_guard_fails_a_wrong_before_value(session: Session, write_guar
     entry_id = _stored_state(session)
 
     def write(ctx: DbTransactionContext, s: Session) -> None:
-        s.get_one(StateEntry, entry_id).state = "NW"
-        _record(ctx, entry_id, action="update", field="state", state="NI", after_state="NW")
+        s.get_one(CalendarEntry, entry_id).code = "DE-NW"
+        _record(ctx, entry_id, action="update", field="code", state="DE-NI", after_state="DE-NW")
 
     _commit(session, write)
 
@@ -89,7 +89,7 @@ def test_the_write_guard_fails_a_wrong_before_value(session: Session, write_guar
 def test_the_write_guard_fails_a_physical_delete(session: Session, write_guard: list[str]) -> None:
     entry_id = _stored_state(session)
 
-    _commit(session, lambda ctx, s: s.delete(s.get_one(StateEntry, entry_id)))
+    _commit(session, lambda ctx, s: s.delete(s.get_one(CalendarEntry, entry_id)))
 
     (violation,) = write_guard
     assert "physical delete" in violation
@@ -205,7 +205,7 @@ def test_the_write_guard_ran_on_every_write_command(
             guarded.add(name)
         seen = len(started)
 
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     CliRunner().invoke(cli, ["init"])
     note("init")
     # The registry is empty, and the script's `setting set` stops short of a transaction without a key.

@@ -45,7 +45,7 @@ sys.addaudithook(_audit)
 
 def _record_invocations(write_init_toml, *extra: str | tuple[str, ...]) -> list[Path]:
     global _recorded
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     runner = CliRunner()
     _recorded = []
     try:

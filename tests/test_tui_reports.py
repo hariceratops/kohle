@@ -146,7 +146,7 @@ def _seed_budget(session_factory) -> KohleApp:
         ["account", "add", "Fun"],
         ["account", "add", "Cash", "--type", "asset"],
         ["unit", "add", "EUR", "Euro", "--kind", "currency"],
-        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "DE-BY"],
         ["spending-cap", "set", "Food", "300", "day 1", "--from", "2026-01-01"],
         ["spending-cap", "set", "Groceries", "100", "every 2 weeks from 2026-01-02", "--from", "2026-01-01"],
         ["spending-cap", "set", "Fun", "50", "day 1", "--from", "2026-01-01"],

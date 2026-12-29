@@ -28,6 +28,7 @@ from kohle.db.connection import ledger_mode, ledger_path
 from kohle.db.schema import open_ledger
 from kohle.domain.domain_errors import DeviceIsReader
 from kohle.infrastructure.device_config import load_device_config
+from kohle.plugin.plugin_manager import load_calendar_plugins
 from kohle.use_cases.operations import Redo, Undo
 
 VIEWS: tuple[tuple[str, str, str, type[View]], ...] = (
@@ -175,6 +176,7 @@ class KohleApp(App):
         self.make_session = make_session
         self.ledger = ledger
         self.reader = reader
+        self.calendars = load_calendar_plugins()
         self.shell = Shell()
         self._read_error: Exception | None = None
 

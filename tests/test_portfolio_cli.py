@@ -8,7 +8,7 @@ from click.testing import CliRunner
 from sqlalchemy import func, select
 
 from kohle.app.cli.cli import cli
-from kohle.domain.models import OperationGroup, Price, StateEntry, Unit
+from kohle.domain.models import CalendarEntry, OperationGroup, Price, Unit
 
 _SETUP = [
     ["account", "add", "Depot", "--type", "asset"],
@@ -36,7 +36,13 @@ def _unset_state_ledger(session_factory) -> CliRunner:
     return runner
 
 
-def _ledger(session_factory, state: str = "BY") -> CliRunner:
+def _seed_payday(session_factory, rule: str = "last workday") -> None:
+    """A new ledger has no payday, so a test that expects salary rows records one."""
+    result = CliRunner().invoke(cli, ["payday", "set", "--from", "start", rule], obj=session_factory)
+    assert result.exit_code == 0, result.output
+
+
+def _ledger(session_factory, state: str = "DE-BY") -> CliRunner:
     runner = _unset_state_ledger(session_factory)
     _seed_state(session_factory, state)
     return runner
@@ -138,6 +144,7 @@ def _forbidden_factory():
 def test_net_worth_history_final_row_matches_net_worth(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2026, 5, 20))
     runner = _ledger(session_factory)
+    _seed_payday(session_factory)
     buy = ["record", "2026-04-02", "buy", "4", "--from", "Cash", "--to", "Depot", "--to-unit", "X1", "--to-price", "135"]
     assert runner.invoke(cli, buy, obj=session_factory).exit_code == 0
     with session_factory() as session:
@@ -167,6 +174,7 @@ def test_net_worth_history_final_row_matches_net_worth(session_factory, monkeypa
 def test_net_worth_history_past_to_ends_with_that_row_and_no_today_row(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2026, 5, 20))
     runner = _ledger(session_factory)
+    _seed_payday(session_factory)
 
     result = runner.invoke(cli, ["report", "net-worth-history", "--from", "2026-03-01", "--to", "2026-04-20"], obj=session_factory)
 
@@ -196,6 +204,7 @@ def test_net_worth_history_usage_errors_exit_2_without_opening_a_session(monkeyp
 def test_net_worth_history_uses_the_stored_state(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2026, 11, 20))
     runner = _ledger(session_factory)
+    _seed_payday(session_factory)
 
     result = runner.invoke(cli, ["report", "net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"], obj=session_factory)
 
@@ -220,7 +229,8 @@ def test_net_worth_history_without_a_state_refuses_and_points_to_move_state(sess
 
 def test_net_worth_history_uses_a_stored_state_and_leaves_no_group(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2029, 6, 20))
-    runner = _ledger(session_factory, "BE")
+    runner = _ledger(session_factory, "DE-BE")
+    _seed_payday(session_factory)
     with session_factory() as session:
         groups = session.scalar(select(func.count()).select_from(OperationGroup))
 
@@ -236,11 +246,12 @@ def test_net_worth_history_uses_a_stored_state_and_leaves_no_group(session_facto
 def test_net_worth_history_state_changes_the_period_end(session_factory, monkeypatch):
     _pin_today(monkeypatch, date(2029, 6, 20))
     runner = _ledger(session_factory)
+    _seed_payday(session_factory)
     base = ["report", "net-worth-history", "--from", "2029-05-01", "--to", "2029-05-31"]
 
     by = runner.invoke(cli, base, obj=session_factory)
     with session_factory() as session:
-        session.query(StateEntry).one().state = "BE"
+        session.query(CalendarEntry).one().code = "DE-BE"
         session.commit()
     be = runner.invoke(cli, base, obj=session_factory)
 

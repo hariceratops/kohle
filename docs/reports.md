@@ -414,8 +414,13 @@ is not supported yet.
 
 `kohle-cli report net-worth-history` shows net worth at past sample dates, chosen by the ledger's
 sampling rules, plus a final row dated `--to` when that is not itself a sample
-date. A fresh ledger samples the 15th, role `mid-month`, and the last working
-day, role `salary`, of each month. Pass `--from` and `--to` to get the same rows
+date. A fresh ledger samples the 15th, role `mid-month`, of each month. The role
+`salary` is taken on each payday of the [payday history](budgeting.md#payday),
+with the salary in: the balance at the end of that day (`kohle-cli payday dates` lists them).
+Where the payday names a salary account (`payday set --account`), the sample is taken on each
+date a credit reached that account, and on rule dates only where no credit applies; a rule
+date after the last credit is a forecast and is never sampled, even once it has passed. Record your payday
+first, as the example does. Pass `--from` and `--to` to get the same rows
 whenever you run it:
 
 ```console
@@ -438,6 +443,8 @@ unit    source       outcome    date          close  detail
 ------  -----------  ---------  ----------  -------  -------------
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
+$ kohle-cli payday set --from start "last workday"
+Set payday from start: last workday
 $ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ---------
@@ -493,6 +500,15 @@ two rules is one row, such as `mid-month, salary`. The `--to` row, when it is
 not a sample date, has role `-`. `--role` keeps only the rows listing that role,
 and the `--to` row is always shown.
 
+Without a payday entry that starts at `start`, the report shows the `mid-month`
+rows only and ends with a note naming the command that adds the salary rows,
+`kohle-cli payday set --from start "<rule>"`, instead of refusing. A payday
+history with dated entries only counts as missing, because before its first
+date nothing defines payday. A new ledger has no payday, and an existing ledger
+that had a `salary:` rule in its sampling list keeps it as the `start` payday
+when it migrates. `--role salary` with no payday shows the `--to` row and the
+note.
+
 `--from` defaults to the earliest ledger entry and `--to` to today. A `--to`
 after today, or a `--from` later than `--to`, is a usage error. With `--to`
 omitted the last row equals what `kohle-cli report net-worth` prints, unless an entry is dated in
@@ -503,7 +519,9 @@ the future, which `kohle-cli report net-worth` counts and the history does not.
 The rule list is stored in the ledger and applies to its whole history.
 `kohle-cli net-worth-sampling set` replaces it as a whole, so changing it re-samples every
 past month. `kohle-cli net-worth-sampling list` prints it. The default is
-`mid-month: day 15; salary: last workday`:
+`mid-month: day 15`. The list holds the `mid-month` role only: the `salary` role
+follows the payday history, so a `salary:` entry is refused with a hint to
+`kohle-cli payday set`:
 
 ```console
 $ kohle-cli account add Checking --type asset
@@ -526,11 +544,11 @@ unit    source       outcome    date          close  detail
 ACME    file:ACME    priced     2026-06-16    110.5  previous none
 GLOBEX  file:GLOBEX  priced     2026-06-02     44.3  previous none
 $ kohle-cli net-worth-sampling list
-mid-month: day 15; salary: last workday
+mid-month: day 15
 $ kohle-cli net-worth-sampling set "mid-month: day 15; salary: 3rd fri"
-Set sampling rules to mid-month: day 15; salary: 3rd fri
-$ kohle-cli net-worth-sampling list
-mid-month: day 15; salary: 3rd fri
+Error: the salary rows are taken on each payday, not from the sampling list; set payday with `kohle-cli payday set --from <start|YYYY-MM-DD> "<rule>"`
+$ kohle-cli payday set --from start "3rd fri"
+Set payday from start: 3rd fri
 $ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  -----------------
@@ -541,16 +559,15 @@ date          at cost    at market  estimated    role
 2026-05-15     131.50       131.50  2 of 2       mid-month, salary
 2026-06-15     131.50       153.00  2 of 2       mid-month
 2026-06-17     131.50       180.50  1 of 2       -
-$ kohle-cli net-worth-sampling set "mid-month: day 15; salary: every 3 years from 2026-01-15"
+$ kohle-cli net-worth-sampling set "mid-month: every 3 years from 2026-01-15"
 Error: invalid rule 'every 3 years from 2026-01-15'; expected a unit days, weeks or months; for years write months, e.g. every 24 months
 $ kohle-cli net-worth-sampling set "bogus: day 3"
-Error: unknown role 'bogus' in 'bogus: day 3'; roles: mid-month, salary
+Error: unknown role 'bogus' in 'bogus: day 3'; roles: mid-month
 ```
 
-A list is `"<role>: <rule>; <role>: <rule>"`, and the two roles are fixed:
-`mid-month` and `salary`. The rule `3rd fri` samples the third Friday of the
-month, and on 15 May 2026, a Friday, it lands on the same day as `day 15`, so
-that date is one row. An invalid rule or role writes nothing, and the error
+A list is `"<role>: <rule>; <role>: <rule>"`, and the only role is `mid-month`.
+The payday rule `3rd fri` samples the third Friday of the month, and on 15 May
+2026, a Friday, it lands on the same day as `day 15`, so that date is one row. An invalid rule or role writes nothing, and the error
 names the bad part and what is allowed. The rules are:
 
 | Rule | Meaning |
@@ -558,34 +575,44 @@ names the bad part and what is allowed. The rules are:
 | `day N` | Calendar day N (1-31). Never moves. In a shorter month it is the last day. |
 | `workday N` | Day N, clamped the same way, or the last working day before it. |
 | `<nth> <weekday>` | `1st` to `4th` plus `mon` to `sun`, such as `3rd fri`: that weekday of the month, or the working day before it if it is not one. |
+| `last <weekday>` | `last mon` to `last sun`, such as `last thu`: the last such weekday of the month (in October 2026 `last thu` is the 29th, where `4th thu` is the 22nd), or the working day before it if it is not one. |
+| `2nd last <weekday>` | `2nd last mon` to `2nd last sun`, such as `2nd last thu`: the second to last such weekday of the month (in October 2026 it is the 22nd, and in February 2026, with four Thursdays, the 19th), or the working day before it if it is not one. |
 | `last workday` | The last working day of the month. |
 | `last day` | The last calendar day of the month. |
 | `every N days\|weeks\|months from YYYY-MM-DD` | Every N units in step with the date, which fixes only the phase, so it also lands before the date. N is 1 to 999 and the units are plural, with no `years`: write `every 24 months`. A month-based date keeps the start's day, clamped to each month without drifting. Never moves to a working day. |
 | `yearly MM-DD` | That calendar day every year. `yearly 02-29` lands on 28 February in non-leap years. Never moves to a working day. |
 
-A working day is Monday to Friday, not a public holiday of the Bundesland in
-force on the rule's unshifted date, and never 24 or 31 December. A shift only
+A working day is a day the workday calendar in force on the rule's unshifted
+date does not close. For the German calendar that is Monday to Friday, not a
+public holiday of the Land, and never 24 or 31 December. A shift only
 moves backward, and may land in the previous month. The row is dated where it
 lands and includes its lines. `day 15` on a Sunday stays on the 15th, while
-`workday 15` moves to the Friday before. With the default list, a month ending
+`workday 15` moves to the Friday before. With payday `last workday`, a month ending
 on a Saturday or a holiday samples the working day before it.
 
-### Bundesland history
+### Workday calendar
 
-Which days are holidays depends on the Bundesland, which is an effective-dated
-history. Moving applies from a date onward and leaves earlier samples alone.
-`workday 4` shows it. Fronleichnam, 4 June 2026, is a holiday in Baden-Wuerttemberg
+Which days are closed depends on the workday calendar, which is an
+effective-dated history of codes. It is the employer's (payroll) calendar, the
+one that decides when pay lands, and not where you live. A code is an ISO 3166-2
+code such as `DE-BY` (Bavaria) or a country alone such as `DE`, and the country
+part selects the calendar plugin that answers which days are closed. Germany's
+plugin ships with kohle and knows `DE` and its sixteen Laender, `DE-BB` to
+`DE-TH`. The codes are written in capitals, and a bare `BY` is refused with a
+hint to write `DE-BY`. A change of employer or country is one dated entry, in
+the same ledger. Moving applies from a date onward and leaves earlier samples
+alone. `workday 4` shows it. Fronleichnam, 4 June 2026, is a holiday in Baden-Wuerttemberg
 and not in Niedersachsen, so the sample for June moves to the day before while
-the ledger is in `BW`, and stays put after a move to `NI`. The 4th of April is a Saturday and the Friday before it is
+the ledger is in `DE-BW`, and stays put after a move to `DE-NI`. The 4th of April is a Saturday and the Friday before it is
 Good Friday, so that sample lands on Thursday 2 April in both. The ledger here is empty, so the values are zero:
 
 ```console
-$ kohle-cli net-worth-sampling set "salary: workday 4"
-Set sampling rules to salary: workday 4
+$ kohle-cli payday set --from start "workday 4"
+Set payday from start: workday 4
 $ kohle-cli workday-calendar list
-from    state
-------  -------
-start   BW
+from    calendar
+------  ----------
+start   DE-BW
 $ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ------
@@ -594,13 +621,13 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-03       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli workday-calendar set --from 2026-06-01 NI
-Set state from 2026-06-01 to NI
+$ kohle-cli workday-calendar set --from 2026-06-01 DE-NI
+Set workday calendar from 2026-06-01 to DE-NI
 $ kohle-cli workday-calendar list
-from        state
-----------  -------
-start       BW
-2026-06-01  NI
+from        calendar
+----------  ----------
+start       DE-BW
+2026-06-01  DE-NI
 $ kohle-cli report net-worth-history --from 2026-03-01 --to 2026-06-17 --role salary
 date          at cost    at market  estimated    role
 ----------  ---------  -----------  -----------  ------
@@ -609,26 +636,28 @@ date          at cost    at market  estimated    role
 2026-05-04       0.00         0.00  0 of 0       salary
 2026-06-04       0.00         0.00  0 of 0       salary
 2026-06-17       0.00         0.00  0 of 0       -
-$ kohle-cli workday-calendar set --from 2026-06-01 XX
-Error: invalid state 'XX'; expected one of BB, BE, BW, BY, HB, HE, HH, MV, NI, NW, RP, SH, SL, SN, ST, TH
-$ kohle-cli workday-calendar set --from 2026-06-01 HB
-Set state from 2026-06-01 to HB
+$ kohle-cli workday-calendar set --from 2026-06-01 BY
+Error: workday calendar 'BY' has no country; write DE-BY
+$ kohle-cli workday-calendar set --from 2026-06-01 DE-XX
+Error: unknown workday calendar 'DE-XX'; accepted: DE, DE-BB, DE-BE, DE-BW, DE-BY, DE-HB, DE-HE, DE-HH, DE-MV, DE-NI, DE-NW, DE-RP, DE-SH, DE-SL, DE-SN, DE-ST, DE-TH
+$ kohle-cli workday-calendar set --from 2026-06-01 DE-HB
+Set workday calendar from 2026-06-01 to DE-HB
 $ kohle-cli history
-  group  time              label                                     undo          change
--------  ----------------  ----------------------------------------  ------------  ------------------------------
-      4  2026-06-17 09:00  workday-calendar set 2026-06-01 HB                      state_entries 2: state NI → HB
-      3  2026-06-17 09:00  workday-calendar set 2026-06-01 NI                      state_entries 2 created
-      2  2026-06-17 09:00  net-worth-sampling set salary: workday 4                sampling_rule_lists 2 created
-      1  2026-06-17 09:00  init                                      not undoable  state_entries 1 created
+  group  time              label                                  undo          change
+-------  ----------------  -------------------------------------  ------------  --------------------------------------
+      4  2026-06-17 09:00  workday-calendar set 2026-06-01 DE-HB                calendar_entries 2: code DE-NI → DE-HB
+      3  2026-06-17 09:00  workday-calendar set 2026-06-01 DE-NI                calendar_entries 2 created
+      2  2026-06-17 09:00  payday set start workday 4                           payday_entries 1 created
+      1  2026-06-17 09:00  init                                   not undoable  calendar_entries 1 created
 ```
 
 `--from` is required and takes a date or `start`, the entry that applies from
 the start of the ledger. The date may be in the future. Repeating a date
-replaces that entry, which is how you correct a wrong state, and a later entry
+replaces that entry, which is how you correct a wrong code, and a later entry
 wins from its own date onward. `kohle-cli workday-calendar list` shows the history oldest first, with
-`start` for the first entry. An invalid code writes nothing and lists the valid
-ones. Each successful change is one group in `kohle-cli history`, labelled with
-the command; replacing an entry shows the state before and after, and `init`'s
+`start` for the first entry. An invalid code writes nothing and lists the accepted
+ones; a code whose country has no installed plugin is refused the same way. Each successful change is one group in `kohle-cli history`, labelled with
+the command; replacing an entry shows the code before and after, and `init`'s
 group is marked `not undoable`. A ledger
 with no `start` entry makes `kohle-cli report net-worth-history` exit with an error that points
 to `kohle-cli workday-calendar set --from start <code>`.
@@ -637,17 +666,17 @@ A move entered with the wrong date is removed with `undo` (see
 [Undo and redo](undo.md)) and entered again. Here the move was in June, not May:
 
 ```console
-$ kohle-cli workday-calendar set --from 2026-05-01 NI
-Set state from 2026-05-01 to NI
+$ kohle-cli workday-calendar set --from 2026-05-01 DE-NI
+Set workday calendar from 2026-05-01 to DE-NI
 $ kohle-cli undo
-Undid group 2: workday-calendar set 2026-05-01 NI
-$ kohle-cli workday-calendar set --from 2026-06-01 NI
-Set state from 2026-06-01 to NI
+Undid group 2: workday-calendar set 2026-05-01 DE-NI
+$ kohle-cli workday-calendar set --from 2026-06-01 DE-NI
+Set workday calendar from 2026-06-01 to DE-NI
 $ kohle-cli workday-calendar list
-from        state
-----------  -------
-start       BW
-2026-06-01  NI
+from        calendar
+----------  ----------
+start       DE-BW
+2026-06-01  DE-NI
 ```
 
 Holidays come from the pinned `holidays` package, so a deliberate upgrade of it

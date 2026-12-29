@@ -518,16 +518,37 @@ class SamplingRuleList(base, SoftDeletable):
 START = date.min
 
 
-class StateEntry(base, SoftDeletable):
-    """The Bundesland from `effective_from` onward, until the next entry."""
+class CalendarEntry(base, SoftDeletable):
+    """The workday (payroll) calendar from `effective_from` onward, until the
+    next entry. `code` is an ISO 3166-2 code (`DE-BY`) or a country (`DE`)."""
 
-    __tablename__ = "state_entries"
+    __tablename__ = "calendar_entries"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
-    state: Mapped[str] = mapped_column(String, nullable=False)
+    code: Mapped[str] = mapped_column(String, nullable=False)
 
-    __table_args__ = (_live_unique("uq_state_entry_effective_from", "effective_from"),)
+    __table_args__ = (_live_unique("uq_calendar_entry_effective_from", "effective_from"),)
+
+
+class PaydayEntry(base, SoftDeletable):
+    """The rule payday follows from `effective_from` onward, until the next
+    entry. `rule` is canonical recurrence text; `employer` is only a label."""
+
+    __tablename__ = "payday_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    rule: Mapped[str] = mapped_column(String, nullable=False)
+    employer: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The income account whose credits are this entry's observed paydays;
+    # NULL: the rule alone.
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", name="fk_payday_entry_account"), nullable=True
+    )
+    account: Mapped["Account | None"] = relationship("Account")
+
+    __table_args__ = (_live_unique("uq_payday_entry_effective_from", "effective_from"),)
 
 
 class CapEntry(base, SoftDeletable):

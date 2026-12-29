@@ -111,3 +111,9 @@ def test_quoted_invocations_resolve() -> None:
                 bad.append(f"{file.relative_to(ROOT)}:{line}: kohle-cli{match.group(1)}")
 
     assert bad == []
+
+
+def test_the_payday_group_is_in_the_reference_and_the_names_table() -> None:
+    assert "payday" in group_paths()
+    assert {"set", "list", "dates"} <= {path.split()[1] for path in leaf_commands() if path.startswith("payday ")}
+    assert "| `payday` |" in (ROOT / "dev" / "docs" / "command-names.md").read_text()

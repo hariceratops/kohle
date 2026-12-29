@@ -41,7 +41,7 @@ SCRIPT_LOCATION = "kohle.db:migrations"
 # The packaged head, so the check on every command can compare without
 # importing Alembic. tests/test_schema_check.py pins it to Alembic's head; a
 # stale value only sends the check down the slow path, it never misclassifies.
-HEAD_REVISION = "e6c1b8d4a357"
+HEAD_REVISION = "a3d9f1c7b406"
 
 
 def alembic_config() -> "Config":
@@ -102,7 +102,7 @@ def open_ledger(path: Path, mode: LedgerMode) -> Result[sessionmaker[Session], L
     return _open_checked(path, mode).map(make_session_factory)
 
 
-def _upgrade_to_head(staged: Path) -> str:
+def _upgrade_to_head(staged: Path, new_ledger: bool) -> str:
     from alembic import command
     from alembic.script import ScriptDirectory
 
@@ -113,6 +113,8 @@ def _upgrade_to_head(staged: Path) -> str:
     try:
         with engine.begin() as connection:
             config.attributes["connection"] = connection
+            # Read by the sampling-without-salary migration: a new ledger gets no payday.
+            config.attributes["new_ledger"] = new_ledger
             command.upgrade(config, "head")
     finally:
         engine.dispose()
@@ -157,7 +159,7 @@ def build_ledger[E](
         staged = Path(name)
         if copy_existing:
             _copy_ledger(target, staged)
-        head = _upgrade_to_head(staged)
+        head = _upgrade_to_head(staged, new_ledger=not copy_existing)
         if populate is not None:
             populate_engine = make_engine(ledger_url(staged, "writer"))
             populated = populate(make_session_factory(populate_engine))

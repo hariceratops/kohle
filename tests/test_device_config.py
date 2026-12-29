@@ -45,7 +45,7 @@ def test_table_form_and_dotted_form_load_equal(write_config) -> None:
 
 
 def _init_at(runner: CliRunner, write_init_toml) -> None:
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     result = runner.invoke(cli, ["init"])
     assert result.exit_code == 0, result.output
 
@@ -201,7 +201,7 @@ def test_bad_config_stops_init_and_migrate_before_any_write(
 ) -> None:
     runner = CliRunner()
     db = Path(os.environ["KOHLE_DB"])
-    write_init_toml('state = "BW"\n')
+    write_init_toml('workday-calendar = "DE-BW"\n')
     write_config('ledgr.path = "/x"\n')
 
     result = runner.invoke(cli, ["init"])

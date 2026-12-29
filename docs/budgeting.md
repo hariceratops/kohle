@@ -17,10 +17,30 @@ is 17 June 2026 throughout.
 A cap is an amount in euros plus a recurrence. The recurrence is written in the
 same rule vocabulary as `kohle-cli net-worth-sampling set`, which is listed under
 [Sampling rules](reports.md#sampling-rules), and it defines the cap's period:
-`day 1` gives calendar months, and `workday 25` runs from payday to payday. An
+`day 1` gives calendar months. An
 `every N months from DATE` rule gives periods of N months in step with the date.
 `last day` is accepted but would start each period on the last day of a month,
 which is rarely what you want.
+
+The rule `payday` runs each period from one [payday](#payday) to the day before the next, so
+`kohle-cli spending-cap set Restaurants 150 payday --from 2026-01-25` follows whatever payday rule is
+in force. Changing employer is then one dated `payday set` entry, which moves the later periods of
+every `payday` cap and leaves a `day 1` cap alone. A payday change does not cut a running period;
+only the next boundary moves. `report budget` refuses a `payday` cap while no payday is recorded
+from `start`, naming `kohle-cli payday set --from start`. Explicit rules such as `day 1`,
+`workday 25` and `every 3 months from DATE` stay valid, and `workday 25` is a payday only if you
+say so with a rule of its own.
+
+When a payday has a [salary account](#the-salary-credit-sets-the-payday), a `payday` cap follows the
+observed paydays: a period runs from one salary credit to the day before the next, and rule dates
+fill in where no credit has been seen. The running period ends the day before the forecast payday,
+so `report budget` shows `partial day 12 of 31` as it does without an account. From the forecast
+day on, while no credit has arrived, the period runs through today and its note ends with
+`salary overdue since <forecast date>`, for example `partial day 21 of 21, salary overdue since
+2026-06-15`. The marker shows on the forecast day itself, before that day's statement is imported,
+and a forecast date never becomes a payday by passing: the period closes only on a credit (or a rule
+date of a later entry), and importing the statement closes it and clears the marker. The marker
+appears in `report budget` only; `report spending` keeps calendar months.
 
 Any expense account, leaf or parent, may be capped, and a cap on a parent
 covers its whole subtree. Caps on a parent and a child are checked
@@ -92,11 +112,126 @@ that entry, which is how you correct a wrong amount or rule. A `kohle-cli spendi
 when the account has no cap in force on that date, as the `kohle-cli spending-cap end` error above
 shows.
 
+## Payday
+
+Payday is one stored, dated rule. `kohle-cli payday set --from start|YYYY-MM-DD "<rule>"` records
+the rule payday follows from a date, written in the same
+[rule vocabulary](reports.md#sampling-rules) as a cap, and `--employer NAME` adds a label that
+changes nothing. There is no `end`: an entry runs until the next entry starts, so changing employer
+is one more dated entry. Setting a date that already has an entry replaces it, employer and account
+included, so an omitted `--employer` or `--account` clears the stored one. `kohle-cli payday list`
+shows the history, oldest first, with the salary account or `-`.
+
+A payday of an entry is a date its rule lands on from its own date up to the day before the next
+entry's date. A shifting rule moves back to a working day under the
+[workday calendar](reports.md#workday-calendar) in force on the unshifted date. With
+`last workday` from `start` and `last thu` from 1 February 2027, January 2027's payday is Friday
+29 January and February's is 25 February.
+
+```console
+$ kohle-cli payday set --from start "last workday"
+Set payday from start: last workday
+$ kohle-cli payday set --from 2027-02-01 "last thu" --employer "Acme GmbH"
+Set payday from 2027-02-01: last thu, employer Acme GmbH
+$ kohle-cli payday list
+from        rule          employer    account
+----------  ------------  ----------  ---------
+start       last workday  -           -
+2027-02-01  last thu      Acme GmbH   -
+```
+
+Each write is an operation group labelled after the command, for example
+`payday set start last workday`, and `undo` and `redo` revert and re-apply it (see
+[Undo and redo](undo.md)).
+
+### The salary credit sets the payday
+
+The rule forecasts; the salary that was actually paid decides. `--account ACCOUNT` names the
+income account your salary is credited to, and it is stored on the dated entry, not in the
+per-device `config.toml`. The account must exist and be an income account other than
+`Unclassified Income`: classify the salary to an income account of its own first. A parent account
+is allowed and its whole subtree counts, so name the account that receives salary only, not a
+parent that also holds a bonus.
+
+Within an entry that has an account, every date on which that account (or its subtree) is credited
+is an observed payday, read from the live journal on every read; nothing is stored. A debit never
+makes a payday, and two credits on one day count once. Because a reclassification is a reversing
+pair dated the original entry's date, a credit moved from `Salary` to `Bonus` stops being a payday,
+and one still in `Unclassified Income` is not observed yet.
+
+Each credit stands for the rule date nearest to it, on either side (the earlier one when two are
+equally near). The first credit's date ends the fallback: rule dates before it are paydays, from
+then on only credits are, and a month with no credit is not filled in. Rule dates after the last
+credit's are forecasts, not paydays. An entry with no account, or with an account but no credit in
+its span, follows its rule alone. With `last workday` and calendar `DE-BY`, a credit on 22 December
+2026 stands for 30 December, and the next forecast is 29 January 2027, not 31 December.
+
+`kohle-cli payday dates [--from YYYY-MM-DD] [--to YYYY-MM-DD]` lists each payday with its source
+(`observed`, `rule` or `forecast`) and the rule date it stands for. `--to` defaults to today and
+`--from` to 1 January of `--to`'s year, and `--to` cannot be after today. A range that reaches today
+ends with the next expected date, as a `forecast`, which is overdue once it has passed with no
+credit.
+
+```console
+$ kohle-cli account add Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli account add Salary --type income
+Added account Salary (income) with id 3
+$ kohle-cli payday set --from start "last workday" --account Salary
+Set payday from start: last workday, account Salary
+$ kohle-cli record 2026-04-28 "Salary April" 2600 --from Salary --to Checking
+Recorded 2600 EUR: credited Salary, debited Checking
+$ kohle-cli record 2026-05-28 "Salary May" 2600 --from Salary --to Checking
+Recorded 2600 EUR: credited Salary, debited Checking
+$ kohle-cli payday dates --from 2026-03-01 --to 2026-06-17
+date        source    stands for
+----------  --------  ------------
+2026-03-31  rule      2026-03-31
+2026-04-28  observed  2026-04-30
+2026-05-28  observed  2026-05-29
+2026-06-30  forecast  2026-06-30
+```
+
+An import is how a month is closed. When it brings in a salary credit that is a new observed
+payday, it prints one extra line per such date, ascending, after its usual one: the payday, the
+account, and the period that ends the day before it. An import with no such credit prints nothing
+extra, a credit on a date that is already a payday prints nothing, and there is no `close` command.
+A closed period is not locked: a late import, an edit or a reclassification inside it is allowed and
+the periods are recomputed. A credit that rules leave in `Unclassified Income` is not observed yet,
+so its import prints no line, and neither does the later `ledger-entries reclassify`.
+
+```console
+$ kohle-cli account add Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli account add Rent --type expense
+Added account Rent (expense) with id 3
+$ kohle-cli account add Groceries --type expense
+Added account Groceries (expense) with id 4
+$ kohle-cli account add Salary --type income
+Added account Salary (income) with id 5
+$ kohle-cli classification-rules load rules.toml --yes
+3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
+  rule 1 (new) -> Rent { iban = "DE02120300000000202051", amount = { min = 400, max = 1500 }, direction = "out" }
+  rule 2 (new) -> Groceries { any_field = "FRISCHMARKT|KORNLADEN" }
+  rule 3 (new) -> Salary { counterparty = "Beispiel Software", direction = "in" }
+Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
+$ kohle-cli payday set --from start "last workday" --account Salary
+Set payday from start: last workday, account Salary
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+Payday 2026-04-28 (Salary): period 2026-03-31 – 2026-04-27 closed
+Payday 2026-05-28 (Salary): period 2026-04-28 – 2026-05-27 closed
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
+Import succeeded, 0 entries imported
+```
+
 ## Periods
 
 A period runs from one occurrence of the cap's rule to the day before the next.
-The shifting kinds (`workday N`, `<nth> <weekday>` and `last workday`) move
-under the Bundesland in force, see [Bundesland history](reports.md#bundesland-history).
+The shifting kinds (`workday N`, `<nth> <weekday>`, `last <weekday>`, `2nd last <weekday>` and `last workday`) move
+under the workday calendar in force, see [Workday calendar](reports.md#workday-calendar).
+That calendar is your employer's (payroll) calendar, which decides when pay lands, and not
+the place you live in.
 `kohle-cli report budget` refuses and points to `kohle-cli workday-calendar set --from start <code>` when a cap uses
 one and the ledger has no `start` entry. A ledger made with `init` always has
 one, and caps using only the other kinds work without it.

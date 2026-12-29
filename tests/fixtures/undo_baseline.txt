@@ -83,20 +83,24 @@ account     type    iban
 Savings/    asset   -
 |- Holiday  asset   -
 
-$ workday-calendar set --from start BY
+$ workday-calendar set --from start DE-BY
 [exit 0]
-Set state from start to BY
+Set workday calendar from start to DE-BY
 
-$ workday-calendar set --from 2026-03-01 NW
+$ workday-calendar set --from 2026-03-01 DE-NW
 [exit 0]
-Set state from 2026-03-01 to NW
+Set workday calendar from 2026-03-01 to DE-NW
 
 $ workday-calendar list
 [exit 0]
-from        state
-----------  -------
-start       BY
-2026-03-01  NW
+from        calendar
+----------  ----------
+start       DE-BY
+2026-03-01  DE-NW
+
+$ payday set --from start last workday
+[exit 0]
+Set payday from start: last workday
 
 $ setting list
 [exit 0]
@@ -166,19 +170,19 @@ Rent       2026-05-01    -     no cap
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 15; salary: last workday
+mid-month: day 15
 
-$ net-worth-sampling set mid-month: day 10; salary: last workday
+$ net-worth-sampling set mid-month: day 10
 [exit 0]
-Set sampling rules to mid-month: day 10; salary: last workday
+Set sampling rules to mid-month: day 10
 
 $ net-worth-sampling list
 [exit 0]
-mid-month: day 10; salary: last workday
+mid-month: day 10
 
-$ net-worth-sampling set mid-month: day 15; salary: last workday
+$ net-worth-sampling set mid-month: day 15
 [exit 0]
-Set sampling rules to mid-month: day 15; salary: last workday
+Set sampling rules to mid-month: day 15
 
 $ plugin list
 [exit 0]
@@ -392,11 +396,11 @@ $ report net-worth
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                  961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -407,11 +411,11 @@ $ report net-worth --max-age-days 1
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             1763.70     -     -                    1763.70  -                     1763.70
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)     961.50
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 3640.70
@@ -422,10 +426,10 @@ $ report open-positions
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -436,10 +440,10 @@ $ report open-positions --max-age-days 1
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -796,10 +800,10 @@ $ report open-positions
 [exit 0]
 unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
 ------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
 X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
 X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
@@ -826,12 +830,12 @@ $ report net-worth
 [exit 0]
 section               unit          name            quantity    price  price date      market value  status                at cost
 --------------------  ------------  ------------  ----------  -------  ------------  --------------  ------------------  ---------
+Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
 Own accounts          EUR           Euro             4520.90     -     -                    4520.90  -                     4520.90
 Own accounts          X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                  961.50
+Own accounts          INR           Indian rupee        0.00     -     -                       0.00  -                        0.00
 Own accounts          X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)     320.00
 Own accounts          X3            Third thing         3.00     -     -                      22.50  no price (at cost)      22.50
-Own accounts          DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)     573.00
-Own accounts          INR           Indian rupee        0.00     -     -                       0.00  -                        0.00
 Receivables (People)  EUR           Euro                0.00     -     -                       0.00  -                        0.00
 
 Net worth (at cost): 6397.90

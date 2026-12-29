@@ -19,6 +19,7 @@ from kohle.domain.models import (
 )
 from kohle.use_cases.budgeting import BudgetAccounts, QueryBudget
 from kohle.use_cases.spending import QuerySpending, spending_accounts, spending_rows
+from tests.calendar_helpers import CALENDARS
 
 START = date(2026, 6, 1)
 END = date(2026, 6, 30)
@@ -205,7 +206,7 @@ def ledger(session_factory):
         ["account", "add", "IndianBank", "--type", "asset"],
         ["account", "add", "Anna", "--parent", "People"],
         ["unit", "add", "INR", "Indian rupee", "--kind", "currency"],
-        ["workday-calendar", "set", "--from", "start", "BY"],
+        ["workday-calendar", "set", "--from", "start", "DE-BY"],
         ["record", "2026-01-01", "Remit", "90000", "--from", "Cash", "--to", "IndianBank", "--to-unit", "INR", "--total", "1000"],
     ):
         run(*args)
@@ -238,7 +239,7 @@ def test_a_period_equals_the_budget_spent_for_that_period(session_factory, ledge
     _spend(ledger, "2026-02-11", "10", "Bakery", refund=True)
     ledger("record", "2026-04-05", "currency", "45000", "--from", "IndianBank", "--to", "Groceries", "--currency", "INR", "--rate", "0.02")
 
-    budget = QueryBudget(session_factory()).execute(date(2026, 1, 1), date(2026, 4, 30), date(2026, 4, 30)).unwrap()
+    budget = QueryBudget(session_factory()).execute(date(2026, 1, 1), date(2026, 4, 30), date(2026, 4, 30), calendars=CALENDARS).unwrap()
     for start, end in periods:
         spent = next(r.spent for r in budget.rows if r.account == cap_account and r.period.start == start)
         rows = QuerySpending(session_factory()).execute(start, end).unwrap()

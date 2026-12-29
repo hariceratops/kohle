@@ -58,3 +58,17 @@ replaces the other.
 - Whether a target on a parent asset account covers its subtree, as a cap
   does.
 - Whether the report is part of the budget report or a report of its own.
+- **One-period adjustments (raised by the user, 2026-12-26).** The user wants to
+  tighten or loosen a cap or a target for a limited time by their own
+  decision, for example to free money for an investment or to buy something,
+  and to cut savings ahead. Today `spending-cap set --from` changes a cap
+  permanently from a date and cuts the running period. To settle: whether an
+  adjustment is for one period and expires by itself (a dated, undoable
+  `adjust` on a cap or a target); whether "cut savings ahead" means saving
+  less now, or saving less now and making it up later (borrowing from future
+  periods, which needs a repayment rule); and whether the money freed is
+  tracked in a pot. The user's view is that a pot is an ordinary (virtual)
+  account, moved into with `record`, so no pool concept would be needed in
+  budgeting; the open part is only whether an adjustment and its transfer are
+  linked. Automatic tightening from overshoot or from salary received is out
+  of this brief until the manual form has shown what is wanted.

@@ -10,15 +10,18 @@ from kohle.core.result import Result
 from kohle.domain.domain_errors import (
     EmptySamplingRules,
     InvalidRole,
+    SalaryIsPayday,
     SamplingError,
     SamplingRulesError,
 )
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import UnitOfWork
+from kohle.plugin.calendar_plugin import Calendar
 from kohle.services.sampling_services import (
     current_rule_list_service,
     set_rule_list_service,
 )
+from kohle.use_cases.payday import PaydayChange, paydays
 from kohle.use_cases.recurrence import (
     Recurrence,
     occurrences,
@@ -56,6 +59,8 @@ def parse_sampling_rules(text: str) -> Result[list[SamplingRule], SamplingRulesE
             role = Role(role_text.strip())
         except ValueError:
             return Result.err(InvalidRole(item.strip(), role_text.strip()))
+        if role is Role.salary:
+            return Result.err(SalaryIsPayday(item.strip()))
         recurrence = parse_recurrence(rule_text.strip())
         if recurrence.is_err:
             return Result.err(recurrence.unwrap_err())
@@ -70,16 +75,23 @@ def render_sampling_rules(rules: Sequence[SamplingRule]) -> str:
 
 
 def sample_dates(
-    rules: Sequence[SamplingRule], state_on: Callable[[date], str], start: date, end: date
+    rules: Sequence[SamplingRule],
+    payday_history: Sequence[PaydayChange],
+    calendar_on: Callable[[date], Calendar],
+    start: date,
+    end: date,
 ) -> list[Sample]:
-    """Every date a rule lands on in [start, end], one Sample per date with
-    every role that reached it, ascending; then `end` with no role unless it
-    is already the last date. No price access: a backfill can call this to
-    learn which dates need closes."""
+    """Every date a rule lands on, and every payday, in [start, end], one Sample
+    per date with every role that reached it, ascending; then `end` with no
+    role unless it is already the last date. Paydays are the `salary` role; an
+    empty history has none. No price access: a backfill can call this to learn
+    which dates need closes."""
     roles_by_date: dict[date, set[Role]] = {}
     for rule in rules:
-        for day in occurrences(rule.recurrence, start, end, state_on):
+        for day in occurrences(rule.recurrence, start, end, calendar_on):
             roles_by_date.setdefault(day, set()).add(rule.role)
+    for day in (p.on for p in paydays(payday_history, calendar_on, start, end)):
+        roles_by_date.setdefault(day, set()).add(Role.salary)
     samples = [
         Sample(day, tuple(r for r in Role if r in roles_by_date[day])) for day in sorted(roles_by_date)
     ]

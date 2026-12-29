@@ -16,11 +16,12 @@ from kohle.db.connection import base
 from kohle.domain.models import (
     START,
     AccountType,
+    CalendarEntry,
     JournalLine,
     Operation,
     OperationGroup,
+    PaydayEntry,
     SamplingRuleList,
-    StateEntry,
 )
 from kohle.infrastructure.transaction_context import DbTransactionContext
 from kohle.infrastructure.uow import DbTransaction
@@ -35,7 +36,7 @@ def _seed_default_sampling_rules(target, connection, **kw) -> None:
     rule list, and tests build their schema from `base.metadata`. Fires on
     every create_all, so no test builds a schema without it (design §18.1).
     The literal is restated here as a spec value, not imported."""
-    connection.execute(insert(target).values(rules="mid-month: day 15; salary: last workday"))
+    connection.execute(insert(target).values(rules="mid-month: day 15"))
 
 
 @pytest.fixture(autouse=True)
@@ -244,10 +245,20 @@ def session_factory():
 
 
 @pytest.fixture
-def start_state(session: Session) -> StateEntry:
+def start_state(session: Session) -> CalendarEntry:
     """Opt-in: a ledger with no `start` entry is legitimate, and its refusal
     must be testable (design §18.1)."""
-    entry = StateEntry(effective_from=START, state="BY")
+    entry = CalendarEntry(effective_from=START, code="DE-BY")
+    session.add(entry)
+    session.commit()
+    return entry
+
+
+@pytest.fixture
+def start_payday(session: Session) -> PaydayEntry:
+    """Opt-in: a new ledger has no payday (design §6.3), so a test that
+    expects salary rows records one first."""
+    entry = PaydayEntry(effective_from=START, rule="last workday")
     session.add(entry)
     session.commit()
     return entry

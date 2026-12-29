@@ -6,18 +6,25 @@ thing under test is the migration script — the one piece of the schema that
 review found it broken in two ways at once.
 """
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from click.testing import CliRunner
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from alembic import command
+from kohle.app.cli.cli import cli
+from kohle.db.connection import make_engine, make_session_factory
 from kohle.db.schema import alembic_config
-from kohle.domain.models import START, StateEntry
+from kohle.domain.models import START, CalendarEntry
+from kohle.infrastructure.transaction_context import DbTransactionContext
+from kohle.use_cases.operations import Redo, Undo
+from kohle.use_cases.sampling import Role, current_sampling_rules
 
 # The revision each migration under test replaced. Downgrading *to* one is what
 # undoes the migration above it, and unlike "-1" it keeps meaning that as newer
@@ -38,6 +45,8 @@ BEFORE_SAMPLING_RULES = "e5a1c3b7d902"
 BEFORE_STATE_ENTRIES = "f6b2d4c8e013"
 BEFORE_CAP_ENTRIES = "a7c3e9d5b124"
 BEFORE_RULE_CONDITIONS = "b8d4f0a6c235"
+BEFORE_CALENDAR_CODES = "e6c1b8d4a357"
+BEFORE_PAYDAY_ENTRIES = "b4d7a2c9e156"
 
 
 @pytest.fixture
@@ -47,6 +56,14 @@ def migrated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tup
     monkeypatch.setenv("KOHLE_DB", str(db))
     config = alembic_config()
     command.upgrade(config, "head")
+    # Head is the end of the chain, but most tests here walk back down it: undo
+    # what 186 added (the converted payday entry and the stripped salary item),
+    # so that older downgrades see the ledger they were written for.
+    _exec(
+        db,
+        "DELETE FROM payday_entries",
+        f"UPDATE sampling_rule_lists SET rules = '{_DEFAULT_RULES}'",
+    )
     yield config, db
 
 
@@ -437,8 +454,11 @@ def _rule_lists(db: Path) -> list[tuple[str]]:
     return rows
 
 
-def test_sampling_rule_lists_upgrade_seeds_the_default(migrated_db) -> None:
-    _, db = migrated_db
+def test_sampling_rule_lists_upgrade_seeds_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    command.upgrade(alembic_config(), "f6b2d4c8e013")
 
     assert _rule_lists(db) == [(_DEFAULT_RULES,)]
 
@@ -450,7 +470,7 @@ def test_sampling_rule_lists_round_trips_with_only_the_default(migrated_db) -> N
     assert "sampling_rule_lists" not in _tables(db)
 
     command.upgrade(config, "head")
-    assert _rule_lists(db) == [(_DEFAULT_RULES,)]
+    assert _rule_lists(db) == [("mid-month: day 15",)]
 
 
 @pytest.mark.parametrize(
@@ -480,9 +500,9 @@ def before_state_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tup
     return config, db
 
 
-def _state_entries(db: Path) -> list[tuple[str, str]]:
+def _calendar_entries(db: Path) -> list[tuple[str, str]]:
     conn = sqlite3.connect(db)
-    rows = conn.execute("SELECT effective_from, state FROM state_entries ORDER BY effective_from").fetchall()
+    rows = conn.execute("SELECT effective_from, code FROM calendar_entries ORDER BY effective_from").fetchall()
     conn.close()
     return rows
 
@@ -493,7 +513,7 @@ def test_state_setting_becomes_the_start_entry_and_leaves_settings(before_state_
 
     command.upgrade(config, "head")
 
-    assert _state_entries(db) == [("0001-01-01", "BY")]
+    assert _calendar_entries(db) == [("0001-01-01", "DE-BY")]
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT COUNT(*) FROM settings WHERE key = 'state'").fetchone() == (0,)
     conn.close()
@@ -506,8 +526,8 @@ def test_start_entry_reads_back_as_the_start_sentinel_through_the_model(before_s
 
     engine = create_engine(f"sqlite:///{db}")
     with Session(engine) as session:
-        entry = session.query(StateEntry).one()
-        assert (entry.effective_from, entry.state) == (START, "BY")
+        entry = session.query(CalendarEntry).one()
+        assert (entry.effective_from, entry.code) == (START, "DE-BY")
     engine.dispose()
 
 
@@ -516,34 +536,35 @@ def test_an_unset_state_creates_no_entry(before_state_entries) -> None:
 
     command.upgrade(config, "head")
 
-    assert _state_entries(db) == []
+    assert _calendar_entries(db) == []
 
 
-def test_state_entries_round_trip_a_start_only_history(migrated_db) -> None:
+def test_calendar_entries_round_trip_a_start_only_history(migrated_db) -> None:
     config, db = migrated_db
-    _exec(db, "INSERT INTO state_entries (effective_from, state) VALUES ('0001-01-01', 'BW')")
+    _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', 'DE-BW')")
 
     command.downgrade(config, BEFORE_STATE_ENTRIES)
-    assert "state_entries" not in _tables(db)
+    assert {"calendar_entries", "state_entries"}.isdisjoint(_tables(db))
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT value FROM settings WHERE key = 'state'").fetchone() == ("BW",)
     conn.close()
 
     command.upgrade(config, "head")
-    assert _state_entries(db) == [("0001-01-01", "BW")]
+    assert _calendar_entries(db) == [("0001-01-01", "DE-BW")]
 
 
 def test_downgrade_refuses_rather_than_dropping_a_move(migrated_db) -> None:
     config, db = migrated_db
     _exec(
         db,
-        "INSERT INTO state_entries (effective_from, state) VALUES ('0001-01-01', 'BY')",
-        "INSERT INTO state_entries (effective_from, state) VALUES ('2026-01-01', 'NI')",
+        "INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', 'DE-BY')",
+        "INSERT INTO calendar_entries (effective_from, code) VALUES ('2026-01-01', 'DE-NI')",
     )
 
     with pytest.raises(RuntimeError, match="state history"):
         command.downgrade(config, BEFORE_STATE_ENTRIES)
-    assert "state_entries" in _tables(db), "refusal must leave the schema untouched"
+    # The downgrades above the refusing one are already stamped, so the rows sit in the old table.
+    assert "state_entries" in _tables(db), "refusal must not drop the history"
 
 
 def test_cap_entries_upgrade_adds_an_empty_table_and_downgrade_drops_it(migrated_db) -> None:
@@ -649,6 +670,7 @@ def test_rule_conditions_round_trip_when_every_rule_is_a_plain_pattern(before_ru
     config, db = before_rule_conditions
     _seed_old_rules(db)
     command.upgrade(config, "head")
+    _exec(db, "DELETE FROM payday_entries")
 
     command.downgrade(config, BEFORE_RULE_CONDITIONS)
 
@@ -738,3 +760,543 @@ def test_downgrade_refuses_rather_than_dropping_a_rerun_rule(migrated_db) -> Non
 
     assert "moved by `kohle-cli classification-rules run`" in str(exc_info.value)
     assert "rerun_rule_id" in {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(classifications)")}
+
+
+# 184: calendar codes.
+
+
+@pytest.fixture
+def before_calendar_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    """A ledger one revision before the codes became ISO, holding a live start
+    entry, a live move, a soft-deleted entry and the groups that wrote them."""
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_CALENDAR_CODES)
+    _exec(
+        db,
+        "INSERT INTO state_entries (id, effective_from, state) VALUES (1, '0001-01-01', 'BY')",
+        "INSERT INTO state_entries (id, effective_from, state) VALUES (2, '2026-01-01', 'NI')",
+        "INSERT INTO state_entries (id, effective_from, state, deleted_at) "
+        "VALUES (3, '2025-01-01', 'BW', '2026-01-01 10:00:00')",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (1, '2026-01-01 10:00:00', 'workday-calendar set start BY', 1)",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (2, '2026-01-02 10:00:00', 'workday-calendar set 2026-01-01 NI', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action) VALUES (1, 'state_entries', 1, 'create')",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field, state, after_state) "
+        "VALUES (2, 'state_entries', 2, 'update', 'state', 'NW', 'NI')",
+    )
+    return config, db
+
+
+def _stored_codes(db: Path) -> list[tuple[int, str]]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute("SELECT id, code FROM calendar_entries ORDER BY id").fetchall()
+    conn.close()
+    return rows
+
+
+def _state_trail(db: Path) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT entity_type, entity_id, field, state, after_state FROM operations ORDER BY id"
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def test_calendar_codes_upgrade_renames_and_prefixes_live_and_deleted_rows(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    assert "state_entries" not in _tables(db)
+    assert _stored_codes(db) == [(1, "DE-BY"), (2, "DE-NI"), (3, "DE-BW")]
+
+
+def test_calendar_codes_upgrade_rewrites_the_trail_and_keeps_labels(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    assert _state_trail(db) == [
+        ("calendar_entries", 1, None, None, None),
+        ("calendar_entries", 2, "code", "DE-NW", "DE-NI"),
+    ]
+    conn = sqlite3.connect(db)
+    labels = [r[0] for r in conn.execute("SELECT label FROM operation_groups ORDER BY id")]
+    conn.close()
+    assert labels == ["workday-calendar set start BY", "workday-calendar set 2026-01-01 NI"]
+
+
+def test_the_partial_index_is_recreated_with_its_where_under_the_new_name(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+
+    command.upgrade(config, "head")
+
+    conn = sqlite3.connect(db)
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    (sql,) = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'uq_calendar_entry_effective_from'"
+    ).fetchone()
+    conn.close()
+    assert "uq_state_entry_effective_from" not in names
+    assert "UNIQUE" in sql.upper()
+    assert "WHERE deleted_at IS NULL" in sql
+    # A soft-deleted row shares its date with a live one: the index is partial.
+    _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('2025-01-01', 'DE')")
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO calendar_entries (effective_from, code) VALUES ('2025-01-01', 'DE-BY')")
+
+
+def test_a_group_recorded_before_the_upgrade_is_undone_after_it_and_restores_a_de_code(
+    before_calendar_codes,
+) -> None:
+    config, db = before_calendar_codes
+    command.upgrade(config, "head")
+
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with Session(engine) as session:
+            Undo(session).execute(2).unwrap()
+        with Session(engine) as session:
+            assert session.scalars(select(CalendarEntry.code).where(CalendarEntry.id == 2)).one() == "DE-NW"
+        with Session(engine) as session:
+            Redo(session).execute().unwrap()
+        with Session(engine) as session:
+            assert session.scalars(select(CalendarEntry.code).where(CalendarEntry.id == 2)).one() == "DE-NI"
+    finally:
+        engine.dispose()
+
+
+def test_calendar_codes_downgrade_round_trips_rows_trail_and_index(before_calendar_codes) -> None:
+    config, db = before_calendar_codes
+    command.upgrade(config, "head")
+    _exec(db, "DELETE FROM payday_entries")
+
+    command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+    assert "calendar_entries" not in _tables(db)
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT id, state FROM state_entries ORDER BY id").fetchall() == [
+        (1, "BY"), (2, "NI"), (3, "BW"),
+    ]  # fmt: skip
+    (sql,) = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'uq_state_entry_effective_from'"
+    ).fetchone()
+    conn.close()
+    assert "WHERE deleted_at IS NULL" in sql
+    assert _state_trail(db) == [
+        ("state_entries", 1, None, None, None),
+        ("state_entries", 2, "state", "NW", "NI"),
+    ]
+    command.upgrade(config, "head")
+    assert _stored_codes(db) == [(1, "DE-BY"), (2, "DE-NI"), (3, "DE-BW")]
+
+
+@pytest.mark.parametrize("code", ["DE", "FR-75"])
+def test_calendar_codes_downgrade_refuses_a_code_the_old_schema_cannot_hold(migrated_db, code: str) -> None:
+    config, db = migrated_db
+    _exec(db, f"INSERT INTO calendar_entries (effective_from, code) VALUES ('0001-01-01', '{code}')")
+
+    with pytest.raises(RuntimeError, match=f"workday calendar history holds {code}"):
+        command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+    assert "calendar_entries" in _tables(db), "refusal must leave the schema untouched"
+
+
+def test_calendar_codes_downgrade_refuses_a_foreign_code_only_the_trail_holds(migrated_db) -> None:
+    config, db = migrated_db
+    _exec(
+        db,
+        "INSERT INTO calendar_entries (id, effective_from, code) VALUES (1, '0001-01-01', 'DE-BY')",
+        "INSERT INTO operation_groups (id, created_at, undoable) VALUES (1, '2026-01-01 10:00:00', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field, state, after_state) "
+        "VALUES (1, 'calendar_entries', 1, 'update', 'code', 'FR-75', 'DE-BY')",
+    )
+
+    with pytest.raises(RuntimeError, match="FR-75"):
+        command.downgrade(config, BEFORE_CALENDAR_CODES)
+
+
+def test_payday_entries_upgrade_adds_a_table_with_a_partial_unique_index(migrated_db) -> None:
+    _, db = migrated_db
+    assert "payday_entries" in _tables(db)
+    conn = sqlite3.connect(db)
+    (sql,) = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'uq_payday_entry_effective_from'").fetchone()
+    conn.close()
+    assert "UNIQUE" in sql.upper()
+    assert "WHERE deleted_at IS NULL" in sql
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule, employer, deleted_at) "
+              "VALUES ('2025-01-01', 'day 25', NULL, '2026-01-01 10:00:00')")
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2025-01-01', 'day 25')")
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2025-01-01', 'day 26')")
+
+
+def test_payday_entries_round_trip_an_empty_table(migrated_db) -> None:
+    config, db = migrated_db
+
+    command.downgrade(config, BEFORE_PAYDAY_ENTRIES)
+    assert "payday_entries" not in _tables(db)
+
+    command.upgrade(config, "head")
+    assert "payday_entries" in _tables(db)
+
+
+@pytest.mark.parametrize("deleted_at", ["NULL", "'2026-01-01 10:00:00'"])
+def test_payday_entries_downgrade_refuses_a_row_live_or_soft_deleted(migrated_db, deleted_at: str) -> None:
+    config, db = migrated_db
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, employer, deleted_at) "
+        f"VALUES ('0001-01-01', 'last workday', 'Acme GmbH', {deleted_at})",
+    )
+
+    with pytest.raises(RuntimeError, match="payday"):
+        command.downgrade(config, BEFORE_PAYDAY_ENTRIES)
+
+    assert "payday_entries" in _tables(db), "refusal must leave the table in place"
+
+
+# 186: the salary rule becomes the start payday entry.
+
+BEFORE_SAMPLING_WITHOUT_SALARY = "c9e3a5f1b872"
+_ONLY_MID_MONTH = "mid-month: day 15"
+
+
+@pytest.fixture
+def before_salary_strip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+    return config, db
+
+
+def _set_list(db: Path, rules: str) -> None:
+    _exec(db, f"UPDATE sampling_rule_lists SET rules = '{rules}'")
+
+
+def _payday_rows(db: Path) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT effective_from, rule, employer, deleted_at FROM payday_entries ORDER BY id"
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def test_a_salary_rule_becomes_the_start_payday_and_leaves_the_list(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_the_converted_rule_is_the_canonical_text(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary:   last   workday ")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+
+
+def test_an_unreadable_salary_rule_is_dropped_with_no_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: fortnightly")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == []
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_two_salary_items_are_both_dropped_with_no_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: last workday; salary: day 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == []
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_a_live_start_payday_is_kept_and_no_second_entry_is_made(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule, employer) VALUES ('0001-01-01', 'day 28', 'Acme')")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "day 28", "Acme", None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_a_dated_only_payday_history_gains_the_start_entry(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-02-01', 'last thu')")
+
+    command.upgrade(config, "head")
+
+    assert sorted(_payday_rows(db)) == [
+        ("0001-01-01", "last workday", None, None),
+        ("2027-02-01", "last thu", None, None),
+    ]
+
+
+def test_a_soft_deleted_start_payday_does_not_block_the_conversion(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, deleted_at) "
+        "VALUES ('0001-01-01', 'day 28', '2026-01-01 10:00:00')",
+    )
+
+    command.upgrade(config, "head")
+
+    assert [r[:2] for r in _payday_rows(db) if r[3] is None] == [("0001-01-01", "last workday")]
+
+
+def test_a_salary_only_list_becomes_the_payday_and_the_mid_month_list(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "salary: workday 25")
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_every_row_is_stripped_and_an_old_sampling_group_undone_exposes_a_salary_free_list(
+    before_salary_strip,
+) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: last workday")
+    _exec(
+        db,
+        "INSERT INTO sampling_rule_lists (id, rules) VALUES (2, 'salary: day 25; mid-month: day 10')",
+        "INSERT INTO sampling_rule_lists (id, rules, deleted_at) VALUES (3, 'salary: day 26', '2026-01-01 10:00:00')",
+        "INSERT INTO operation_groups (id, created_at, label, undoable) "
+        "VALUES (1, '2026-01-01 10:00:00', 'net-worth-sampling set salary: day 25; mid-month: day 10', 1)",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action) "
+        "VALUES (1, 'sampling_rule_lists', 2, 'create')",
+    )
+
+    command.upgrade(config, "head")
+
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,), ("mid-month: day 10",), (_ONLY_MID_MONTH,)]
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with Session(engine) as session:
+            Undo(session).execute(1).unwrap()
+        with Session(engine) as session:
+            ctx = DbTransactionContext(session)
+            current = current_sampling_rules(ctx).unwrap()
+            assert [r.role for r in current] == [Role.mid_month]
+    finally:
+        engine.dispose()
+
+
+def test_a_new_ledger_built_by_init_holds_the_mid_month_list_and_no_payday(
+    write_init_toml, run_init
+) -> None:
+    write_init_toml('workday-calendar = "DE-BY"\n')
+
+    assert run_init().exit_code == 0
+
+    db = Path(os.environ["KOHLE_DB"])
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+    assert _payday_rows(db) == []
+    result = CliRunner().invoke(
+        cli, ["report", "net-worth-history", "--from", "2026-10-01", "--to", "2026-10-31"]
+    )
+    assert result.exit_code == 0, result.output
+    assert [ln.split()[0] for ln in result.output.splitlines()[2:-1]] == ["2026-10-15", "2026-10-31"]
+    assert result.output.splitlines()[-1].endswith('`kohle-cli payday set --from start "<rule>"`')
+
+
+def test_plain_upgrade_without_the_attribute_converts_the_seeded_default(before_salary_strip) -> None:
+    config, db = before_salary_strip
+
+    command.upgrade(config, "head")
+
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+def test_the_converted_entry_has_no_group_and_a_replacing_set_is_one_update_group_undone_to_it(
+    before_salary_strip, tmp_path: Path
+) -> None:
+    config, db = before_salary_strip
+    command.upgrade(config, "head")
+    conn = sqlite3.connect(db)
+    groups_before = conn.execute("SELECT COUNT(*) FROM operation_groups").fetchone()[0]
+    conn.close()
+    session_factory = make_session_factory(make_engine(f"sqlite:///{db}"))
+
+    result = CliRunner().invoke(cli, ["payday", "set", "--from", "start", "last thu"], obj=session_factory)
+
+    assert result.exit_code == 0, result.output
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT o.action, o.field, o.state, o.after_state FROM operations o "
+        "JOIN operation_groups g ON g.id = o.group_id WHERE g.label LIKE 'payday set%'"
+    ).fetchall()
+    groups_after = conn.execute("SELECT COUNT(*) FROM operation_groups").fetchone()[0]
+    conn.close()
+    assert groups_before == 0
+    assert groups_after == 1
+    assert rows == [("update", "rule", "last workday", "last thu")]
+    undone = CliRunner().invoke(cli, ["undo"], obj=session_factory)
+    assert undone.exit_code == 0, undone.output
+    assert _payday_rows(db) == [("0001-01-01", "last workday", None, None)]
+
+
+def test_downgrade_appends_the_start_rule_to_the_current_list_and_keeps_the_payday_entries(
+    before_salary_strip,
+) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+
+    assert _rule_lists(db) == [("mid-month: day 15; salary: workday 25",)]
+    assert _payday_rows(db) == [("0001-01-01", "workday 25", None, None)]
+
+
+def test_upgrade_downgrade_upgrade_ends_where_the_first_upgrade_did(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: workday 25")
+    command.upgrade(config, "head")
+    first = (_rule_lists(db), _payday_rows(db))
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+    command.upgrade(config, "head")
+
+    assert (_rule_lists(db), _payday_rows(db)) == first
+
+
+def test_downgrade_with_no_start_payday_appends_nothing(before_salary_strip) -> None:
+    config, db = before_salary_strip
+    _set_list(db, "mid-month: day 15; salary: fortnightly")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_SAMPLING_WITHOUT_SALARY)
+
+    assert _rule_lists(db) == [(_ONLY_MID_MONTH,)]
+
+
+# 188: the salary account on a payday entry.
+
+BEFORE_PAYDAY_ACCOUNT = "d2f8b6a4c391"
+_INCOME_ACCOUNT = (
+    "INSERT INTO accounts (id, name, type, iban, parent_id, created_at) "
+    "VALUES (2, 'Salary', 'income', NULL, NULL, '2026-01-01')"
+)
+
+
+@pytest.fixture
+def before_payday_account(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, Path]:
+    db = tmp_path / "kohle.db"
+    db.touch()
+    monkeypatch.setenv("KOHLE_DB", str(db))
+    config = alembic_config()
+    command.upgrade(config, BEFORE_PAYDAY_ACCOUNT)
+    return config, db
+
+
+def _payday_index_sql(db: Path) -> str:
+    conn = sqlite3.connect(db)
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'uq_payday_entry_effective_from'").fetchone()[0]
+    conn.close()
+    return sql
+
+
+def test_payday_account_upgrade_keeps_rows_rule_only_with_a_foreign_key_and_the_partial_index(
+    before_payday_account,
+) -> None:
+    config, db = before_payday_account
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, employer) VALUES ('2026-03-01', 'last workday', 'Acme')",
+    )
+
+    command.upgrade(config, "head")
+
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT effective_from, rule, employer, account_id FROM payday_entries ORDER BY id").fetchall() == [
+        ("0001-01-01", "last workday", None, None), ("2026-03-01", "last workday", "Acme", None),
+    ]
+    fks = conn.execute("PRAGMA foreign_key_list(payday_entries)").fetchall()
+    conn.close()
+    assert [(r[2], r[3], r[4]) for r in fks] == [("accounts", "account_id", "id")]
+    assert "deleted_at IS NULL" in _payday_index_sql(db)
+
+
+def test_payday_account_index_stays_unique_among_live_rows_only(before_payday_account) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        "INSERT INTO payday_entries (effective_from, rule, deleted_at) VALUES ('2027-01-01', 'day 1', '2026-01-01')",
+        "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 2')",
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 3')")
+
+
+def test_payday_account_downgrade_round_trips_when_no_account_was_ever_set(before_payday_account) -> None:
+    config, db = before_payday_account
+    _exec(db, "INSERT INTO payday_entries (effective_from, rule) VALUES ('2027-01-01', 'day 1')")
+    command.upgrade(config, "head")
+
+    command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)
+
+    conn = sqlite3.connect(db)
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(payday_entries)")}
+    conn.close()
+    assert "account_id" not in columns
+    assert _payday_rows(db)[-1] == ("2027-01-01", "day 1", None, None)
+    assert "deleted_at IS NULL" in _payday_index_sql(db)
+
+
+@pytest.mark.parametrize("deleted_at", ["NULL", "'2026-01-01 10:00:00'"])
+def test_payday_account_downgrade_refuses_while_an_entry_holds_an_account(before_payday_account, deleted_at) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        _INCOME_ACCOUNT,
+        "INSERT INTO payday_entries (effective_from, rule, account_id, deleted_at) "
+        f"VALUES ('2026-03-01', 'day 1', 2, {deleted_at})",
+    )
+
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)
+
+    conn = sqlite3.connect(db)
+    assert "account_id" in {r[1] for r in conn.execute("PRAGMA table_info(payday_entries)")}
+    conn.close()
+
+
+def test_payday_account_downgrade_refuses_on_an_account_id_trail_operation_alone(before_payday_account) -> None:
+    config, db = before_payday_account
+    command.upgrade(config, "head")
+    _exec(
+        db,
+        "INSERT INTO operation_groups (id, created_at) VALUES (1, '2026-01-01 10:00:00')",
+        "INSERT INTO operations (group_id, entity_type, entity_id, action, field) "
+        "VALUES (1, 'payday_entries', 1, 'update', 'account_id')",
+    )
+
+    with pytest.raises(RuntimeError, match="Refusing to downgrade"):
+        command.downgrade(config, BEFORE_PAYDAY_ACCOUNT)

@@ -39,6 +39,8 @@ _EDIT_SCRIPT: list[list[str]] = [
     ["split-group", "rename", "Trip", "Lisbon 2026"],
     # The script's `record` of "dinner".
     ["ledger-entries", "set-description", "9", "Dinner with friends"],
+    # The oracle script has no payday write until 186.
+    ["payday", "set", "--from", "start", "last workday"],
 ]
 
 
@@ -185,8 +187,8 @@ def test_a_crash_part_way_through_reverting_two_updates_changes_nothing(
     # No command of the script updates two rows in one group, so one is written here.
     def two_updates(ctx: DbTransactionContext) -> Result[None, Exception]:
         ctx.label = "two updates"
-        for row_id, state in ((1, "HB"), (2, "BE")):
-            written = set_columns_service(ctx, "state_entries", row_id, {"state": state})
+        for row_id, state in ((1, "DE-HB"), (2, "DE-BE")):
+            written = set_columns_service(ctx, "calendar_entries", row_id, {"code": state})
             if written.is_err:
                 return Result.err(written.unwrap_err())
         return Result.ok(None)
