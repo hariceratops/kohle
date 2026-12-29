@@ -116,6 +116,10 @@ def observe(history: Sequence[PaydayChange], credits: Mapping[int, Sequence[date
     return observed
 
 
+def _span_of(history: Sequence[PaydayChange], day: date) -> tuple[PaydayChange, date, date | None]:
+    return next(span for span in _spans(history) if span[1] <= day and (span[2] is None or day <= span[2]))
+
+
 def _stands_for(rule: Recurrence, day: date, calendar_on: Callable[[date], Calendar]) -> date:
     """The entry's own rule date nearest `day`, on either side; a tie takes the earlier."""
     before = previous_occurrence(rule, day + timedelta(days=1), calendar_on)
@@ -317,6 +321,61 @@ class ListPaydayDates(UnitOfWork[list[Payday], PaydayDatesError]):
                     upcoming = Payday(upcoming.on, PaydaySource.forecast, upcoming.stands_for)
                 found.append(upcoming)
             return Result.ok(found)
+
+        return self._run(use_case)
+
+
+class ObservedPaydays(UnitOfWork[frozenset[date], PaydayReadError]):
+    def execute(self) -> Result[frozenset[date], PaydayReadError]:
+        def use_case(ctx: DbTransactionContext) -> Result[frozenset[date], PaydayReadError]:
+            history_res = observed_payday_history(ctx)
+            if history_res.is_err:
+                return Result.err(history_res.unwrap_err())
+            return Result.ok(frozenset(d for change in history_res.unwrap() for d in change.credits))
+
+        return self._run(use_case)
+
+
+@dataclass(frozen=True, slots=True)
+class ClosedPeriod:
+    payday: date
+    account: str  # the account of the entry whose span holds the payday
+    start: date  # the previous payday
+    end: date  # the day before `payday`
+
+
+class ClosedPeriods(UnitOfWork[list[ClosedPeriod], PaydayDatesError]):
+    def execute(
+        self, before: frozenset[date], *, calendars: Mapping[str, CalendarPlugin]
+    ) -> Result[list[ClosedPeriod], PaydayDatesError]:
+        """The periods closed by credits observed now and not in `before`, ascending."""
+
+        def use_case(ctx: DbTransactionContext) -> Result[list[ClosedPeriod], PaydayDatesError]:
+            history_res = observed_payday_history(ctx)
+            if history_res.is_err:
+                return Result.err(history_res.unwrap_err())
+            history = history_res.unwrap()
+            new = sorted({d for change in history for d in change.credits} - before)
+            if not new:
+                return Result.ok([])
+            entries_res = list_calendar_entries_service(ctx)
+            if entries_res.is_err:
+                return Result.err(entries_res.unwrap_err())
+            lookup_res = calendar_lookup(entries_res.unwrap(), calendars)
+            if lookup_res.is_err and any(shifts(c.rule) for c in history):
+                return Result.err(lookup_res.unwrap_err())
+            calendar_on = lambda day: lookup_res.unwrap()(day)
+            accounts_res = list_accounts_service(ctx)
+            if accounts_res.is_err:
+                return Result.err(accounts_res.unwrap_err())
+            names = {a.id: a.name for a in accounts_res.unwrap()}
+            closed: list[ClosedPeriod] = []
+            for day in new:
+                change = _span_of(history, day)[0]
+                assert change.account_id is not None  # only an entry with an account has credits
+                start = previous_payday(history, day, calendar_on).on
+                closed.append(ClosedPeriod(day, names[change.account_id], start, day - timedelta(days=1)))
+            return Result.ok(closed)
 
         return self._run(use_case)
 

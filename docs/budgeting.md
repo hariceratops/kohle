@@ -192,6 +192,39 @@ date        source    stands for
 2026-06-30  forecast  2026-06-30
 ```
 
+An import is how a month is closed. When it brings in a salary credit that is a new observed
+payday, it prints one extra line per such date, ascending, after its usual one: the payday, the
+account, and the period that ends the day before it. An import with no such credit prints nothing
+extra, a credit on a date that is already a payday prints nothing, and there is no `close` command.
+A closed period is not locked: a late import, an edit or a reclassification inside it is allowed and
+the periods are recomputed. A credit that rules leave in `Unclassified Income` is not observed yet,
+so its import prints no line, and neither does the later `ledger-entries reclassify`.
+
+```console
+$ kohle-cli account add Checking --type asset
+Added account Checking (asset) with id 2
+$ kohle-cli account add Rent --type expense
+Added account Rent (expense) with id 3
+$ kohle-cli account add Groceries --type expense
+Added account Groceries (expense) with id 4
+$ kohle-cli account add Salary --type income
+Added account Salary (income) with id 5
+$ kohle-cli classification-rules load rules.toml --yes
+3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
+  rule 1 (new) -> Rent { iban = "DE02120300000000202051", amount = { min = 400, max = 1500 }, direction = "out" }
+  rule 2 (new) -> Groceries { any_field = "FRISCHMARKT|KORNLADEN" }
+  rule 3 (new) -> Salary { counterparty = "Beispiel Software", direction = "in" }
+Applied: 3 added, 0 retired, 0 reordered, 0 note changed, 0 unchanged
+$ kohle-cli payday set --from start "last workday" --account Salary
+Set payday from start: last workday, account Salary
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
+Import succeeded, 9 entries imported
+Payday 2026-04-28 (Salary): period 2026-03-31 – 2026-04-27 closed
+Payday 2026-05-28 (Salary): period 2026-04-28 – 2026-05-27 closed
+$ kohle-cli import kohle-deutsche-bank Checking statement.csv
+Import succeeded, 0 entries imported
+```
+
 ## Periods
 
 A period runs from one occurrence of the cap's rule to the day before the next.

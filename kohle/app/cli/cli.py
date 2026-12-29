@@ -107,7 +107,13 @@ from kohle.use_cases.operations import (
     Redo,
     Undo,
 )
-from kohle.use_cases.payday import ListPaydayDates, ListPaydays, SetPayday
+from kohle.use_cases.payday import (
+    ClosedPeriods,
+    ListPaydayDates,
+    ListPaydays,
+    ObservedPaydays,
+    SetPayday,
+)
 from kohle.use_cases.prices import (
     AlreadyStored,
     AppendPrices,
@@ -971,6 +977,7 @@ def import_cmd(
     if len(instrument_account) > 1:
         raise click.BadParameter("at most one INSTRUMENT_ACCOUNT may be given", param_hint="INSTRUMENT_ACCOUNT")
 
+    observed_before = ObservedPaydays(make_session()).execute()
     res = import_statement_file(
         make_session,
         load_plugins(),
@@ -981,7 +988,13 @@ def import_cmd(
     )
     if res.is_err:
         raise click.ClickException(str(res.unwrap_err()))
-    click.echo(import_done_text(res.unwrap()))
+    count = res.unwrap()
+    click.echo(import_done_text(count))
+    # The import has committed: a payday that cannot be derived leaves the line out and the exit code alone.
+    if observed_before.is_ok and count > 0:
+        closed = ClosedPeriods(make_session()).execute(observed_before.unwrap(), calendars=load_calendar_plugins())
+        for c in closed.unwrap_or([]):
+            click.echo(f"Payday {c.payday} ({c.account}): period {c.start} – {c.end} closed")
 
 
 @cli.command(writes=True)
