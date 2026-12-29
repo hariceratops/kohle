@@ -424,49 +424,49 @@ Net worth (at market): 3887.70
 
 $ report open-positions
 [exit 0]
-unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
-X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
-X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
-X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
+unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain    gain %
+------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------  --------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00      0.00
+X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00     17.16
+X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00     10.62
+X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00      0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
-Unrealised gain: 206.00
+Unrealised gain: 206.00 (10.74%)
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
 $ report open-positions --max-age-days 1
 [exit 0]
-unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
-X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00
-X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
-X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
+unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain    gain %
+------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------  --------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00      0.00
+X1            First thing         9.00   130.50  2026-06-12           1174.50  stale (2026-06-12)      1002.50             172.00     17.16
+X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00     10.62
+X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00      0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
-Unrealised gain: 206.00
+Unrealised gain: 206.00 (10.74%)
 4 of 4 holdings estimated (2 stale, 2 at cost)
 
 $ report realised-gains
 [exit 0]
-date        account    unit          name            quantity    proceeds    FIFO cost    gain
-----------  ---------  ------------  ------------  ----------  ----------  -----------  ------
-2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00
-2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00
+date        account    unit          name            quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------------  ------------  ----------  ----------  -----------  ------  --------
+2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00      6.02
+2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00     25.00
 
-Realised gain: 173.00
+Realised gain: 173.00 (17.62%)
 
 $ report realised-gains --year 2026
 [exit 0]
-date        account    unit          name            quantity    proceeds    FIFO cost    gain
-----------  ---------  ------------  ------------  ----------  ----------  -----------  ------
-2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00
-2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00
+date        account    unit          name            quantity    proceeds    FIFO cost    gain    gain %
+----------  ---------  ------------  ------------  ----------  ----------  -----------  ------  --------
+2026-03-20  Depot      DE0005190003  Broker thing        4.00      405.00       382.00   23.00      6.02
+2026-04-01  Depot      X1            First thing         6.00      750.00       600.00  150.00     25.00
 
-Realised gain: 173.00
+Realised gain: 173.00 (17.62%)
 
 $ report net-worth-history --from 2026-01-01
 [exit 0]
@@ -717,16 +717,16 @@ Error: Account 'Nobody' not found
 
 $ report open-positions
 [exit 0]
-unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain
-------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------
-DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00
-X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00
-X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00
-X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00
+unit          name            quantity    price  price date      market value  status                FIFO cost    unrealised gain    gain %
+------------  ------------  ----------  -------  ------------  --------------  ------------------  -----------  -----------------  --------
+DE0005190003  Broker thing        6.00     -     -                     573.00  no price (at cost)       573.00               0.00      0.00
+X1            First thing         9.00   130.50  2026-06-12           1174.50  fresh                   1002.50             172.00     17.16
+X2            Second thing        8.00    44.25  2026-05-01            354.00  stale (2026-05-01)       320.00              34.00     10.62
+X3            Third thing         3.00     -     -                      22.50  no price (at cost)        22.50               0.00      0.00
 
 Market value: 2124.00
 FIFO cost: 1918.00
-Unrealised gain: 206.00
+Unrealised gain: 206.00 (10.74%)
 3 of 4 holdings estimated (1 stale, 2 at cost)
 
 $ report budget

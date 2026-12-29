@@ -143,6 +143,7 @@ from kohle.use_cases.reporting import (
     ValuedRow,
     at_market,
     fifo_cost,
+    gain_percent,
     row_kind,
     summarise,
     unrealised_gain,
@@ -1799,6 +1800,10 @@ def _echo_subtotals(subtotals: list[Subtotal]) -> None:
     click.echo("\n" + tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
 
 
+def _percent_suffix(percent: Decimal | None) -> str:
+    return "" if percent is None else f" ({percent:.2f}%)"
+
+
 def _unit_names(make_session) -> dict[str, str]:
     res = ListUnits(make_session()).execute()
     if res.is_err:
@@ -1865,13 +1870,15 @@ def report_open_positions_cmd(make_session, max_age_days: int):
                 **_market_columns(p),
                 "FIFO cost": p.holding.fifo_cost,
                 "unrealised gain": p.unrealised_gain,
+                "gain %": gain_percent(p.unrealised_gain, p.holding.fifo_cost),
             }
             for p in positions
         ]
         click.echo(_market_table(rows, positions))
     click.echo(f"\nMarket value: {at_market(positions):.2f}")
     click.echo(f"FIFO cost: {fifo_cost(positions):.2f}")
-    click.echo(f"Unrealised gain: {unrealised_gain(positions):.2f}")
+    total_gain = unrealised_gain(positions)
+    click.echo(f"Unrealised gain: {total_gain:.2f}{_percent_suffix(gain_percent(total_gain, fifo_cost(positions)))}")
     click.echo(estimates_line(summarise(positions)))
     _echo_subtotals(res.unwrap().subtotals)
 
@@ -1902,11 +1909,14 @@ def report_realised_gains_cmd(make_session, year: int | None):
                 "proceeds": s.proceeds,
                 "FIFO cost": s.fifo_cost,
                 "gain": s.gain,
+                "gain %": gain_percent(s.gain, s.fifo_cost),
             }
             for s in sales
         ]
         click.echo(tabulate(rows, headers="keys", floatfmt=".2f", missingval="-"))
-    click.echo(f"\nRealised gain: {realised_gain(sales):.2f}")
+    total_gain = realised_gain(sales)
+    total_cost = sum((s.fifo_cost for s in sales), Decimal(0))
+    click.echo(f"\nRealised gain: {total_gain:.2f}{_percent_suffix(gain_percent(total_gain, total_cost))}")
 
 
 @report_group.command(name="settle-up", writes=False)

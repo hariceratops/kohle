@@ -52,9 +52,9 @@ def test_opening_remittance_purchase_sale_and_reconversion(session_factory, pin_
     rows = [line.split() for line in realised.splitlines()[2:] if line.startswith("2026")]
     by_unit = {row[2]: row for row in rows}
     # INFY: 20 of 50 shares at 1500 INR each, paid from the first lot (1000 EUR / 90000 INR)
-    assert by_unit["INFY"][-3:] == ["336.00", "333.33", "2.67"]
+    assert by_unit["INFY"][-4:-1] == ["336.00", "333.33", "2.67"]
     # INR: 15000 from the first lot (166.67) and 5000 from the second (55.00)
-    assert by_unit["INR"][-3:] == ["230.00", "221.67", "8.33"]
+    assert by_unit["INR"][-4:-1] == ["230.00", "221.67", "8.33"]
     assert "Realised gain: 11.00" in realised
 
     with session_factory() as session:
