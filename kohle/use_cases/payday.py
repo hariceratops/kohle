@@ -340,8 +340,8 @@ class ObservedPaydays(UnitOfWork[frozenset[date], PaydayReadError]):
 class ClosedPeriod:
     payday: date
     account: str  # the account of the entry whose span holds the payday
-    start: date  # the previous payday
-    end: date  # the day before `payday`
+    start: date
+    end: date
 
 
 class ClosedPeriods(UnitOfWork[list[ClosedPeriod], PaydayDatesError]):
